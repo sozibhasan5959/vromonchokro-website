@@ -1,7 +1,9 @@
 import Link from 'next/link';
-import { ArrowUpRight, Anchor, CalendarClock, Home, Landmark, Quote, Users } from 'lucide-react';
+import { ArrowUpRight, Anchor, BedDouble, CalendarClock, Compass, FileCheck2, Home, Landmark, Phone, Plane, Quote, Ship, Users, UsersRound } from 'lucide-react';
+import { RegionTabs } from '@/components/site/RegionTabs';
 import { HeroSlider } from '@/components/site/HeroSlider';
 import { SearchDock } from '@/components/site/SearchDock';
+import { searchOptions } from '@/lib/search-options';
 import { SectionHead } from '@/components/site/SectionHead';
 import { DestinationTile, EventCard, FeatureCard, PostCard, PropertyCard, TourCard, VisaRow } from '@/components/site/cards';
 import { FaqList, JsonLd } from '@/components/site/misc';
@@ -26,18 +28,65 @@ const head = (s: S, locale: Locale) => ({
 });
 
 async function Destinations({ s, locale, t }: P) {
-  const items = await listDestinations({ featured: true, limit: s.max_items });
-  if (!items.length) return null;
+  const all = await listDestinations({});
+  if (!all.length) return null;
+  const bn = locale === 'bn';
+  const rail = (items: Row[]) => (
+    <div className="scroll-rail container-x auto-cols-[72%] gap-4 sm:auto-cols-[40%] lg:auto-cols-[calc((100%-3rem)/4)]">
+      {items.map((d, n) => (
+        <DestinationTile key={d.id} d={d} locale={locale} t={t} className={n % 3 === 1 ? 'aspect-[3/4] lg:mt-10' : 'aspect-[3/4]'} />
+      ))}
+    </div>
+  );
+  const home = all.filter((d) => d.region !== 'international');
+  const abroad = all.filter((d) => d.region === 'international');
+  const tabs = [
+    { key: 'all', label: bn ? 'সব গন্তব্য' : 'All destinations', items: all },
+    { key: 'bd', label: bn ? 'বাংলাদেশ' : 'Bangladesh', items: home },
+    { key: 'intl', label: bn ? 'বিদেশ' : 'Abroad', items: abroad },
+  ].filter((x) => x.items.length);
   return (
-    <section className="pb-20 pt-16 md:pb-28 md:pt-40">
+    <section className="pb-20 pt-14 md:pb-28 md:pt-20">
       <div className="container-x">
         <SectionHead {...head(s, locale)} />
       </div>
-      <div className="scroll-rail container-x auto-cols-[72%] gap-4 sm:auto-cols-[40%] lg:auto-cols-[calc((100%-3rem)/4)]">
-        {items.map((d, n) => (
-          <DestinationTile key={d.id} d={d} locale={locale} t={t} className={n % 3 === 1 ? 'aspect-[3/4] lg:mt-10' : 'aspect-[3/4]'} />
-        ))}
-      </div>
+      <RegionTabs label={bn ? 'অঞ্চল' : 'Region'} tabs={tabs.map((x) => ({ key: x.key, label: x.label, count: digits(x.items.length, locale), content: rail(x.items) }))} />
+    </section>
+  );
+}
+
+const SERVICE_ICONS = { tour: Compass, event: UsersRound, houseboat: Ship, resort: BedDouble, visa: FileCheck2, air: Plane };
+
+async function ServiceStrip({ locale }: { locale: Locale }) {
+  const bn = locale === 'bn';
+  const [tours, events, upcoming, props, visas] = await Promise.all([listTours({}), listEvents({}), listEvents({ when: 'upcoming' }), listProperties(), listVisas()]);
+  const n = (x: number) => digits(x, locale);
+  const items: { key: keyof typeof SERVICE_ICONS; title: string; line: string; href: string }[] = [
+    { key: 'tour', title: bn ? 'ট্যুর প্যাকেজ' : 'Tour packages', line: bn ? `${n(tours.length)}টি প্যাকেজ` : `${n(tours.length)} packages`, href: '/tours' },
+    { key: 'event', title: bn ? 'গ্রুপ ট্যুর' : 'Group tours', line: upcoming.length ? (bn ? `${n(upcoming.length)}টি আসছে` : `${n(upcoming.length)} coming up`) : (bn ? `${n(events.length)}টি আগের ট্যুর` : `${n(events.length)} past trips`), href: '/events' },
+    { key: 'houseboat', title: bn ? 'হাউসবোট' : 'Houseboats', line: bn ? `${n(props.filter((p) => p.type === 'houseboat').length)}টি নিজস্ব বোট` : `${n(props.filter((p) => p.type === 'houseboat').length)} own boats`, href: '/houseboats' },
+    { key: 'resort', title: bn ? 'রিসোর্ট' : 'Resorts', line: bn ? `${n(props.filter((p) => p.type === 'resort').length)}টি রিসোর্ট` : `${n(props.filter((p) => p.type === 'resort').length)} resorts`, href: '/resorts' },
+    { key: 'visa', title: bn ? 'ভিসা প্রসেসিং' : 'Visa processing', line: bn ? `${n(visas.length)}টি দেশ` : `${n(visas.length)} countries`, href: '/visa' },
+    { key: 'air', title: bn ? 'এয়ার টিকেট' : 'Air tickets', line: bn ? 'অনুরোধে দাম' : 'Fares on request', href: '/plan-trip?service=air' },
+  ];
+  return (
+    <section aria-label={bn ? 'আমাদের সেবা' : 'Our services'} className="pt-8 md:pt-36">
+      <ul className="container-x grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {items.map(({ key, title, line, href }) => {
+          const Icon = SERVICE_ICONS[key];
+          return (
+            <li key={key}>
+              <Link href={lp(locale, href)} className="group flex h-full flex-col items-start gap-3 rounded-[var(--radius-card)] border border-sand-200 bg-white p-3.5 transition-all hover:-translate-y-0.5 hover:border-forest-600 hover:shadow-[var(--shadow-lift)] sm:flex-row sm:items-center lg:flex-col lg:items-start lg:p-5">
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-forest-50 text-forest-800 transition-colors group-hover:bg-forest-800 group-hover:text-white"><Icon aria-hidden className="size-5" /></span>
+                <span className="min-w-0">
+                  <span className="block font-bold leading-snug text-forest-950">{title}</span>
+                  <span className="block text-sm text-ink-500">{line}</span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -170,13 +219,35 @@ async function Properties({ s, locale, t, type }: P & { type: 'resort' | 'houseb
   );
 }
 
-async function Visa({ s, locale, t }: P) {
+async function Visa({ s, locale, t, phone }: P & { phone: string }) {
   const visas = await listVisas(s.max_items);
   if (!visas.length) return null;
+  const bn = locale === 'bn';
+  const points = bn
+    ? [['কাগজপত্রের চেকলিস্ট', 'দেশ অনুযায়ী কী কী লাগবে, পরিষ্কার তালিকা'], ['আবেদনে সহায়তা', 'ফর্ম পূরণ থেকে জমা পর্যন্ত আমরা সাথে আছি'], ['অফিসে সরাসরি কথা', 'মতিঝিল অফিসে এসে কাগজ দেখিয়ে নিন']]
+    : [['Document checklist', 'A clear list of what each country needs'], ['Help with the application', 'From filling the form to submission'], ['Talk to us in person', 'Bring your papers to our Motijheel office']];
   return (
     <section className="bg-forest-50 py-20 md:py-28">
       <div className="container-x">
-        <SectionHead {...head(s, locale)} />
+        <div className="relative mb-14 overflow-hidden rounded-2xl bg-gradient-to-br from-forest-900 via-forest-950 to-[#0b2a3a] p-7 text-white md:p-12">
+          <div aria-hidden className="absolute -right-24 -top-24 size-72 rounded-full bg-ember-600/20 blur-3xl" />
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-forest-100"><FileCheck2 aria-hidden className="size-3.5" />{bn ? 'ভিসা প্রসেসিং' : 'Visa processing'}</span>
+          <h2 className="mt-4 max-w-2xl text-[1.9rem] font-bold leading-tight md:text-[2.6rem]">{bn ? 'ভিসার ঝামেলা আমাদের হাতে ছেড়ে দিন' : 'Leave the visa paperwork to us'}</h2>
+          <p className="mt-3 max-w-2xl text-white/75">{pick(s, 'subheading', locale)}</p>
+          <ul className="mt-8 grid gap-3 md:grid-cols-3">
+            {points.map(([title, text]) => (
+              <li key={title} className="rounded-xl border border-white/10 bg-white/[0.06] p-4">
+                <p className="font-semibold text-white">{title}</p>
+                <p className="mt-1 text-sm text-white/65">{text}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href={lp(locale, '/visa')} className="inline-flex items-center gap-2 rounded-md bg-ember-600 px-5 py-3 font-semibold text-white hover:bg-ember-700">{bn ? 'সব ভিসা দেখুন' : 'See all visas'}<ArrowUpRight aria-hidden className="size-4" /></Link>
+            {phone ? <a href={`tel:+88${phone}`} className="inline-flex items-center gap-2 rounded-md border border-white/25 px-5 py-3 font-semibold text-white hover:bg-white/10"><Phone aria-hidden className="size-4" />{bn ? 'কল করুন' : 'Call'} {phone}</a> : null}
+          </div>
+        </div>
+        <SectionHead title={pick(s, 'heading', locale)} href={head(s, locale).href} linkLabel={head(s, locale).linkLabel} />
         <ul className="grid gap-x-12 md:grid-cols-2">{visas.map((v) => <VisaRow key={v.id} v={v} locale={locale} t={t} />)}</ul>
       </div>
     </section>
@@ -327,7 +398,7 @@ function Newsletter({ s, locale, t }: P) {
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale, t, settings } = await ctx(params);
-  const [sections, slides, dests] = await Promise.all([getHomeSections(), getHeroSlides(), listDestinations({})]);
+  const [sections, slides, dests, visas, props] = await Promise.all([getHomeSections(), getHeroSlides(), listDestinations({}), listVisas(), listProperties()]);
   const visible = sections.filter((s) => s.is_visible);
   const hero = visible.find((s) => s.section_key === 'hero');
   const base = siteUrl(settings.seo);
@@ -343,7 +414,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       case 'events': return <Events key={s.id} {...p} />;
       case 'houseboats': return <Properties key={s.id} {...p} type="houseboat" />;
       case 'resorts': return <Properties key={s.id} {...p} type="resort" />;
-      case 'visa': return <Visa key={s.id} {...p} />;
+      case 'visa': return <Visa key={s.id} {...p} phone={b.phone_primary || ''} />;
       case 'why_us': return <WhyUs key={s.id} {...p} settings={settings} />;
       case 'reels': return <Reels key={s.id} {...p} />;
       case 'testimonials': return <Testimonials key={s.id} {...p} />;
@@ -362,13 +433,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           heading={pick(hero, 'heading', locale)}
           sub={pick(hero, 'subheading', locale)}
         >
-          <SearchDock
-            locale={locale}
-            suggestions={dests.map((d) => pick(d, 'name', locale))}
-            labels={{ where: t.searchWhere, wherePh: t.searchWherePh, when: t.searchWhen, travellers: t.searchTravellers, search: t.searchBtn }}
-          />
+          <SearchDock locale={locale} options={searchOptions(dests, visas, props, locale)} />
         </HeroSlider>
       ) : null}
+      <ServiceStrip locale={locale} />
       {visible.filter((s) => s.section_key !== 'hero').map(render)}
       <JsonLd
         data={{

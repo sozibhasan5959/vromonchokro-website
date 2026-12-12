@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { STATE } from './db';
 
 test.describe.serial('booking enquiry flow', () => {

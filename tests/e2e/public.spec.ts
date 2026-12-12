@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test.describe('public site', () => {
   test('home renders in Bengali with key sections and contact details', async ({ page }) => {

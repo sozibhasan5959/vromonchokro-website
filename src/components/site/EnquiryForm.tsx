@@ -17,7 +17,7 @@ type Props = {
   whatsapp: string;
   showDestination?: boolean;
   showTravelDetails?: boolean;
-  defaults?: { date?: string; pax?: string; destination?: string };
+  defaults?: { date?: string; pax?: string; children?: string; destination?: string; message?: string };
   idPrefix?: string;
 };
 
@@ -89,12 +89,12 @@ export function EnquiryForm({ idPrefix = 'enq', locale, t, kind = 'booking', ite
             <input id={`${id}-adults`} name="adults" type="number" min={1} max={500} defaultValue={defaults?.pax || 2} className={inputCls(err('adults'))} />
           </Field>
           <Field label={t.children} htmlFor={`${id}-children`} error={err('children')}>
-            <input id={`${id}-children`} name="children" type="number" min={0} max={500} defaultValue={0} className={inputCls(err('children'))} />
+            <input id={`${id}-children`} name="children" type="number" min={0} max={500} defaultValue={defaults?.children || 0} className={inputCls(err('children'))} />
           </Field>
         </div>
       ) : null}
       <Field label={t.messageOptional} htmlFor={`${id}-msg`} error={err('message')}>
-        <textarea id={`${id}-msg`} name="message" rows={3} className={inputCls(err('message'))} />
+        <textarea id={`${id}-msg`} name="message" rows={3} defaultValue={defaults?.message} className={inputCls(err('message'))} />
       </Field>
       <button type="submit" disabled={state.status === 'sending'} className="h-12 rounded-md bg-ember-600 font-semibold text-white transition-colors hover:bg-ember-700 disabled:opacity-70">
         {state.status === 'sending' ? t.submitting : t.sendEnquiry}

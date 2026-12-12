@@ -36,7 +36,7 @@ export function HeroSlider({ slides, heading, sub, children }: { slides: Slide[]
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
-      className="relative isolate flex min-h-[40rem] flex-col justify-end bg-forest-950 text-white md:min-h-[min(92svh,54rem)]"
+      className="relative isolate flex min-h-[40rem] flex-col justify-end bg-forest-950 text-white md:min-h-[min(86svh,52rem)]"
     >
       <div className="absolute inset-0 -z-20 overflow-hidden">
       {slides.map((s, n) => (
@@ -55,12 +55,12 @@ export function HeroSlider({ slides, heading, sub, children }: { slides: Slide[]
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-forest-950 via-forest-950/45 to-forest-950/20" />
       <div className="absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-forest-950/70 to-transparent" />
 
-      <div className="container-x pb-8 pt-32 md:pb-40 md:pt-36">
+      <div className="container-x pb-8 pt-32 md:pb-44 md:pt-32">
         <div className="grid items-end gap-10 lg:grid-cols-[1fr_auto]">
           <div>
             <p
               key={current?.id}
-              className="font-display text-[clamp(3.2rem,11vw,8.5rem)] font-bold leading-[1.05] tracking-tight text-white motion-safe:animate-[heroIn_900ms_var(--ease-out-soft)]"
+              className="font-display text-[clamp(3rem,10vw,7rem)] font-bold leading-[1.05] tracking-tight text-white motion-safe:animate-[heroIn_900ms_var(--ease-out-soft)]"
               aria-live="polite"
             >
               {current?.title}

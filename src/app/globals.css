@@ -111,8 +111,65 @@
   .scroll-rail { display: grid; grid-auto-flow: column; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
   .scroll-rail::-webkit-scrollbar { display: none; }
   .scroll-rail > * { scroll-snap-align: start; }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Animated logo (LogoWalker) ---------- */
+.vc-walk { position: relative; width: calc(180px * var(--s, 1.6)); height: calc(82px * var(--s, 1.6)); }
+.vc-walk-stage { position: absolute; left: 0; top: 0; width: 180px; height: 82px; transform: scale(var(--s, 1.6)); transform-origin: 0 0; }
+.vc-walk-scene, .vc-walk-full { position: absolute; left: 0; top: 6px; width: 180px; height: 76px; max-width: none; }
+.vc-walk-fill { position: absolute; inset: 0; width: 180px; height: 82px; }
+.vc-walker {
+  position: absolute; left: 0; top: 0; width: 26px; height: 35px;
+  /* Feet follow the ridge line, in stage pixels. */
+  offset-path: path('M-30 51 L24 51 Q40 36 47 32 Q52 36 57 40 Q70 35 84 36 Q93 33 101 32 Q106 36 110 40 Q117 44 123 47 L132 51 L215 51');
+  offset-anchor: 50% 100%;
+  offset-rotate: 0deg;
+  animation: vcWalkPath 3.4s linear infinite;
+}
+.vc-walker svg { display: block; animation: vcBob .42s ease-in-out infinite; }
+.vc-leg { transform-box: fill-box; transform-origin: 50% 0; }
+.vc-leg-a { animation: vcStep .84s ease-in-out infinite; }
+.vc-leg-b { animation: vcStep .84s ease-in-out infinite reverse; opacity: .85; }
+.vc-arm { transform-box: fill-box; transform-origin: 0 0; animation: vcPole .84s ease-in-out infinite; }
+@keyframes vcWalkPath { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes vcBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.7px); } }
+@keyframes vcStep { 0%, 100% { transform: rotate(-24deg); } 50% { transform: rotate(22deg); } }
+@keyframes vcPole { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
+
+/* Intro: walk in from the left, stop on the central peak, then the full logo takes over. */
+.vc-walk-intro .vc-walker { animation: vcWalkIn 1.9s cubic-bezier(.4, 0, .5, 1) forwards, vcFadeOut .35s ease-out 1.85s forwards; }
+.vc-walk-intro .vc-walk-full { opacity: 0; animation: vcFadeIn .45s ease-out 1.8s forwards; }
+.vc-walk-intro .vc-walk-fill { animation: vcFadeOut .45s ease-out 1.8s forwards; }
+@keyframes vcWalkIn { from { offset-distance: 0%; } to { offset-distance: 52%; } }
+@keyframes vcFadeIn { to { opacity: 1; } }
+@keyframes vcFadeOut { to { opacity: 0; } }
+
+@supports not (offset-path: path('M0 0')) {
+  .vc-walker { top: 21px; animation: vcWalkX 3.4s linear infinite; }
+  .vc-walk-intro .vc-walker { animation: vcWalkXIn 1.9s ease-in-out forwards, vcFadeOut .35s ease-out 1.85s forwards; }
+  @keyframes vcWalkX { from { transform: translateX(-40px); } to { transform: translateX(200px); } }
+  @keyframes vcWalkXIn { from { transform: translateX(-40px); } to { transform: translateX(73px); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-walker { display: none; }
+  .vc-walk-full { opacity: 1 !important; animation: none !important; }
+  .vc-walk-fill { opacity: 0; }
+}
+
+/* First-visit intro overlay (IntroLoader). Hides itself with CSS even if JavaScript never runs. */
+.vc-intro {
+  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
+  background: radial-gradient(120% 90% at 50% 40%, #0c3326 0%, #071f17 70%);
+  animation: vcIntroOut .5s ease-in 2.5s forwards;
+}
+.vc-intro-seen .vc-intro { display: none; }
+@keyframes vcIntroOut { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .vc-intro { display: none; } }
+@keyframes vcBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }

@@ -9,7 +9,8 @@ import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { Header, type NavItem } from '@/components/site/Header';
 import { Footer } from '@/components/site/Footer';
-import { WhatsAppFab } from '@/components/site/WhatsAppFab';
+import { ContactStack } from '@/components/site/ContactStack';
+import { IntroLoader } from '@/components/site/IntroLoader';
 import { getMenu, getSettings, type Row } from '@/lib/repos/content';
 import { getDict } from '@/lib/dictionary';
 import { isLocale, pick, type Locale } from '@/lib/i18n';
@@ -45,8 +46,9 @@ export default async function SiteLayout({ children, params }: { children: React
   const ann = s.announcement?.enabled ? { text: pick(s.announcement, 'text', locale), url: s.announcement.url } : null;
 
   return (
-    <html lang={locale === 'bn' ? 'bn-BD' : 'en'}>
+    <html lang={locale === 'bn' ? 'bn-BD' : 'en'} suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
+        <IntroLoader label={pick(b, 'name', locale)} />
         <Header
           locale={locale}
           items={toNav(menu.header, locale)}
@@ -58,7 +60,12 @@ export default async function SiteLayout({ children, params }: { children: React
         />
         <main id="main">{children}</main>
         <Footer locale={locale} t={t} menu={menu} business={b} social={s.social || {}} footer={s.footer || {}} />
-        <WhatsAppFab number={b.whatsapp || ''} label={t.whatsapp} />
+        <ContactStack
+          phone={b.phone_primary || ''}
+          whatsapp={b.whatsapp || ''}
+          facebook={s.social?.facebook}
+          labels={{ call: locale === 'bn' ? 'হটলাইন' : 'Hotline', messenger: locale === 'bn' ? 'মেসেঞ্জারে কথা বলুন' : 'Messenger chat', whatsapp: locale === 'bn' ? 'WhatsApp বুকিং' : 'WhatsApp booking', online: locale === 'bn' ? 'সরাসরি কথা বলুন' : 'Chat with us' }}
+        />
         {gaId ? (
           <>
             <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />

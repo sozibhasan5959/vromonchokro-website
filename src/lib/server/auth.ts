@@ -75,13 +75,14 @@ export async function login(emailRaw: string, password: string): Promise<{ ok: t
 }
 
 /**
- * ERP PIN rules. A PIN is matched against every account that has one (there is no username), so
- * it must be long enough that the global throttle below makes guessing impractical.
+ * ERP PIN rules. The PIN (digits, or a passphrase with letters and symbols) is matched against every
+ * account that has one (there is no username), so it must be long enough that the throttle below makes
+ * guessing impractical.
  */
 export function pinProblems(pin: string): string | null {
-  if (!/^\d{8,12}$/.test(pin)) return 'PIN must be 8 to 12 digits.';
-  if (/^(\d)\1+$/.test(pin)) return 'PIN cannot be one repeated digit.';
-  if ('0123456789012345678909876543210987654321'.includes(pin)) return 'PIN cannot be a simple sequence.';
+  if (pin.length < 8 || pin.length > 64) return 'PIN must be 8 to 64 characters.';
+  if (/^(.)\1+$/.test(pin)) return 'PIN cannot be one repeated character.';
+  if (/^\d+$/.test(pin) && '0123456789012345678909876543210987654321'.includes(pin)) return 'PIN cannot be a simple sequence.';
   return null;
 }
 

@@ -187,7 +187,7 @@ test.describe.serial('content management', () => {
 });
 
 test.describe.serial('ERP PIN sign-in', () => {
-  const PIN = '58302719';
+  const PIN = 'Tq7#river-Pin';
   const clear = async () => {
     const conn = await db();
     await conn.execute('UPDATE users SET pin_hash = NULL WHERE email IN (?, ?)', [E2E_EMAIL, E2E_EDITOR]);
@@ -206,7 +206,7 @@ test.describe.serial('ERP PIN sign-in', () => {
     await form.locator('input[name=pin]').fill('11111111');
     await form.locator('input[name=confirm]').fill('11111111');
     await form.getByRole('button', { name: 'Set PIN' }).click();
-    await expect(form.getByText('PIN cannot be one repeated digit.')).toBeVisible();
+    await expect(form.getByText('PIN cannot be one repeated character.')).toBeVisible();
     await form.locator('input[name=current]').fill(process.env.E2E_PASSWORD!);
     await form.locator('input[name=pin]').fill(PIN);
     await form.locator('input[name=confirm]').fill(PIN);

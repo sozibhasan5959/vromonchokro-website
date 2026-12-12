@@ -38,7 +38,7 @@ export function LoginForm({ next, pinFirst = false }: { next?: string; pinFirst?
   return (
     <form key={mode} onSubmit={onSubmit} className="space-y-4" noValidate>
       {mode === 'pin' ? (
-        <Field label="PIN" id="pin" type="password" inputMode="numeric" autoComplete="current-password" autoFocus maxLength={12} className={`${inputCls} text-center font-mono text-2xl tracking-[0.5em]`} />
+        <Field label="PIN" id="pin" type="password" autoComplete="current-password" autoFocus maxLength={64} className={`${inputCls} text-center text-lg tracking-[0.2em]`} />
       ) : (
         <>
           <Field label="Email" id="email" type="email" autoComplete="username" />

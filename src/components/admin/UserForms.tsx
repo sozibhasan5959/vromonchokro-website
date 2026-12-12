@@ -101,11 +101,11 @@ export function PinForm({ hasPin }: { hasPin: boolean }) {
   return (
     <form className="max-w-md space-y-3" onSubmit={(e) => { e.preventDefault(); void submit(e.currentTarget, false); }}>
       <p className="text-sm text-ink-500">
-        {active ? 'A PIN is set for your account.' : 'No PIN yet.'} The PIN alone signs you in, so treat it like a password: 8 to 12 digits, not a phone number or date of birth, and do not share it in chat or email. Five wrong tries lock PIN sign-in for 15 minutes.
+        {active ? 'A PIN is set for your account.' : 'No PIN yet.'} The PIN alone signs you in, so treat it like a password: 8 to 64 characters, ideally letters, numbers and symbols, never a phone number or date of birth. Do not share it in chat or email. Five wrong tries lock PIN sign-in for 15 minutes.
       </p>
-      <label className="block text-sm">Current password<input name="current" type="password" autoComplete="current-password" required aria-invalid={!!err.current || undefined} className={`${inputCls} mt-1`} />{err.current ? <span className="text-xs text-ember-700">{err.current}</span> : null}</label>
-      <label className="block text-sm">New PIN (8 to 12 digits)<input name="pin" type="password" inputMode="numeric" pattern="\d{8,12}" autoComplete="new-password" required aria-invalid={!!err.pin || undefined} className={`${inputCls} mt-1`} />{err.pin ? <span className="text-xs text-ember-700">{err.pin}</span> : null}</label>
-      <label className="block text-sm">Confirm PIN<input name="confirm" type="password" inputMode="numeric" autoComplete="new-password" required aria-invalid={!!err.confirm || undefined} className={`${inputCls} mt-1`} />{err.confirm ? <span className="text-xs text-ember-700">{err.confirm}</span> : null}</label>
+      <label className="block text-sm">Current password or current PIN<input name="current" type="password" autoComplete="current-password" required aria-invalid={!!err.current || undefined} className={`${inputCls} mt-1`} />{err.current ? <span className="text-xs text-ember-700">{err.current}</span> : null}</label>
+      <label className="block text-sm">New PIN (8 to 64 characters)<input name="pin" type="password" minLength={8} maxLength={64} autoComplete="new-password" required aria-invalid={!!err.pin || undefined} className={`${inputCls} mt-1`} />{err.pin ? <span className="text-xs text-ember-700">{err.pin}</span> : null}</label>
+      <label className="block text-sm">Confirm PIN<input name="confirm" type="password" autoComplete="new-password" required aria-invalid={!!err.confirm || undefined} className={`${inputCls} mt-1`} />{err.confirm ? <span className="text-xs text-ember-700">{err.confirm}</span> : null}</label>
       <div className="flex flex-wrap gap-2">
         <button className={btn.primary} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}{active ? 'Change PIN' : 'Set PIN'}</button>
         {active ? (

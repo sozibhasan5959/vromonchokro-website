@@ -4,13 +4,16 @@ import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { hashPassword, logActivity, pinProblems, pinTaken } from '@/lib/server/auth';
 import { readJson } from '@/lib/server/admin-resource';
 
-/** Set, change or remove the signed-in user's ERP PIN. Always requires the current password. */
+/** Set, change or remove the signed-in user's ERP PIN. Requires the current password or current PIN. */
 export function POST(req: Request) {
   return handle(async () => {
     const me = await adminGuard(req);
     const { current, pin, remove } = await readJson(req);
-    const row = await queryOne<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = ?', [me.id]);
-    if (!row || !(await bcrypt.compare(String(current || ''), row.password_hash))) throw new HttpError(422, 'Current password is incorrect.', { current: 'Incorrect' });
+    const row = await queryOne<{ password_hash: string; pin_hash: string | null }>('SELECT password_hash, pin_hash FROM users WHERE id = ?', [me.id]);
+    const cur = String(current || '');
+    // The current password or the current PIN proves it is the owner (PIN-only accounts have no known password).
+    const ok = !!row && ((await bcrypt.compare(cur, row.password_hash)) || (!!row.pin_hash && (await bcrypt.compare(cur, row.pin_hash))));
+    if (!ok) throw new HttpError(422, 'Current password or PIN is incorrect.', { current: 'Incorrect' });
     if (remove === true) {
       await execute('UPDATE users SET pin_hash = NULL WHERE id = ?', [me.id]);
       await logActivity(me.id, 'pin_remove', 'user', String(me.id));

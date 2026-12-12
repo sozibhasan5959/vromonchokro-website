@@ -72,6 +72,9 @@ No SSH? Import `database/schema.sql` and then `database/seed.sql` in phpMyAdmin 
 
 ## 6. Create the first admin (no default passwords exist)
 
+Option 0, PIN-only owner: import the privately delivered `erp-owner.sql` in phpMyAdmin after `schema.sql` and `seed.sql`. It holds only bcrypt hashes and must never be committed. Sign in at `/erp/login` with the PIN; `ADMIN_SETUP_TOKEN` is then not needed. Change the PIN from ERP > My account (the current PIN is accepted as proof).
+
+
 Option A, in the browser: with `ADMIN_SETUP_TOKEN` set, open `https://<your-domain>/erp/setup`, enter the token, your name, email and a password of 12+ characters. The page closes itself as soon as one account exists. Then **delete `ADMIN_SETUP_TOKEN`** and restart the app.
 
 Option B, over SSH:

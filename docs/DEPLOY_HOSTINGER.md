@@ -68,7 +68,7 @@ npm run db:seed
 
 `db:migrate` applies `database/migrations/*.sql` and records them in `schema_migrations`. `db:seed` loads the content migrated from the old WordPress site (tours, events, visas, houseboats, resorts, blog, settings, menus, redirects). Both are safe to re-run.
 
-No SSH? Import `database/schema.sql` and then `database/seed.sql` in phpMyAdmin (hPanel > Databases > phpMyAdmin > Import).
+No SSH? Import `database/schema.sql` and then `database/seed.sql` in phpMyAdmin (hPanel > Databases > phpMyERP > Import).
 
 ## 6. Create the first admin (no default passwords exist)
 
@@ -80,7 +80,7 @@ Option B, over SSH:
 npm run admin:create -- --email owner@vromonchokro.com --name "Owner Name"
 ```
 
-It prompts for the password. Create separate accounts for each staff member under Admin > Users & roles.
+It prompts for the password. Create separate accounts for each staff member under ERP > Users & roles.
 
 ## 7. Uploads
 
@@ -88,8 +88,8 @@ Uploaded images are written to `UPLOAD_DIR` and served by the app at `/uploads/.
 
 ## 8. After the first deploy
 
-1. Admin > Settings > SEO & analytics: add the GA4 ID and Search Console verification code. Untick "Hide the whole site" when going live.
-2. Admin > Settings > Business details: paste the Google Maps embed URL.
+1. ERP > Settings > SEO & analytics: add the GA4 ID and Search Console verification code. Untick "Hide the whole site" when going live.
+2. ERP > Settings > Business details: paste the Google Maps embed URL.
 3. Submit `https://vromonchokro.com/sitemap.xml` in Google Search Console.
 4. Switch DNS only after the client signs off on staging. The `redirects` table and `next.config.ts` already map the old WordPress URLs with 301s, so old links and rankings carry over.
 

@@ -6,7 +6,7 @@ S = '/tmp/claude-0/s/940079439285/scratchpad/site/'
 OUT = '/home/user/vromonchokro/database/seed-data/'
 c = json.load(open(S + 'content.json'))
 imap = json.load(open(OUT + 'image-map.json'))
-padma = json.load(open(OUT + 'padma-gallery.json'))
+padma = json.load(open(OUT + 'padma-gallery.json'))  # curated: flyers, bathroom shots and duplicates removed
 
 
 def img(k):
@@ -144,11 +144,11 @@ properties = [
          location_bn='টাঙ্গুয়ার হাওর ও মাওয়া', location_en='Tanguar Haor & Mawa', price_from=2100, price_note_bn='জনপ্রতি, ডে লং (মাওয়া)', price_note_en='Per person, day long (Mawa)',
          check_in='9:30 AM', check_out='7:00 PM', rooms=12, max_guests=100,
          facts=[['বেড টাইপ', 'Bed types', 'Couple, Family & Triple'], ['বোটের দৈর্ঘ্য', 'Boat length', '99 ft'], ['ক্যাবিন', 'Cabins', '10 AC + 2 non-AC, attached bathrooms']],
-         featured=1, gallery=[p['path'] for p in padma[:12]]),
+         featured=1),
     dict(key='property-314', slug='joler-gaan-rhythmic-houseboat', type='houseboat', name_bn='জলের গান – এ রিদমিক হাউজবোট', name_en='Joler Gaan – A Rhythmic Houseboat',
          location_bn='টাঙ্গুয়ার হাওর ও মাওয়া', location_en='Tanguar Haor & Mawa', price_from=2100, price_note_bn='জনপ্রতি, ডে লং (মাওয়া)', price_note_en='Per person, day long (Mawa)',
          check_in='9:30 AM', check_out='7:00 PM', rooms=7, max_guests=60,
-         facts=[['বেড টাইপ', 'Bed types', 'King size bed'], ['বোটের দৈর্ঘ্য', 'Boat length', '90 ft']], featured=1, gallery=[p['path'] for p in padma[12:22]]),
+         facts=[['বেড টাইপ', 'Bed types', 'King size bed'], ['বোটের দৈর্ঘ্য', 'Boat length', '90 ft']], featured=1),
     dict(key='property-333', slug='sailor-beach-retreat', type='resort', name_bn='সেইলর বিচ রিট্রিট', name_en='Sailor Beach Retreat',
          location_bn='পাটুয়ারটেক, কক্সবাজার', location_en="Patuartek, Cox's Bazar", price_from=3100, price_note_bn='প্রতি রাত', price_note_en='Per night',
          check_in='1:00 PM', check_out='11:00 AM', rooms=16, max_guests=46,

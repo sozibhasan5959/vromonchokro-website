@@ -1,0 +1,392 @@
+import Link from 'next/link';
+import { ArrowUpRight, Anchor, CalendarClock, Home, Landmark, Quote, Users } from 'lucide-react';
+import { HeroSlider } from '@/components/site/HeroSlider';
+import { SearchDock } from '@/components/site/SearchDock';
+import { SectionHead } from '@/components/site/SectionHead';
+import { DestinationTile, EventCard, FeatureCard, PostCard, PropertyCard, TourCard, VisaRow } from '@/components/site/cards';
+import { FaqList, JsonLd } from '@/components/site/misc';
+import { NewsletterForm } from '@/components/site/NewsletterForm';
+import { Img } from '@/components/site/Img';
+import {
+  getHomeSections, getHeroSlides, listDestinations, listEvents, listFaqs, listGallery, listPosts, listProperties,
+  listTestimonials, listTours, listVisas, type Row,
+} from '@/lib/repos/content';
+import { ctx } from '@/lib/page';
+import { digits, formatMoney, lp, pick, type Locale } from '@/lib/i18n';
+import type { Dict } from '@/lib/dictionary';
+import { siteUrl, absUrl } from '@/lib/seo';
+
+type S = Row;
+type P = { s: S; locale: Locale; t: Dict };
+const head = (s: S, locale: Locale) => ({
+  title: pick(s, 'heading', locale),
+  subtitle: pick(s, 'subheading', locale),
+  href: s.button_url ? lp(locale, s.button_url) : null,
+  linkLabel: pick(s, 'button_label', locale),
+});
+
+async function Destinations({ s, locale, t }: P) {
+  const items = await listDestinations({ featured: true, limit: s.max_items });
+  if (!items.length) return null;
+  return (
+    <section className="pb-20 pt-16 md:pb-28 md:pt-40">
+      <div className="container-x">
+        <SectionHead {...head(s, locale)} />
+      </div>
+      <div className="scroll-rail container-x auto-cols-[72%] gap-4 sm:auto-cols-[40%] lg:auto-cols-[calc((100%-3rem)/4)]">
+        {items.map((d, n) => (
+          <DestinationTile key={d.id} d={d} locale={locale} t={t} className={n % 3 === 1 ? 'aspect-[3/4] lg:mt-10' : 'aspect-[3/4]'} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+async function ToursBlock({ s, locale, t, category }: P & { category: 'domestic' | 'international' }) {
+  const tours = await listTours({ category, limit: s.max_items });
+  if (!tours.length) {
+    if (category !== 'international') return null;
+    // No international packages are live: show where we go and invite a custom request instead of an empty grid.
+    const dests = await listDestinations({ region: 'international', limit: 4 });
+    if (!dests.length) return null;
+    return (
+      <section className="bg-sand-100 py-20 md:py-28">
+        <div className="container-x">
+          <SectionHead {...head(s, locale)} />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {dests.map((d) => <DestinationTile key={d.id} d={d} locale={locale} t={t} className="aspect-[4/5]" sizes="(min-width:1024px) 25vw, 50vw" />)}
+          </div>
+          <div className="mt-8 flex flex-col items-start gap-4 rounded-[var(--radius-card)] bg-white p-6 md:flex-row md:items-center md:justify-between">
+            <p className="max-w-2xl text-ink-700">{t.customTripText}</p>
+            <Link href={lp(locale, '/plan-trip')} className="shrink-0 rounded-md bg-forest-800 px-5 py-3 font-semibold text-white hover:bg-forest-900">{t.planTrip}</Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
+  const [lead, ...rest] = tours;
+  return (
+    <section className={category === 'international' ? 'bg-sand-100 py-20 md:py-28' : 'py-20 md:py-28'}>
+      <div className="container-x">
+        <SectionHead {...head(s, locale)} />
+        <div className="grid gap-6 lg:grid-cols-12">
+          <FeatureCard
+            className="lg:col-span-7 lg:row-span-2 lg:min-h-[36rem]"
+            href={lp(locale, `/tours/${lead.slug}`)} image={lead.cover_image} title={pick(lead, 'title', locale)}
+            kicker={pick(lead, 'location', locale)} meta={pick(lead, 'duration', locale)} price={lead.price_from} currency={lead.currency} locale={locale} t={t}
+          />
+          <div className="grid gap-4 sm:grid-cols-3 lg:col-span-5 lg:grid-cols-1">
+            {rest.slice(0, 3).map((tour) => (
+              <article key={tour.id} className="group relative grid grid-cols-[7.5rem_1fr] gap-4 rounded-[var(--radius-card)] bg-white p-3 shadow-[var(--shadow-lift)] sm:grid-cols-1 lg:grid-cols-[9.5rem_1fr]">
+                <Img src={tour.cover_image} alt={pick(tour, 'title', locale)} sizes="(min-width:1024px) 160px, 45vw" className="aspect-square rounded-md sm:aspect-[4/3] lg:aspect-square" />
+                <div className="flex flex-col py-1 pr-2">
+                  <p className="text-sm text-ink-500">{pick(tour, 'location', locale)}</p>
+                  <h3 className="mt-1 font-bold leading-snug text-forest-950">
+                    <Link href={lp(locale, `/tours/${tour.slug}`)} className="after:absolute after:inset-0">{pick(tour, 'title', locale)}</Link>
+                  </h3>
+                  <p className="mt-auto pt-3 text-sm text-ink-500">{pick(tour, 'duration', locale)}</p>
+                  <p className="font-display text-lg font-bold text-ember-600">{t.from} {formatMoney(tour.price_from, tour.currency, locale)}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+        {rest.length > 3 ? (
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {rest.slice(3).map((tour) => <TourCard key={tour.id} tour={tour} locale={locale} t={t} />)}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+async function River({ s, locale }: P) {
+  const photos = await listGallery('photo', 5);
+  return (
+    <section className="relative overflow-hidden bg-river-800 py-20 text-white md:py-28">
+      <svg aria-hidden className="absolute inset-x-0 top-0 h-16 w-full text-paper" viewBox="0 0 1440 64" preserveAspectRatio="none"><path fill="currentColor" d="M0 0h1440v20c-120 18-240 30-360 30S840 30 720 30 480 50 360 50 120 38 0 20z" /></svg>
+      <div className="container-x grid items-center gap-12 lg:grid-cols-[1fr_1.1fr]">
+        <div>
+          <Anchor aria-hidden className="size-8 text-river-100" />
+          <h2 className="mt-4 text-[2.1rem] font-bold md:text-[2.9rem]">{pick(s, 'heading', locale)}</h2>
+          <p className="mt-5 max-w-xl text-lg text-river-50/85">{pick(s, 'subheading', locale)}</p>
+          {s.button_url ? (
+            <Link href={lp(locale, s.button_url)} className="mt-8 inline-flex items-center gap-2 rounded-md bg-white px-5 py-3 font-semibold text-river-800 hover:bg-river-50">
+              {pick(s, 'button_label', locale)}<ArrowUpRight aria-hidden className="size-4" />
+            </Link>
+          ) : null}
+        </div>
+        {photos.length ? (
+          <div className="grid h-[26rem] grid-cols-6 grid-rows-6 gap-2 md:h-[32rem]">
+            {photos.slice(0, 5).map((p, n) => (
+              <Img key={p.id} src={p.image} alt={pick(p, 'title', locale)} sizes="(min-width:1024px) 25vw, 50vw"
+                className={['col-span-4 row-span-4 rounded-md', 'col-span-2 row-span-3 rounded-md', 'col-span-2 row-span-3 rounded-md', 'col-span-2 row-span-2 rounded-md', 'col-span-2 row-span-2 rounded-md'][n]} />
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+async function Events({ s, locale, t }: P) {
+  const upcoming = await listEvents({ when: 'upcoming', limit: s.max_items });
+  return (
+    <section className="py-20 md:py-28">
+      <div className="container-x">
+        <SectionHead {...head(s, locale)} />
+        {upcoming.length ? (
+          <div className="grid gap-4 md:grid-cols-2">{upcoming.map((ev) => <EventCard key={ev.id} ev={ev} locale={locale} t={t} />)}</div>
+        ) : (
+          <div className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-dashed border-sand-300 p-8 md:flex-row md:items-center md:justify-between">
+            <div className="flex gap-4">
+              <CalendarClock aria-hidden className="size-8 shrink-0 text-forest-700" />
+              <p className="max-w-2xl text-ink-700">{t.noUpcoming}</p>
+            </div>
+            <div className="flex shrink-0 gap-3">
+              <Link href={lp(locale, '/events')} className="rounded-md border border-sand-300 px-4 py-2.5 font-semibold text-forest-900 hover:border-forest-700">{t.pastEvents}</Link>
+              <Link href={lp(locale, '/plan-trip')} className="rounded-md bg-forest-800 px-4 py-2.5 font-semibold text-white hover:bg-forest-900">{t.planTrip}</Link>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+async function Properties({ s, locale, t, type }: P & { type: 'resort' | 'houseboat' }) {
+  const items = await listProperties(type, s.max_items);
+  if (!items.length) return null;
+  return (
+    <section className={type === 'houseboat' ? 'pb-10 pt-20 md:pt-28' : 'pb-20 pt-10 md:pb-28'}>
+      <div className="container-x">
+        <SectionHead {...head(s, locale)} />
+        <div className={`grid gap-x-6 gap-y-10 sm:grid-cols-2 ${items.length >= 4 ? 'lg:grid-cols-4' : items.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+          {items.map((p) => <PropertyCard key={p.id} p={p} locale={locale} t={t} wide={items.length <= 2} />)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+async function Visa({ s, locale, t }: P) {
+  const visas = await listVisas(s.max_items);
+  if (!visas.length) return null;
+  return (
+    <section className="bg-forest-50 py-20 md:py-28">
+      <div className="container-x">
+        <SectionHead {...head(s, locale)} />
+        <ul className="grid gap-x-12 md:grid-cols-2">{visas.map((v) => <VisaRow key={v.id} v={v} locale={locale} t={t} />)}</ul>
+      </div>
+    </section>
+  );
+}
+
+function WhyUs({ s, locale, settings }: P & { settings: Row }) {
+  const b = settings.business || {};
+  const bn = locale === 'bn';
+  // Every point is a verifiable fact about the business, editable in Business Settings.
+  const points = [
+    { Icon: Users, title: bn ? 'অভিজ্ঞ ট্যুর হোস্ট' : 'Experienced tour hosts', text: bn ? 'প্রতিটি গ্রুপ ট্যুরে আমাদের নিজস্ব হোস্ট সাথে থাকেন।' : 'Our own host travels with every group tour.' },
+    { Icon: CalendarClock, title: bn ? 'এক জায়গায় সব সেবা' : 'Everything in one place', text: bn ? 'দেশি-বিদেশি ট্যুর, রিভার ট্যুরিজম, ভিসা ও এয়ার টিকেট।' : 'Tours, river trips, visas and air tickets under one roof.' },
+    { Icon: Home, title: bn ? 'নিজস্ব হাউজবোট ও রিসোর্ট' : 'Our own houseboats and resorts', text: bn ? 'থাকা আর খাবারের মান আমরা নিজেরাই নিশ্চিত করি।' : 'We control the quality of stays and meals ourselves.' },
+    { Icon: Landmark, title: bn ? 'মতিঝিলে অফিস' : 'Office in Motijheel', text: bn ? `কমলাপুর স্টেশনের সামনে। ${pick(b, 'hours', locale)}।` : `Opposite Kamalapur station. ${pick(b, 'hours', locale)}.` },
+  ];
+  const stats: Row[] = settings.stats || [];
+  return (
+    <section className="py-20 md:py-28">
+      <div className="container-x">
+        <SectionHead title={pick(s, 'heading', locale)} subtitle={pick(s, 'subheading', locale)} />
+        <div className="grid gap-px overflow-hidden rounded-[var(--radius-card)] bg-sand-200 sm:grid-cols-2 lg:grid-cols-4">
+          {points.map(({ Icon, title, text }) => (
+            <div key={title} className="bg-paper p-7">
+              <Icon aria-hidden className="size-7 text-forest-700" />
+              <h3 className="mt-5 text-xl font-bold text-forest-950">{title}</h3>
+              <p className="mt-2 text-ink-500">{text}</p>
+            </div>
+          ))}
+        </div>
+        {stats.length ? (
+          <dl className="mt-12 grid grid-cols-3 gap-6 border-t border-sand-200 pt-10">
+            {stats.map((st) => (
+              <div key={st.value} className="flex flex-col-reverse">
+                <dt className="text-sm text-ink-500 md:text-base">{pick(st, 'label', locale)}</dt>
+                <dd className="font-display text-[2rem] font-bold leading-none text-forest-900 md:text-[3.75rem]">{digits(st.value, locale)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+async function Reels({ s, locale }: P) {
+  const [reels, photos] = await Promise.all([listGallery('reel', s.max_items), listGallery('photo', s.max_items)]);
+  const items = reels.length ? reels : photos.slice(5);
+  if (!items.length) return null;
+  return (
+    <section className="bg-forest-950 py-20 text-white md:py-28">
+      <div className="container-x">
+        <SectionHead {...head(s, locale)} tone="dark" />
+      </div>
+      <ul className="scroll-rail container-x auto-cols-[58%] gap-3 sm:auto-cols-[30%] lg:auto-cols-[calc((100%-4.5rem)/6)]">
+        {items.map((g) => (
+          <li key={g.id} className="relative">
+            {g.video_url ? (
+              <a href={g.video_url} target="_blank" rel="noopener noreferrer" className="group block">
+                <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-md" />
+                <span className="absolute inset-x-3 bottom-3 text-sm font-medium">{pick(g, 'title', locale)}</span>
+              </a>
+            ) : (
+              <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-md" />
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+async function Testimonials({ s, locale, t }: P) {
+  const items = await listTestimonials();
+  if (!items.length) return null;
+  const [lead, ...rest] = items.slice(0, s.max_items);
+  return (
+    <section className="py-20 md:py-28">
+      <div className="container-x">
+        <SectionHead title={pick(s, 'heading', locale)} subtitle={pick(s, 'subheading', locale)} />
+        <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr]">
+          <figure className="relative">
+            <Quote aria-hidden className="size-12 text-ember-500" />
+            <blockquote className="mt-4 text-2xl font-medium leading-relaxed text-forest-950 md:text-[2rem]">{pick(lead, 'quote', locale)}</blockquote>
+            <figcaption className="mt-6 text-ink-500">— {lead.name || t.guest}{lead.tour_label ? `, ${lead.tour_label}` : ''}</figcaption>
+          </figure>
+          <div className="space-y-8 border-sand-200 lg:border-l lg:pl-10">
+            {rest.map((r) => (
+              <figure key={r.id}>
+                <blockquote className="text-lg text-ink-700">{pick(r, 'quote', locale)}</blockquote>
+                <figcaption className="mt-2 text-sm text-ink-500">— {r.name || t.guest}{r.tour_label ? `, ${r.tour_label}` : ''}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+async function Blog({ s, locale, t }: P) {
+  const posts = await listPosts({ limit: s.max_items });
+  if (!posts.length) return null;
+  const [lead, ...rest] = posts;
+  return (
+    <section className="bg-sand-100 py-20 md:py-28">
+      <div className="container-x">
+        <SectionHead {...head(s, locale)} />
+        <div className="grid gap-10 lg:grid-cols-2">
+          <PostCard post={lead} locale={locale} t={t} large horizontal={!rest.length} />
+          {rest.length ? <div className="grid gap-8 sm:grid-cols-2">{rest.map((p) => <PostCard key={p.id} post={p} locale={locale} t={t} />)}</div> : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+async function Faq({ s, locale }: P) {
+  const faqs = await listFaqs(s.max_items);
+  if (!faqs.length) return null;
+  const items = faqs.map((f) => ({ q: pick(f, 'question', locale), a: pick(f, 'answer', locale) }));
+  return (
+    <section className="py-20 md:py-28">
+      <div className="container-x grid gap-10 lg:grid-cols-[0.7fr_1.3fr]">
+        <div>
+          <SectionHead {...head(s, locale)} className="md:flex-col md:items-start" />
+        </div>
+        <FaqList items={items} />
+      </div>
+      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map((i) => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: i.a } })) }} />
+    </section>
+  );
+}
+
+function Newsletter({ s, locale, t }: P) {
+  return (
+    <section className="bg-forest-800 text-white">
+      <div className="container-x flex flex-col gap-6 py-14 md:flex-row md:items-center md:justify-between">
+        <div className="max-w-xl">
+          <h2 className="text-2xl font-bold md:text-3xl">{pick(s, 'heading', locale)}</h2>
+          <p className="mt-2 text-forest-100/85">{pick(s, 'subheading', locale)}</p>
+        </div>
+        <NewsletterForm t={t} />
+      </div>
+    </section>
+  );
+}
+
+export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale, t, settings } = await ctx(params);
+  const [sections, slides, dests] = await Promise.all([getHomeSections(), getHeroSlides(), listDestinations({})]);
+  const visible = sections.filter((s) => s.is_visible);
+  const hero = visible.find((s) => s.section_key === 'hero');
+  const base = siteUrl(settings.seo);
+  const b = settings.business || {};
+
+  const render = (s: S) => {
+    const p: P = { s, locale, t };
+    switch (s.section_key) {
+      case 'destinations': return <Destinations key={s.id} {...p} />;
+      case 'domestic_tours': return <ToursBlock key={s.id} {...p} category="domestic" />;
+      case 'international_tours': return <ToursBlock key={s.id} {...p} category="international" />;
+      case 'river': return <River key={s.id} {...p} />;
+      case 'events': return <Events key={s.id} {...p} />;
+      case 'houseboats': return <Properties key={s.id} {...p} type="houseboat" />;
+      case 'resorts': return <Properties key={s.id} {...p} type="resort" />;
+      case 'visa': return <Visa key={s.id} {...p} />;
+      case 'why_us': return <WhyUs key={s.id} {...p} settings={settings} />;
+      case 'reels': return <Reels key={s.id} {...p} />;
+      case 'testimonials': return <Testimonials key={s.id} {...p} />;
+      case 'blog': return <Blog key={s.id} {...p} />;
+      case 'faq': return <Faq key={s.id} {...p} />;
+      case 'newsletter': return <Newsletter key={s.id} {...p} />;
+      default: return null;
+    }
+  };
+
+  return (
+    <>
+      {hero ? (
+        <HeroSlider
+          slides={slides.map((sl) => ({ id: sl.id, title: pick(sl, 'title', locale), image: sl.image }))}
+          heading={pick(hero, 'heading', locale)}
+          sub={pick(hero, 'subheading', locale)}
+        >
+          <SearchDock
+            locale={locale}
+            suggestions={dests.map((d) => pick(d, 'name', locale))}
+            labels={{ where: t.searchWhere, wherePh: t.searchWherePh, when: t.searchWhen, travellers: t.searchTravellers, search: t.searchBtn }}
+          />
+        </HeroSlider>
+      ) : null}
+      {visible.filter((s) => s.section_key !== 'hero').map(render)}
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'TravelAgency',
+          name: pick(b, 'name', locale),
+          alternateName: locale === 'bn' ? b.name_en : b.name_bn,
+          url: `${base}${lp(locale, '/')}`,
+          logo: `${base}/brand/logo-white.png`,
+          image: absUrl(base, settings.seo?.og_image),
+          telephone: `+88${b.phone_primary}`,
+          email: b.email,
+          foundingDate: String(b.established || ''),
+          address: { '@type': 'PostalAddress', streetAddress: b.address_en, addressLocality: 'Dhaka', postalCode: '1000', addressCountry: 'BD' },
+          openingHoursSpecification: { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], opens: '10:00', closes: '23:59' },
+          sameAs: Object.values(settings.social || {}).filter(Boolean),
+        }}
+      />
+    </>
+  );
+}

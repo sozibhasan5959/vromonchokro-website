@@ -1,0 +1,72 @@
+import { z } from 'zod';
+
+// Bangladeshi mobile (01XXXXXXXXX, optional +88) or an international number with 8-15 digits.
+const phone = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s\-()]/g, ''))
+  .refine((v) => /^(\+?88)?01[3-9]\d{8}$/.test(v) || /^\+\d{8,15}$/.test(v), { message: 'invalidPhone' });
+
+const optionalEmail = z
+  .string()
+  .trim()
+  .max(190)
+  .optional()
+  .transform((v) => (v ? v.toLowerCase() : undefined))
+  .refine((v) => !v || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v), { message: 'invalidEmail' });
+
+const antiSpam = {
+  website: z.string().max(0).optional().or(z.literal('')), // honeypot: must stay empty
+  t: z.coerce.number().optional(), // form render timestamp
+};
+
+export const enquirySchema = z.object({
+  kind: z.enum(['booking', 'custom', 'visa', 'property', 'general']).default('booking'),
+  item_type: z.enum(['tour', 'event', 'visa', 'resort', 'houseboat', 'destination']).optional(),
+  item_slug: z.string().trim().max(160).optional(),
+  name: z.string().trim().min(2, 'required').max(120),
+  phone,
+  email: optionalEmail,
+  destination: z.string().trim().max(160).optional(),
+  travel_date: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), { message: 'required' }),
+  adults: z.coerce.number().int().min(1).max(500).default(1),
+  children: z.coerce.number().int().min(0).max(500).default(0),
+  message: z.string().trim().max(3000).optional(),
+  locale: z.enum(['bn', 'en']).default('bn'),
+  ...antiSpam,
+});
+
+export const contactSchema = z.object({
+  name: z.string().trim().min(2, 'required').max(120),
+  email: optionalEmail,
+  phone: z.string().trim().max(30).optional(),
+  subject: z.string().trim().max(255).optional(),
+  message: z.string().trim().min(5, 'required').max(5000),
+  ...antiSpam,
+});
+
+export const newsletterSchema = z.object({
+  email: z.string().trim().toLowerCase().max(190).refine((v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v), { message: 'invalidEmail' }),
+  source: z.string().max(50).optional(),
+  ...antiSpam,
+});
+
+export function fieldErrors(err: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of err.issues) {
+    const key = String(issue.path[0] ?? 'form');
+    if (!out[key]) out[key] = issue.message;
+  }
+  return out;
+}
+
+/** Bot heuristics: filled honeypot, or submitted faster than a human could. */
+export function looksLikeBot(data: { website?: string; t?: number }): boolean {
+  if (data.website) return true;
+  if (data.t && Date.now() - data.t < 2500) return true;
+  return false;
+}

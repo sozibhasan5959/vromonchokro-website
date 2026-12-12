@@ -1,0 +1,71 @@
+import '@fontsource/hind-siliguri/400.css';
+import '@fontsource/hind-siliguri/500.css';
+import '@fontsource/hind-siliguri/600.css';
+import '@fontsource/hind-siliguri/700.css';
+import '@fontsource-variable/bricolage-grotesque';
+import '../globals.css';
+import Script from 'next/script';
+import type { Metadata, Viewport } from 'next';
+import { notFound } from 'next/navigation';
+import { Header, type NavItem } from '@/components/site/Header';
+import { Footer } from '@/components/site/Footer';
+import { WhatsAppFab } from '@/components/site/WhatsAppFab';
+import { getMenu, getSettings, type Row } from '@/lib/repos/content';
+import { getDict } from '@/lib/dictionary';
+import { isLocale, pick, type Locale } from '@/lib/i18n';
+import { buildMetadata } from '@/lib/seo';
+
+export const dynamic = 'force-dynamic';
+
+export const viewport: Viewport = { themeColor: '#0c3326', width: 'device-width', initialScale: 1 };
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const s = await getSettings();
+  const meta = await buildMetadata({ locale, path: '/', pageKey: 'home' });
+  return {
+    ...meta,
+    verification: s.seo?.google_site_verification ? { google: s.seo.google_site_verification } : undefined,
+    icons: { icon: '/icon.png', apple: '/apple-icon.png' },
+  };
+}
+
+function toNav(items: Row[] | undefined, locale: Locale): NavItem[] {
+  return (items || []).map((m) => ({ id: m.id, label: pick(m, 'label', locale), url: m.url, newTab: !!m.open_new_tab, children: toNav(m.children, locale) }));
+}
+
+export default async function SiteLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+  const [s, menu] = await Promise.all([getSettings(), getMenu()]);
+  const t = getDict(locale);
+  const b = s.business || {};
+  const gaId: string | undefined = s.seo?.google_analytics_id && /^G-[A-Z0-9]+$/.test(s.seo.google_analytics_id) ? s.seo.google_analytics_id : undefined;
+  const ann = s.announcement?.enabled ? { text: pick(s.announcement, 'text', locale), url: s.announcement.url } : null;
+
+  return (
+    <html lang={locale === 'bn' ? 'bn-BD' : 'en'}>
+      <body className="min-h-dvh antialiased">
+        <Header
+          locale={locale}
+          items={toNav(menu.header, locale)}
+          phone={b.phone_primary || ''}
+          whatsapp={b.whatsapp || ''}
+          brand={pick(b, 'name', locale)}
+          announcement={ann}
+          labels={{ menu: t.menu, close: t.close, planTrip: t.planTrip, call: t.call, whatsapp: t.whatsapp, language: t.language, languageCode: t.languageCode, skip: t.skip }}
+        />
+        <main id="main">{children}</main>
+        <Footer locale={locale} t={t} menu={menu} business={b} social={s.social || {}} footer={s.footer || {}} />
+        <WhatsAppFab number={b.whatsapp || ''} label={t.whatsapp} />
+        {gaId ? (
+          <>
+            <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
+            <Script id="ga" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${gaId}');`}</Script>
+          </>
+        ) : null}
+      </body>
+    </html>
+  );
+}

@@ -1,26 +1,118 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ------------------------------------------------------------------
+   VromonChokro design tokens (see DESIGN_SYSTEM.md)
+   Forest green carries the brand; the logo's red is reserved for prices,
+   the primary call to action and the occasional accent.
+   ------------------------------------------------------------------ */
+@theme {
+  --color-forest-950: #071f17;
+  --color-forest-900: #0c3326;
+  --color-forest-800: #114433;
+  --color-forest-700: #185a44;
+  --color-forest-600: #217258;
+  --color-forest-200: #bcd8ca;
+  --color-forest-100: #dcebe3;
+  --color-forest-50: #eef5f1;
+
+  --color-ember-700: #b10f14;
+  --color-ember-600: #d7141a;
+  --color-ember-500: #e8262c;
+  --color-ember-50: #fdeeee;
+
+  --color-river-800: #1d4f57;
+  --color-river-700: #245f69;
+  --color-river-600: #2e6e78;
+  --color-river-100: #d6e8ea;
+  --color-river-50: #ebf4f5;
+
+  --color-paper: #fbfaf7;
+  --color-sand-100: #f2eee6;
+  --color-sand-200: #e5ddcd;
+  --color-sand-300: #d3c7af;
+
+  --color-ink-900: #16211c;
+  --color-ink-700: #37443e;
+  --color-ink-500: #5f6c66;
+  --color-ink-300: #a6b0ab;
+  --color-ink-100: #e6e9e7;
+
+  --font-sans: "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Hind Siliguri", ui-sans-serif, sans-serif;
+
+  --radius-card: 0.625rem;
+  --shadow-lift: 0 1px 2px rgb(12 51 38 / 0.06), 0 8px 24px -12px rgb(12 51 38 / 0.25);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 6rem;
   }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink-900);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.7;
+    text-rendering: optimizeLegibility;
+  }
+  /* Bengali needs a little more leading than Latin at heading sizes */
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  :lang(bn) h1, :lang(bn) h2, :lang(bn) h3 { line-height: 1.32; letter-spacing: 0; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-forest-200); color: var(--color-forest-950); }
+  :focus-visible {
+    outline: 2px solid var(--color-ember-600);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  img { max-width: 100%; height: auto; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .container-x {
+    width: 100%;
+    max-width: 82rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 768px) { .container-x { padding-inline: 2rem; } }
+
+  /* Rich text from the CMS */
+  .prose-vc { color: var(--color-ink-700); max-width: 70ch; }
+  .prose-vc > * + * { margin-top: 1em; }
+  .prose-vc h2 { font-size: 1.45rem; color: var(--color-ink-900); margin-top: 1.8em; font-weight: 700; }
+  .prose-vc h3 { font-size: 1.2rem; color: var(--color-ink-900); margin-top: 1.5em; font-weight: 700; }
+  .prose-vc h4 { font-size: 1.05rem; color: var(--color-ink-900); margin-top: 1.3em; font-weight: 600; }
+  .prose-vc a { color: var(--color-forest-700); text-decoration: underline; text-underline-offset: 3px; }
+  .prose-vc ul { list-style: none; padding-left: 0; }
+  .prose-vc ul > li { position: relative; padding-left: 1.5em; }
+  .prose-vc ul > li + li { margin-top: 0.35em; }
+  .prose-vc ul > li::before {
+    content: ""; position: absolute; left: 0.2em; top: 0.72em; width: 0.45em; height: 0.45em;
+    border-radius: 999px; background: var(--color-forest-600);
+  }
+  .prose-vc ol { list-style: decimal; padding-left: 1.4em; }
+  .prose-vc hr { border: 0; border-top: 1px solid var(--color-sand-200); margin: 2em 0; }
+  .prose-vc blockquote { border-left: 3px solid var(--color-forest-600); padding-left: 1em; font-style: italic; }
+  .prose-vc img { border-radius: var(--radius-card); }
+  .prose-vc table { width: 100%; border-collapse: collapse; font-size: 0.95em; display: block; overflow-x: auto; }
+  .prose-vc th, .prose-vc td { border: 1px solid var(--color-sand-200); padding: 0.55em 0.8em; text-align: left; white-space: nowrap; }
+  .prose-vc th { background: var(--color-forest-50); color: var(--color-forest-900); font-weight: 600; }
+  .prose-vc iframe { width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: var(--radius-card); }
+
+  .scroll-rail { display: grid; grid-auto-flow: column; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .scroll-rail::-webkit-scrollbar { display: none; }
+  .scroll-rail > * { scroll-snap-align: start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

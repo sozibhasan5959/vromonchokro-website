@@ -3,8 +3,18 @@ import type { Metadata } from 'next';
 import { getPageSeo, getSettings } from './repos/content';
 import { lp, type Locale } from './i18n';
 
+/** Always returns a valid absolute origin, even if SITE_URL was typed without https:// or with a path. */
 export function siteUrl(seo?: { site_url?: string }) {
-  return (process.env.SITE_URL || seo?.site_url || 'https://vromonchokro.com').replace(/\/$/, '');
+  for (const raw of [process.env.SITE_URL, seo?.site_url, 'https://vromonchokro.com']) {
+    const v = (raw || '').trim();
+    if (!v) continue;
+    try {
+      return new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`).origin;
+    } catch {
+      /* try the next candidate */
+    }
+  }
+  return 'https://vromonchokro.com';
 }
 
 export function absUrl(base: string, path: string | null | undefined) {

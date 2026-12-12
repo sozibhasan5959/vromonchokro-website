@@ -1,0 +1,83 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import { ApiError, useAdmin } from './AdminProvider';
+import { btn, inputCls } from './ui';
+
+const ROLES = [
+  { v: 'super_admin', l: 'Super admin: everything incl. users' },
+  { v: 'admin', l: 'Admin: content, settings, backups' },
+  { v: 'editor', l: 'Editor: content and enquiries' },
+  { v: 'support', l: 'Support: enquiries and messages only' },
+];
+
+export function NewUserForm() {
+  const { api, toast } = useAdmin();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="grid gap-3 md:grid-cols-2" onSubmit={async (e) => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const f = new FormData(form);
+      setBusy(true);
+      try {
+        await api('/api/admin/users', { body: Object.fromEntries(f.entries()) });
+        toast('User created. Share the password with them privately.'); form.reset(); router.refresh();
+      } catch (err) { toast((err as Error).message, 'error'); }
+      finally { setBusy(false); }
+    }}>
+      <label className="text-sm">Name<input name="name" required className={`${inputCls} mt-1`} /></label>
+      <label className="text-sm">Email<input name="email" type="email" required className={`${inputCls} mt-1`} /></label>
+      <label className="text-sm">Role<select name="role" defaultValue="editor" className={`${inputCls} mt-1`}>{ROLES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}</select></label>
+      <label className="text-sm">Temporary password (12+ characters)<input name="password" type="password" autoComplete="new-password" minLength={12} required className={`${inputCls} mt-1`} /></label>
+      <div className="md:col-span-2"><button className={btn.primary} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}Add user</button></div>
+    </form>
+  );
+}
+
+export function UserRowControls({ u, self }: { u: { id: number; role: string; is_active: number; locked: number }; self: boolean }) {
+  const { api, toast } = useAdmin();
+  const router = useRouter();
+  async function patch(body: Record<string, unknown>, msg: string) {
+    try { await api(`/api/admin/users/${u.id}`, { method: 'PATCH', body }); toast(msg); router.refresh(); }
+    catch (e) { toast((e as Error).message, 'error'); }
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <select aria-label="Role" value={u.role} disabled={self} onChange={(e) => patch({ role: e.target.value }, 'Role updated')} className={`${inputCls} w-auto py-1 text-sm`}>
+        {ROLES.map((r) => <option key={r.v} value={r.v}>{r.v.replace('_', ' ')}</option>)}
+      </select>
+      {!self ? <button type="button" className="text-xs font-semibold text-forest-800 hover:underline" onClick={() => patch({ is_active: !u.is_active }, u.is_active ? 'Deactivated' : 'Activated')}>{u.is_active ? 'Deactivate' : 'Activate'}</button> : null}
+      {u.locked ? <button type="button" className="text-xs font-semibold text-forest-800 hover:underline" onClick={() => patch({ unlock: true }, 'Unlocked')}>Unlock</button> : null}
+      {!self ? <button type="button" className="text-xs font-semibold text-forest-800 hover:underline" onClick={() => {
+        const pw = prompt('New password for this user (12+ characters, letters and numbers):');
+        if (pw) patch({ password: pw }, 'Password reset. They have been signed out.');
+      }}>Reset password</button> : null}
+    </div>
+  );
+}
+
+export function PasswordForm() {
+  const { api, toast } = useAdmin();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<Record<string, string>>({});
+  return (
+    <form className="max-w-md space-y-3" onSubmit={async (e) => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const f = new FormData(form);
+      if (f.get('next') !== f.get('confirm')) { setErr({ confirm: 'Does not match' }); return; }
+      setBusy(true);
+      try { await api('/api/admin/account/password', { body: { current: f.get('current'), next: f.get('next') } }); setErr({}); form.reset(); toast('Password changed. Other devices were signed out.'); }
+      catch (x) { setErr((x as ApiError).details || {}); toast((x as Error).message, 'error'); }
+      finally { setBusy(false); }
+    }}>
+      {[['current', 'Current password', 'current-password'], ['next', 'New password (12+ characters, letters and numbers)', 'new-password'], ['confirm', 'Confirm new password', 'new-password']].map(([n, l, ac]) => (
+        <label key={n} className="block text-sm">{l}<input name={n} type="password" autoComplete={ac} required aria-invalid={!!err[n] || undefined} className={`${inputCls} mt-1`} />{err[n] ? <span className="text-xs text-ember-700">{err[n]}</span> : null}</label>
+      ))}
+      <button className={btn.primary} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}Change password</button>
+    </form>
+  );
+}

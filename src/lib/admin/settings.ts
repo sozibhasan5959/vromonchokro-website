@@ -1,0 +1,88 @@
+// Editable site settings, one JSON document per group in the `settings` table.
+export type SettingField = {
+  key: string;
+  label: string;
+  type: 'text' | 'textarea' | 'url' | 'email' | 'phone' | 'checkbox' | 'number' | 'image' | 'pattern';
+  pattern?: string;      // for type 'pattern' (regex source, validated server-side too)
+  help?: string;
+  max?: number;
+  half?: boolean;
+};
+export type SettingGroup = { key: string; label: string; description: string; fields?: SettingField[]; list?: { key: string; label: string }[] };
+
+export const SETTING_GROUPS: SettingGroup[] = [
+  {
+    key: 'business', label: 'Business details', description: 'Shown in the header, footer, contact page and structured data for Google.',
+    fields: [
+      { key: 'name_bn', label: 'Business name (বাংলা)', type: 'text', half: true },
+      { key: 'name_en', label: 'Business name (English)', type: 'text', half: true },
+      { key: 'tagline_bn', label: 'Tagline (বাংলা)', type: 'text', half: true },
+      { key: 'tagline_en', label: 'Tagline (English)', type: 'text', half: true },
+      { key: 'address_bn', label: 'Address (বাংলা)', type: 'textarea', half: true },
+      { key: 'address_en', label: 'Address (English)', type: 'textarea', half: true },
+      { key: 'phone_primary', label: 'Primary phone', type: 'phone', half: true },
+      { key: 'phone_alt', label: 'Second phone', type: 'phone', half: true },
+      { key: 'email', label: 'Main email', type: 'email', half: true },
+      { key: 'email_sales', label: 'Sales email', type: 'email', half: true },
+      { key: 'whatsapp', label: 'WhatsApp number (with country code, e.g. 8801888001280)', type: 'phone', half: true },
+      { key: 'established', label: 'Established (year)', type: 'text', half: true },
+      { key: 'hours_bn', label: 'Office hours (বাংলা)', type: 'text', half: true },
+      { key: 'hours_en', label: 'Office hours (English)', type: 'text', half: true },
+      { key: 'guests_served', label: 'Guests served (e.g. 3,500+)', type: 'text', half: true },
+      { key: 'map_embed_url', label: 'Google Maps embed URL', type: 'url', help: 'Google Maps > Share > Embed a map > copy only the src="…" URL (starts with https://www.google.com/maps/embed).' },
+      { key: 'latitude', label: 'Latitude', type: 'text', half: true },
+      { key: 'longitude', label: 'Longitude', type: 'text', half: true },
+    ],
+  },
+  {
+    key: 'social', label: 'Social links', description: 'Empty links are hidden on the site.',
+    fields: [
+      { key: 'facebook', label: 'Facebook page', type: 'url' },
+      { key: 'instagram', label: 'Instagram', type: 'url' },
+      { key: 'youtube', label: 'YouTube', type: 'url' },
+      { key: 'tiktok', label: 'TikTok', type: 'url' },
+      { key: 'linkedin', label: 'LinkedIn', type: 'url' },
+    ],
+  },
+  {
+    key: 'seo', label: 'SEO & analytics', description: 'Defaults used when a page has no SEO title or description of its own.',
+    fields: [
+      { key: 'site_url', label: 'Site URL', type: 'url', help: 'https://vromonchokro.com. The SITE_URL environment variable overrides this.' },
+      { key: 'default_title_bn', label: 'Default title (বাংলা)', type: 'text', half: true },
+      { key: 'default_title_en', label: 'Default title (English)', type: 'text', half: true },
+      { key: 'title_template_bn', label: 'Title template (বাংলা)', type: 'text', half: true, help: '%s is replaced by the page title' },
+      { key: 'title_template_en', label: 'Title template (English)', type: 'text', half: true },
+      { key: 'default_description_bn', label: 'Default description (বাংলা)', type: 'textarea', half: true },
+      { key: 'default_description_en', label: 'Default description (English)', type: 'textarea', half: true },
+      { key: 'og_image', label: 'Default social share image', type: 'image' },
+      { key: 'google_analytics_id', label: 'Google Analytics 4 ID', type: 'pattern', pattern: '^G-[A-Z0-9]{4,20}$', half: true, help: 'Format G-XXXXXXX. Leave empty to disable.' },
+      { key: 'google_site_verification', label: 'Search Console verification code', type: 'pattern', pattern: '^[A-Za-z0-9_-]{10,100}$', half: true, help: 'Only the content="…" value of the HTML tag method.' },
+      { key: 'facebook_pixel_id', label: 'Facebook Pixel ID', type: 'pattern', pattern: '^[0-9]{6,20}$', half: true, help: 'Stored for later. Not loaded yet (needs a cookie notice).' },
+      { key: 'robots_noindex', label: 'Hide the whole site from search engines (staging only)', type: 'checkbox' },
+    ],
+  },
+  {
+    key: 'announcement', label: 'Announcement bar', description: 'Thin strip above the header.',
+    fields: [
+      { key: 'enabled', label: 'Show announcement', type: 'checkbox' },
+      { key: 'text_bn', label: 'Text (বাংলা)', type: 'text', half: true },
+      { key: 'text_en', label: 'Text (English)', type: 'text', half: true },
+      { key: 'url', label: 'Link (optional)', type: 'url' },
+    ],
+  },
+  {
+    key: 'footer', label: 'Footer', description: 'Footer text. Footer links are edited under Menus.',
+    fields: [
+      { key: 'about_bn', label: 'About text (বাংলা)', type: 'textarea', half: true },
+      { key: 'about_en', label: 'About text (English)', type: 'textarea', half: true },
+      { key: 'copyright_bn', label: 'Copyright (বাংলা)', type: 'text', half: true },
+      { key: 'copyright_en', label: 'Copyright (English)', type: 'text', half: true },
+    ],
+  },
+  {
+    key: 'stats', label: 'Trust numbers', description: 'Numbers shown on the homepage and About page. Use only figures you can stand behind.',
+    list: [{ key: 'value', label: 'Number' }, { key: 'label_bn', label: 'Label (বাংলা)' }, { key: 'label_en', label: 'Label (English)' }],
+  },
+];
+
+export const getSettingGroup = (k: string) => SETTING_GROUPS.find((g) => g.key === k);

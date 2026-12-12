@@ -1,0 +1,51 @@
+import { execute, query, queryOne } from '@/lib/db';
+import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
+import { can, hashPassword, logActivity, passwordProblems } from '@/lib/server/auth';
+import { parseId, readJson } from '@/lib/server/admin-resource';
+import { cleanText } from '@/lib/server/sanitize';
+
+const ROLES = ['super_admin', 'admin', 'editor', 'support'];
+
+async function activeOwners() {
+  const [{ n }] = await query<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE role = 'super_admin' AND is_active = 1");
+  return Number(n);
+}
+
+export function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return handle(async () => {
+    const me = await adminGuard(req, can.manageUsers);
+    const id = parseId((await params).id);
+    const target = await queryOne<{ role: string; is_active: number }>('SELECT role, is_active FROM users WHERE id = ?', [id]);
+    if (!target) throw new HttpError(404, 'Not found');
+    const b = await readJson(req);
+    const sets: string[] = []; const vals: (string | number)[] = [];
+    let endSessions = false;
+
+    if (b.name !== undefined) { const n = cleanText(b.name, 120); if (n.length < 2) throw new HttpError(422, 'Name is too short'); sets.push('name = ?'); vals.push(n); }
+    if (b.role !== undefined) {
+      if (!ROLES.includes(b.role)) throw new HttpError(422, 'Invalid role');
+      if (id === me.id && b.role !== 'super_admin') throw new HttpError(422, 'You cannot remove your own owner role.');
+      sets.push('role = ?'); vals.push(b.role); endSessions = true;
+    }
+    if (b.is_active !== undefined) {
+      if (id === me.id && !b.is_active) throw new HttpError(422, 'You cannot deactivate yourself.');
+      sets.push('is_active = ?'); vals.push(b.is_active ? 1 : 0); if (!b.is_active) endSessions = true;
+    }
+    if (b.password !== undefined) {
+      const problem = passwordProblems(String(b.password));
+      if (problem) throw new HttpError(422, problem);
+      sets.push('password_hash = ?', 'failed_logins = 0', 'locked_until = NULL'); vals.push(await hashPassword(String(b.password))); endSessions = true;
+    }
+    if (b.unlock) sets.push('failed_logins = 0', 'locked_until = NULL');
+    if (!sets.length) throw new HttpError(400, 'Nothing to update');
+
+    // Never leave the site without an active owner.
+    if (target.role === 'super_admin' && target.is_active && ((b.role && b.role !== 'super_admin') || b.is_active === false) && (await activeOwners()) <= 1) {
+      throw new HttpError(422, 'At least one active super admin must remain.');
+    }
+    await execute(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]);
+    if (endSessions && id !== me.id) await execute('DELETE FROM sessions WHERE user_id = ?', [id]);
+    await logActivity(me.id, 'update', 'user', String(id), { ...b, password: b.password ? '(changed)' : undefined });
+    return json({ ok: true });
+  });
+}

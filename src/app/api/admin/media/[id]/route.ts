@@ -12,7 +12,7 @@ export function PUT(req: Request, { params }: Ctx) {
     const user = await adminGuard(req, can.manageContent);
     const id = parseId((await params).id);
     const b = await readJson(req);
-    const res = await execute('UPDATE media SET alt_bn = ?, alt_en = ?, folder = ? WHERE id = ?', [cleanText(b.alt_bn, 255) || null, cleanText(b.alt_en, 255) || null, cleanText(b.folder, 100) || null, id]);
+    const res = await execute('UPDATE media SET alt_bn = ?, alt_en = ?, folder = ? WHERE id = ?', [cleanText(b.alt_bn, 255) || null, cleanText(b.alt_en, 255) || null, cleanText(b.folder, 100) || 'general', id]);
     if (!res.affectedRows) throw new HttpError(404, 'Not found');
     await logActivity(user.id, 'update', 'media', String(id));
     return json({ ok: true });

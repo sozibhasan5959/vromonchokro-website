@@ -45,8 +45,8 @@ export async function saveUpload(file: File, opts: { alt_bn?: string; alt_en?: s
   const publicPath = `/uploads/${rel}`;
   const res = await execute(
     'INSERT INTO media (file_name, original_name, path, mime, size_bytes, width, height, alt_bn, alt_en, folder, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [fileName, cleanText(file.name, 255), publicPath, mime, buf.length, width, height, cleanText(opts.alt_bn, 255) || null, cleanText(opts.alt_en, 255) || null, cleanText(opts.folder, 100) || null, opts.userId],
-  );
+    [fileName, cleanText(file.name, 255), publicPath, mime, buf.length, width, height, cleanText(opts.alt_bn, 255) || null, cleanText(opts.alt_en, 255) || null, cleanText(opts.folder, 100) || 'general', opts.userId],
+  ).catch(async (e) => { await unlink(full).catch(() => {}); throw e; });
   return { id: res.insertId, path: publicPath, mime, width, height, size_bytes: buf.length };
 }
 

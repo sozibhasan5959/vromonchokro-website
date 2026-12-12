@@ -23,7 +23,7 @@ export function PageTitle({ title, sub, actions }: { title: string; sub?: React.
 
 export function Card({ className, children, title }: { className?: string; children: React.ReactNode; title?: string }) {
   return (
-    <section className={cn('rounded-xl border border-ink-100 bg-white p-5', className)}>
+    <section className={cn('min-w-0 rounded-xl border border-ink-100 bg-white p-5', className)}>
       {title ? <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-ink-500">{title}</h2> : null}
       {children}
     </section>

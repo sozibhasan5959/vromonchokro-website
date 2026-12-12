@@ -16,7 +16,7 @@ export function useUpload() {
     try {
       const form = new FormData();
       list.forEach((f) => form.append('file', f));
-      const res = await api<{ items: { id: number; path: string }[] }>('/api/admin/media', { form });
+      const res = await api<{ items: { id: number; path: string }[] }>('/api/erp/media', { form });
       toast(`${res.items.length} file${res.items.length > 1 ? 's' : ''} uploaded`);
       return res.items;
     } catch (e) {
@@ -46,7 +46,7 @@ export function MediaPicker({ open, multiple, onClose, onPick }: { open: boolean
   const load = useCallback(async (p = 1, query = q) => {
     setLoading(true);
     try {
-      const res = await api<{ rows: Media[]; pages: number }>(`/api/admin/media?page=${p}&q=${encodeURIComponent(query)}`);
+      const res = await api<{ rows: Media[]; pages: number }>(`/api/erp/media?page=${p}&q=${encodeURIComponent(query)}`);
       setItems(p === 1 ? res.rows : (prev) => [...prev, ...res.rows]);
       setPages(res.pages); setPage(p);
     } finally {

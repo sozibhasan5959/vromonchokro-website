@@ -4,7 +4,7 @@
 
 - No credentials are committed. `.env*` files are git-ignored; only `.env.example` (empty values) is tracked.
 - All configuration comes from environment variables. Nothing secret is exposed to the browser: there are no `NEXT_PUBLIC_*` secrets, and DB code is marked `server-only`.
-- There is no default administrator or password anywhere in the code, seed or docs. The first account is created through `/admin/setup` (requires the one-time `ADMIN_SETUP_TOKEN` and only works while the users table is empty) or `npm run admin:create` over SSH.
+- There is no default administrator or password anywhere in the code, seed or docs. The first account is created through `/erp/setup` (requires the one-time `ADMIN_SETUP_TOKEN` and only works while the users table is empty) or `npm run admin:create` over SSH.
 
 ## Authentication
 
@@ -43,7 +43,7 @@ At least one active super admin always remains; users cannot demote or deactivat
 
 ## Headers
 
-Set in `next.config.ts` for every response: `Content-Security-Policy` (self plus Google Analytics, Maps and YouTube/Facebook embeds; `object-src 'none'`, `frame-ancestors 'self'`), `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS in production. `/admin` is `noindex` and disallowed in robots.txt. `X-Powered-By` is removed.
+Set in `next.config.ts` for every response: `Content-Security-Policy` (self plus Google Analytics, Maps and YouTube/Facebook embeds; `object-src 'none'`, `frame-ancestors 'self'`), `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS in production. `/erp` is `noindex` and disallowed in robots.txt. `X-Powered-By` is removed.
 
 `script-src` includes `'unsafe-inline'` because Next.js hydration uses inline scripts. A nonce-based CSP is possible later via middleware if required.
 

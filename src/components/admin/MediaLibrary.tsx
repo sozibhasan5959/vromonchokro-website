@@ -27,7 +27,7 @@ export function MediaLibrary({ items }: { items: Media[] }) {
     if (!sel) return;
     const f = new FormData(e.currentTarget);
     try {
-      await api(`/api/admin/media/${sel.id}`, { method: 'PUT', body: { alt_bn: f.get('alt_bn'), alt_en: f.get('alt_en'), folder: f.get('folder') } });
+      await api(`/api/erp/media/${sel.id}`, { method: 'PUT', body: { alt_bn: f.get('alt_bn'), alt_en: f.get('alt_en'), folder: f.get('folder') } });
       toast('Saved'); router.refresh();
     } catch (err) { toast((err as Error).message, 'error'); }
   }
@@ -36,7 +36,7 @@ export function MediaLibrary({ items }: { items: Media[] }) {
     if (!sel) return;
     if (!force && !confirm('Delete this file?')) return;
     try {
-      await api(`/api/admin/media/${sel.id}${force ? '?force=1' : ''}`, { method: 'DELETE' });
+      await api(`/api/erp/media/${sel.id}${force ? '?force=1' : ''}`, { method: 'DELETE' });
       toast('Deleted'); setSel(null); router.refresh();
     } catch (err) {
       const x = err as ApiError;

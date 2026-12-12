@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 // Bengali is the default locale and lives at the root ("/tours"); English lives under "/en".
 // Internally every public page is served from app/[locale], so unprefixed paths are rewritten to /bn/...
-const BYPASS = /^\/(admin|api|uploads|seed|brand|_next|sitemap\.xml|robots\.txt|icon|apple-icon|favicon|manifest)/;
+const BYPASS = /^\/(erp|api|uploads|seed|brand|_next|sitemap\.xml|robots\.txt|icon|apple-icon|favicon|manifest)/;
 
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

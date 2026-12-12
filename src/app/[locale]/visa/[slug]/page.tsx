@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Clock, FileCheck2 } from 'lucide-react';
-import { PageHero, Html, JsonLd, breadcrumbLd } from '@/components/site/misc';
+import { Clock, Globe2, Wallet } from 'lucide-react';
+import { Html, JsonLd, breadcrumbLd } from '@/components/site/misc';
+import { PackageView, PvSection } from '@/components/site/PackageView';
 import { BookingAside } from '@/components/site/BookingAside';
 import { VisaRow } from '@/components/site/cards';
 import { getVisa, listVisas } from '@/lib/repos/content';
 import { ctx } from '@/lib/page';
-import { isFallback, isLocale, pick } from '@/lib/i18n';
+import { formatMoney, isFallback, isLocale, pick } from '@/lib/i18n';
 import { buildMetadata, siteUrl } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
@@ -32,33 +33,33 @@ export default async function VisaDetail({ params }: Props) {
   const crumbs = [{ label: t.breadcrumbHome, href: '/' }, { label: t.visa, href: '/visa' }, { label: title }];
   const others = (await listVisas()).filter((o) => o.id !== v.id).slice(0, 4);
   const req = pick(v, 'requirements', locale);
+  const country = pick(v, 'country', locale);
+  const fee = formatMoney(v.fee as number, v.currency, locale);
   return (
     <>
-      <PageHero locale={locale} title={title} image={v.cover_image} crumbs={crumbs}>
-        <p className="mt-6 flex items-center gap-2 text-white/90"><Clock aria-hidden className="size-4" />{t.processingTime}: {pick(v, 'processing_time', locale)}</p>
-      </PageHero>
-      <div className="container-x grid gap-12 py-12 pb-28 lg:grid-cols-[1fr_24rem] lg:py-16">
-        <div className="min-w-0 space-y-10">
-          {pick(v, 'summary', locale) ? <p className="text-xl text-ink-700">{pick(v, 'summary', locale)}</p> : null}
-          {req ? (
-            <section>
-              <h2 className="mb-5 flex items-center gap-2 text-2xl font-bold text-forest-950"><FileCheck2 aria-hidden className="size-6 text-forest-700" />{t.requiredDocs}</h2>
-              {isFallback(v, 'requirements', locale) ? <p className="mb-4 text-sm text-ink-500">{t.translationNote}</p> : null}
-              <Html html={req} />
-            </section>
-          ) : null}
-          <Html html={pick(v, 'content', locale)} />
-          {others.length ? (
-            <section className="border-t border-sand-200 pt-10">
-              <h2 className="mb-2 text-xl font-bold text-forest-950">{t.related}</h2>
-              <ul className="grid gap-x-8 md:grid-cols-2">{others.map((o) => <VisaRow key={o.id} v={o} locale={locale} t={t} />)}</ul>
-            </section>
-          ) : null}
-        </div>
-        <aside>
-          <BookingAside locale={locale} t={t} price={v.fee} currency={v.currency} priceLabel={t.visaFee} priceNote={pick(v, 'fee_note', locale)} itemType="visa" itemSlug={v.slug} itemTitle={title} phone={b.phone_primary} whatsapp={b.whatsapp} kind="visa" showTravelDetails={false} />
-        </aside>
-      </div>
+      <PackageView
+        locale={locale} crumbs={crumbs} eyebrow={t.visa} title={title} summary={pick(v, 'summary', locale)}
+        images={v.cover_image ? [v.cover_image] : []} viewAllLabel={t.viewPhotos}
+        facts={[
+          { icon: <Globe2 />, label: t.country, value: country },
+          { icon: <Clock />, label: t.processingTime, value: pick(v, 'processing_time', locale) },
+          ...(fee ? [{ icon: <Wallet />, label: t.visaFee, value: fee }] : []),
+        ].filter((f) => f.value)}
+        aside={<BookingAside locale={locale} t={t} price={v.fee} currency={v.currency} priceLabel={t.visaFee} priceNote={pick(v, 'fee_note', locale)} itemType="visa" itemSlug={v.slug} itemTitle={title} phone={b.phone_primary} whatsapp={b.whatsapp} kind="visa" showTravelDetails={false} />}
+      >
+        {req ? (
+          <PvSection title={t.requiredDocs}>
+            {isFallback(v, 'requirements', locale) ? <p className="mb-4 text-sm text-ink-500">{t.translationNote}</p> : null}
+            <Html html={req} />
+          </PvSection>
+        ) : null}
+        {pick(v, 'content', locale) ? <PvSection><Html html={pick(v, 'content', locale)} /></PvSection> : null}
+        {others.length ? (
+          <PvSection title={t.related}>
+            <ul className="grid gap-x-8 md:grid-cols-2">{others.map((o) => <VisaRow key={o.id} v={o} locale={locale} t={t} />)}</ul>
+          </PvSection>
+        ) : null}
+      </PackageView>
       <JsonLd data={breadcrumbLd(siteUrl(settings.seo), locale, crumbs)} />
     </>
   );

@@ -84,11 +84,11 @@ test.describe('public site', () => {
     expect(sm.status()).toBe(200);
     expect(await sm.text()).toContain('/tours/sreemangal-tour');
     const rb = await request.get('/robots.txt');
-    expect(await rb.text()).toMatch(/Disallow: \/admin/);
+    expect(await rb.text()).not.toContain('/erp');
   });
 
   test('admin area is not indexable', async ({ request }) => {
-    const res = await request.get('/admin/login');
+    const res = await request.get('/erp/login');
     expect(res.headers()['x-robots-tag']).toContain('noindex');
   });
 });

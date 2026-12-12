@@ -32,7 +32,7 @@ for (const width of WIDTHS) {
     test('admin dashboard fits the screen', async ({ browser }) => {
       const ctx = await browser.newContext({ storageState: STATE, viewport: { width, height: 900 } });
       const page = await ctx.newPage();
-      await page.goto('/admin');
+      await page.goto('/erp');
       await expect(page.locator('h1')).toContainText('Hello');
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(0);

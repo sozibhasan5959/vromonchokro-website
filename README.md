@@ -3,7 +3,7 @@
 Bilingual travel website and admin CMS for vromonchokro.com. Next.js 15 + TypeScript + Tailwind + MySQL, built to run as a Node.js app on Hostinger.
 
 - Public site in Bengali (default) and English: tours, events, visa services, resorts, houseboats, destinations, blog, booking enquiries.
-- Admin at `/admin`: content, media, homepage builder, menus, SEO, redirects, enquiries pipeline, users and roles, activity log, backups.
+- Admin at `/erp`: content, media, homepage builder, menus, SEO, redirects, enquiries pipeline, users and roles, activity log, backups.
 
 ## Quick start (development)
 
@@ -27,7 +27,7 @@ npm run db:setup
 npm run dev
 ```
 
-Open http://localhost:3000 for the site and http://localhost:3000/admin/setup to create the first admin account.
+Open http://localhost:3000 for the site and http://localhost:3000/erp/setup to create the first admin account.
 
 ## Scripts
 
@@ -61,7 +61,7 @@ Open http://localhost:3000 for the site and http://localhost:3000/admin/setup to
 
 ```
 src/app/[locale]/      public pages (bn default, /en/...)
-src/app/admin/         admin UI ((auth) login/setup, (panel) everything else)
+src/app/erp/         admin UI ((auth) login/setup, (panel) everything else)
 src/app/api/           public form endpoints and admin API
 src/components/        site/ and admin/ components
 src/lib/               db, i18n, SEO, repositories, server-only auth/validation

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CalendarDays, UserRound } from 'lucide-react';
 import { Breadcrumbs, Html, JsonLd, breadcrumbLd } from '@/components/site/misc';
+import { LightboxScope } from '@/components/site/Lightbox';
 import { Img } from '@/components/site/Img';
 import { PostCard } from '@/components/site/cards';
 import { getPost, listPosts } from '@/lib/repos/content';
@@ -44,7 +45,7 @@ export default async function PostPage({ params }: Props) {
           {post.author_name ? <span className="flex items-center gap-1.5"><UserRound aria-hidden className="size-4" />{post.author_name}</span> : null}
         </p>
       </header>
-      {post.cover_image ? <div className="container-x mt-8 max-w-5xl"><Img src={post.cover_image} alt={title} sizes="(min-width:1024px) 1000px, 100vw" priority className="aspect-[16/8] rounded-[var(--radius-card)]" /></div> : null}
+      {post.cover_image ? <LightboxScope className="container-x mt-8 max-w-5xl"><button type="button" data-zoom={post.cover_image} data-zoom-alt={title} aria-label={title} className="block w-full cursor-zoom-in"><Img src={post.cover_image} alt={title} sizes="(min-width:1024px) 1000px, 100vw" priority className="aspect-[16/8] rounded-[var(--radius-card)]" /></button></LightboxScope> : null}
       <div className="container-x max-w-3xl py-12">
         {isFallback(post, 'content', locale) ? <p className="mb-4 text-sm text-ink-500">{t.translationNote}</p> : null}
         <Html html={content} className="text-[1.1rem]" />

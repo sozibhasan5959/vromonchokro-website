@@ -27,11 +27,11 @@ export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0].use.baseURL!;
   const browser = await chromium.launch();
   const page = await browser.newPage({ baseURL });
-  await page.goto('/admin/login');
+  await page.goto('/erp/login?method=email');
   await page.fill('#email', E2E_EMAIL);
   await page.fill('#password', password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL(/\/admin$/);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.waitForURL(/\/erp$/);
   fs.mkdirSync('tests/e2e/.auth', { recursive: true });
   await page.context().storageState({ path: STATE });
   await browser.close();

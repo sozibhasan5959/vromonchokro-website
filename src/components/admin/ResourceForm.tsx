@@ -65,12 +65,12 @@ export function ResourceForm({ resourceKey, row, relations }: { resourceKey: str
     const payload = { ...data, ...(statusOverride ? { status: statusOverride } : {}) };
     try {
       if (isNew) {
-        const res = await api<{ id: number }>(`/api/admin/r/${r.key}`, { body: payload });
+        const res = await api<{ id: number }>(`/api/erp/r/${r.key}`, { body: payload });
         setDirty(false);
         toast(`${r.singular} created`);
-        router.replace(`/admin/r/${r.key}/${res.id}`);
+        router.replace(`/erp/r/${r.key}/${res.id}`);
       } else {
-        await api(`/api/admin/r/${r.key}/${row!.id}`, { method: 'PUT', body: payload });
+        await api(`/api/erp/r/${r.key}/${row!.id}`, { method: 'PUT', body: payload });
         if (statusOverride) setData((d) => ({ ...d, status: statusOverride }));
         setDirty(false);
         toast('Saved');
@@ -99,10 +99,10 @@ export function ResourceForm({ resourceKey, row, relations }: { resourceKey: str
   async function remove() {
     if (!row || !confirm('Delete this item permanently?')) return;
     try {
-      await api(`/api/admin/r/${r.key}/${row.id}`, { method: 'DELETE' });
+      await api(`/api/erp/r/${r.key}/${row.id}`, { method: 'DELETE' });
       setDirty(false);
       toast('Deleted');
-      router.replace(`/admin/r/${r.key}`);
+      router.replace(`/erp/r/${r.key}`);
     } catch (e) { toast((e as Error).message, 'error'); }
   }
 
@@ -120,7 +120,7 @@ export function ResourceForm({ resourceKey, row, relations }: { resourceKey: str
   return (
     <form onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
       <div className="sticky top-0 z-20 -mx-4 mb-6 flex flex-wrap items-center gap-3 border-b border-ink-100 bg-sand-100/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
-        <Link href={`/admin/r/${r.key}`} className={btn.ghost} aria-label={`Back to ${r.label}`}><ArrowLeft className="size-5" /></Link>
+        <Link href={`/erp/r/${r.key}`} className={btn.ghost} aria-label={`Back to ${r.label}`}><ArrowLeft className="size-5" /></Link>
         <div className="min-w-0 flex-1">
           <p className="text-xs text-ink-500">{r.label}</p>
           <h1 className="truncate text-lg font-bold text-forest-950">{isNew ? `New ${r.singular.toLowerCase()}` : String(row?.[titleCol || 'id'] ?? '')}</h1>

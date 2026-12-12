@@ -9,7 +9,7 @@ import { clientIp, userAgent } from './request';
 export type Role = 'super_admin' | 'admin' | 'editor' | 'support';
 export type SessionUser = { id: number; name: string; email: string; role: Role; csrf: string };
 
-export const SESSION_COOKIE = 'vc_admin';
+export const SESSION_COOKIE = 'vc_erp';
 const SESSION_DAYS = 7;
 const MAX_FAILED = 5;
 const LOCK_MINUTES = 15;
@@ -74,6 +74,57 @@ export async function login(emailRaw: string, password: string): Promise<{ ok: t
   return { ok: true };
 }
 
+/**
+ * ERP PIN rules. A PIN is matched against every account that has one (there is no username), so
+ * it must be long enough that the global throttle below makes guessing impractical.
+ */
+export function pinProblems(pin: string): string | null {
+  if (!/^\d{8,12}$/.test(pin)) return 'PIN must be 8 to 12 digits.';
+  if (/^(\d)\1+$/.test(pin)) return 'PIN cannot be one repeated digit.';
+  if ('0123456789012345678909876543210987654321'.includes(pin)) return 'PIN cannot be a simple sequence.';
+  return null;
+}
+
+const PIN_MARK = '#pin';
+const PIN_IP_LIMIT = 5; // failed PINs per network per 15 minutes
+const PIN_GLOBAL_LIMIT = 30; // failed PINs across all networks per 15 minutes, then PIN sign-in pauses
+
+export async function loginWithPin(pin: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ip = await clientIp();
+  const [{ mine, all }] = await query<{ mine: number; all: number }>(
+    `SELECT COALESCE(SUM(ip = ?), 0) AS mine, COUNT(*) AS \`all\` FROM login_attempts
+      WHERE email = ? AND success = 0 AND created_at > NOW() - INTERVAL 15 MINUTE`,
+    [ip, PIN_MARK],
+  );
+  if (Number(mine) >= PIN_IP_LIMIT) return { ok: false, error: `Too many wrong PINs. Try again in ${LOCK_MINUTES} minutes.` };
+  if (Number(all) >= PIN_GLOBAL_LIMIT) return { ok: false, error: `PIN sign-in is paused for ${LOCK_MINUTES} minutes after repeated failures. Use email and password.` };
+
+  const users = await query<{ id: number; pin_hash: string }>('SELECT id, pin_hash FROM users WHERE pin_hash IS NOT NULL AND is_active = 1');
+  // Compare against every hash (and at least one) so timing does not reveal how many PINs exist or which matched.
+  let match: number | null = null;
+  for (const u of users.length ? users : [{ id: 0, pin_hash: DUMMY_HASH }]) {
+    if ((await bcrypt.compare(pin, u.pin_hash)) && u.id) match = match ?? u.id;
+  }
+  await execute('INSERT INTO login_attempts (ip, email, success) VALUES (?, ?, ?)', [ip, PIN_MARK, match ? 1 : 0]);
+  if (!match) return { ok: false, error: 'PIN is incorrect.' };
+  await execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [match]);
+  await createSession(match);
+  await logActivity(match, 'login_pin', 'user', String(match));
+  return { ok: true };
+}
+
+/** True when another active account already uses this PIN (PINs must be unique, since they identify the user). */
+export async function pinTaken(pin: string, exceptUserId: number) {
+  const others = await query<{ pin_hash: string }>('SELECT pin_hash FROM users WHERE pin_hash IS NOT NULL AND id <> ?', [exceptUserId]);
+  for (const o of others) if (await bcrypt.compare(pin, o.pin_hash)) return true;
+  return false;
+}
+
+export async function pinSignInEnabled() {
+  const row = await queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM users WHERE pin_hash IS NOT NULL AND is_active = 1');
+  return Number(row?.n || 0) > 0;
+}
+
 export async function createSession(userId: number) {
   const token = crypto.randomBytes(32).toString('hex');
   const csrf = crypto.randomBytes(32).toString('hex');
@@ -117,8 +168,8 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 /** For admin pages: redirect to login when signed out, to the dashboard when the role lacks access. */
 export async function requireUser(check?: (r: Role) => boolean): Promise<SessionUser> {
   const user = await getSessionUser();
-  if (!user) redirect('/admin/login');
-  if (check && !check(user.role)) redirect('/admin?denied=1');
+  if (!user) redirect('/erp/login');
+  if (check && !check(user.role)) redirect('/erp?denied=1');
   return user;
 }
 

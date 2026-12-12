@@ -15,7 +15,7 @@ export function BookingAside({ locale, t, price, currency = 'BDT', priceNote, pr
   const wa = `https://wa.me/${whatsapp}?text=${encodeURIComponent(itemTitle)}`;
   return (
     <>
-      <div id="enquire" className="rounded-[var(--radius-card)] border border-sand-200 bg-white p-6 shadow-[var(--shadow-lift)] lg:sticky lg:top-28">
+      <div id="enquire" className="rounded-2xl border border-sand-200 bg-white p-6 lg:sticky lg:top-28">
         {money ? (
           <div className="border-b border-sand-200 pb-5">
             <p className="text-sm text-ink-500">{priceLabel || t.startsFrom}</p>

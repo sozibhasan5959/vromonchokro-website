@@ -10,8 +10,6 @@ Redirects are handled in three layers:
 | --- | --- |
 | `/tour-packages/:slug` | `/tours/:slug` |
 | `/visa-services/:slug` | `/visa/:slug` |
-| `/wp-admin/*` | `/admin` (temporary) |
-| `/wp-login.php` | `/admin/login` (temporary) |
 
 2. **The `redirects` table**, editable at Admin > Site > Redirects. Any request that matches no page is looked up here before showing the 404 page; hits are counted. Seeded entries:
 

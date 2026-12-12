@@ -24,7 +24,7 @@ export function ResourceTable({ resourceKey, rows: initial, canReorder }: { reso
     setRows(next);
     setBusy(true);
     try {
-      await api(`/api/admin/r/${r.key}/reorder`, { body: { ids: next.map((x) => x.id) } });
+      await api(`/api/erp/r/${r.key}/reorder`, { body: { ids: next.map((x) => x.id) } });
     } catch (e) {
       toast((e as Error).message, 'error');
       setRows(rows);
@@ -37,7 +37,7 @@ export function ResourceTable({ resourceKey, rows: initial, canReorder }: { reso
     const name = row.title_bn || row.name_bn || row.label_bn || row.question_bn || row.from_path || row.page_key || `#${row.id}`;
     if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
     try {
-      await api(`/api/admin/r/${r.key}/${row.id}`, { method: 'DELETE' });
+      await api(`/api/erp/r/${r.key}/${row.id}`, { method: 'DELETE' });
       setRows((x) => x.filter((y) => y.id !== row.id));
       toast('Deleted');
       router.refresh();
@@ -84,7 +84,7 @@ export function ResourceTable({ resourceKey, rows: initial, canReorder }: { reso
                       {isTitle ? (
                         <>
                           {row.parent_id ? <span className="mr-1 text-ink-300">↳</span> : null}
-                          <Link href={`/admin/r/${r.key}/${row.id}`} className="font-semibold text-forest-900 hover:underline">{cell}</Link>
+                          <Link href={`/erp/r/${r.key}/${row.id}`} className="font-semibold text-forest-900 hover:underline">{cell}</Link>
                           {row.title_en && row.title_en !== row.title_bn ? <div className="text-xs text-ink-500">{row.title_en}</div> : null}
                         </>
                       ) : cell}
@@ -93,7 +93,7 @@ export function ResourceTable({ resourceKey, rows: initial, canReorder }: { reso
                 })}
                 <td className="whitespace-nowrap px-3 py-2 text-right">
                   {pub && (row.status === 'published' || row.status === undefined) ? <a href={pub} target="_blank" className={btn.ghost} aria-label="View on site"><ExternalLink className="size-4" /></a> : null}
-                  <Link href={`/admin/r/${r.key}/${row.id}`} className={btn.ghost} aria-label="Edit"><Pencil className="size-4" /></Link>
+                  <Link href={`/erp/r/${r.key}/${row.id}`} className={btn.ghost} aria-label="Edit"><Pencil className="size-4" /></Link>
                   {r.canDelete === false ? null : <button type="button" onClick={() => remove(row)} className={`${btn.ghost} hover:text-ember-600`} aria-label="Delete"><Trash2 className="size-4" /></button>}
                 </td>
               </tr>

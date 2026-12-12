@@ -28,14 +28,14 @@ export function Sidebar({ groups }: { groups: { title: string; items: { href: st
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
 
-  const isActive = (href: string) => (href === '/admin' ? path === '/admin' : path === href || path.startsWith(href + '/'));
+  const isActive = (href: string) => (href === '/erp' ? path === '/erp' : path === href || path.startsWith(href + '/'));
   async function signOut() {
-    await api('/api/admin/auth/logout', { method: 'POST' }).catch(() => {});
-    window.location.href = '/admin/login';
+    await api('/api/erp/auth/logout', { method: 'POST' }).catch(() => {});
+    window.location.href = '/erp/login';
   }
 
   const nav = (
-    <nav aria-label="Admin" className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
+    <nav aria-label="ERP" className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
       {groups.map((g) => (
         <div key={g.title}>
           <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/40">{g.title}</p>
@@ -62,7 +62,7 @@ export function Sidebar({ groups }: { groups: { title: string; items: { href: st
   const shell = (
     <div className="flex h-full flex-col bg-forest-950 text-white">
       <div className="flex items-center justify-between px-6 py-5">
-        <Link href="/admin"><Image src="/brand/logo-white.png" alt="ভ্রমণচক্র" width={110} height={46} /></Link>
+        <Link href="/erp" className="flex items-center gap-3"><Image src="/brand/logo-white.png" alt="ভ্রমণচক্র" width={96} height={40} /><span className="rounded bg-white/10 px-2 py-0.5 text-xs font-bold tracking-[0.2em]">ERP</span></Link>
         <button type="button" className="rounded p-1 text-white/70 lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X className="size-5" /></button>
       </div>
       {nav}
@@ -81,12 +81,12 @@ export function Sidebar({ groups }: { groups: { title: string; items: { href: st
     <>
       <header className="sticky top-0 z-30 flex items-center justify-between bg-forest-950 px-4 py-3 lg:hidden">
         <button type="button" onClick={() => setOpen(true)} className="rounded p-1 text-white" aria-label="Open menu" aria-expanded={open}><MenuIcon className="size-6" /></button>
-        <Image src="/brand/logo-white.png" alt="ভ্রমণচক্র" width={90} height={38} />
+        <span className="flex items-center gap-2"><Image src="/brand/logo-white.png" alt="ভ্রমণচক্র" width={90} height={38} /><span className="rounded bg-white/10 px-1.5 py-0.5 text-[0.65rem] font-bold tracking-[0.2em] text-white">ERP</span></span>
         <span className="w-8" />
       </header>
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">{shell}</aside>
       {open ? (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Admin menu">
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="ERP menu">
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw]">{shell}</div>
         </div>

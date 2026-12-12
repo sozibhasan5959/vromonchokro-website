@@ -14,7 +14,7 @@ export function EnquiryControls({ id, status, assignedTo, users }: { id: number;
   const [busy, setBusy] = useState(false);
   async function patch(body: Record<string, unknown>, msg: string) {
     setBusy(true);
-    try { await api(`/api/admin/enquiries/${id}`, { method: 'PATCH', body }); toast(msg); router.refresh(); }
+    try { await api(`/api/erp/enquiries/${id}`, { method: 'PATCH', body }); toast(msg); router.refresh(); }
     catch (e) { toast((e as Error).message, 'error'); }
     finally { setBusy(false); }
   }
@@ -53,7 +53,7 @@ export function NoteForm({ id }: { id: number }) {
       e.preventDefault();
       if (!note.trim()) return;
       setBusy(true);
-      try { await api(`/api/admin/enquiries/${id}/notes`, { body: { note } }); setNote(''); toast('Note added'); router.refresh(); }
+      try { await api(`/api/erp/enquiries/${id}/notes`, { body: { note } }); setNote(''); toast('Note added'); router.refresh(); }
       catch (err) { toast((err as Error).message, 'error'); }
       finally { setBusy(false); }
     }}>

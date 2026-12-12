@@ -22,7 +22,7 @@ export function SettingsForm({ group, value }: { group: string; value: any }) {
     e.preventDefault();
     setBusy(true);
     try {
-      await api(`/api/admin/settings/${g.key}`, { method: 'PUT', body: g.list ? { items } : data });
+      await api(`/api/erp/settings/${g.key}`, { method: 'PUT', body: g.list ? { items } : data });
       setErrors({}); toast('Settings saved'); router.refresh();
     } catch (err) {
       const x = err as ApiError; setErrors(x.details || {}); toast(x.message, 'error');

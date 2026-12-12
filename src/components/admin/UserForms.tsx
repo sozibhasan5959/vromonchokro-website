@@ -23,7 +23,7 @@ export function NewUserForm() {
       const f = new FormData(form);
       setBusy(true);
       try {
-        await api('/api/admin/users', { body: Object.fromEntries(f.entries()) });
+        await api('/api/erp/users', { body: Object.fromEntries(f.entries()) });
         toast('User created. Share the password with them privately.'); form.reset(); router.refresh();
       } catch (err) { toast((err as Error).message, 'error'); }
       finally { setBusy(false); }
@@ -41,7 +41,7 @@ export function UserRowControls({ u, self }: { u: { id: number; role: string; is
   const { api, toast } = useAdmin();
   const router = useRouter();
   async function patch(body: Record<string, unknown>, msg: string) {
-    try { await api(`/api/admin/users/${u.id}`, { method: 'PATCH', body }); toast(msg); router.refresh(); }
+    try { await api(`/api/erp/users/${u.id}`, { method: 'PATCH', body }); toast(msg); router.refresh(); }
     catch (e) { toast((e as Error).message, 'error'); }
   }
   return (
@@ -70,7 +70,7 @@ export function PasswordForm() {
       const f = new FormData(form);
       if (f.get('next') !== f.get('confirm')) { setErr({ confirm: 'Does not match' }); return; }
       setBusy(true);
-      try { await api('/api/admin/account/password', { body: { current: f.get('current'), next: f.get('next') } }); setErr({}); form.reset(); toast('Password changed. Other devices were signed out.'); }
+      try { await api('/api/erp/account/password', { body: { current: f.get('current'), next: f.get('next') } }); setErr({}); form.reset(); toast('Password changed. Other devices were signed out.'); }
       catch (x) { setErr((x as ApiError).details || {}); toast((x as Error).message, 'error'); }
       finally { setBusy(false); }
     }}>
@@ -78,6 +78,40 @@ export function PasswordForm() {
         <label key={n} className="block text-sm">{l}<input name={n} type="password" autoComplete={ac} required aria-invalid={!!err[n] || undefined} className={`${inputCls} mt-1`} />{err[n] ? <span className="text-xs text-ember-700">{err[n]}</span> : null}</label>
       ))}
       <button className={btn.primary} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}Change password</button>
+    </form>
+  );
+}
+
+export function PinForm({ hasPin }: { hasPin: boolean }) {
+  const { api, toast } = useAdmin();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<Record<string, string>>({});
+  const [active, setActive] = useState(hasPin);
+  const submit = async (form: HTMLFormElement, remove: boolean) => {
+    const f = new FormData(form);
+    if (!remove && f.get('pin') !== f.get('confirm')) { setErr({ confirm: 'Does not match' }); return; }
+    setBusy(true);
+    try {
+      await api('/api/erp/account/pin', { body: { current: f.get('current'), pin: f.get('pin'), remove } });
+      setErr({}); form.reset(); setActive(!remove);
+      toast(remove ? 'PIN removed. Sign in with email and password.' : 'PIN saved. You can now sign in to the ERP with it.');
+    } catch (x) { setErr((x as ApiError).details || {}); toast((x as Error).message, 'error'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <form className="max-w-md space-y-3" onSubmit={(e) => { e.preventDefault(); void submit(e.currentTarget, false); }}>
+      <p className="text-sm text-ink-500">
+        {active ? 'A PIN is set for your account.' : 'No PIN yet.'} The PIN alone signs you in, so treat it like a password: 8 to 12 digits, not a phone number or date of birth, and do not share it in chat or email. Five wrong tries lock PIN sign-in for 15 minutes.
+      </p>
+      <label className="block text-sm">Current password<input name="current" type="password" autoComplete="current-password" required aria-invalid={!!err.current || undefined} className={`${inputCls} mt-1`} />{err.current ? <span className="text-xs text-ember-700">{err.current}</span> : null}</label>
+      <label className="block text-sm">New PIN (8 to 12 digits)<input name="pin" type="password" inputMode="numeric" pattern="\d{8,12}" autoComplete="new-password" required aria-invalid={!!err.pin || undefined} className={`${inputCls} mt-1`} />{err.pin ? <span className="text-xs text-ember-700">{err.pin}</span> : null}</label>
+      <label className="block text-sm">Confirm PIN<input name="confirm" type="password" inputMode="numeric" autoComplete="new-password" required aria-invalid={!!err.confirm || undefined} className={`${inputCls} mt-1`} />{err.confirm ? <span className="text-xs text-ember-700">{err.confirm}</span> : null}</label>
+      <div className="flex flex-wrap gap-2">
+        <button className={btn.primary} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}{active ? 'Change PIN' : 'Set PIN'}</button>
+        {active ? (
+          <button type="button" className={btn.secondary} disabled={busy} onClick={(e) => { const form = e.currentTarget.form!; if (!(form.elements.namedItem('current') as HTMLInputElement).value) { setErr({ current: 'Required' }); return; } void submit(form, true); }}>Remove PIN</button>
+        ) : null}
+      </div>
     </form>
   );
 }

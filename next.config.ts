@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
     return [
       { source: '/:path*', headers: securityHeaders },
       { source: '/seed/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
-      { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      { source: '/erp/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
     ];
   },
   async redirects() {
@@ -49,8 +49,6 @@ const nextConfig: NextConfig = {
     return [
       { source: '/tour-packages/:slug', destination: '/tours/:slug', permanent: true },
       { source: '/visa-services/:slug', destination: '/visa/:slug', permanent: true },
-      { source: '/wp-admin/:path*', destination: '/admin', permanent: false },
-      { source: '/wp-login.php', destination: '/admin/login', permanent: false },
     ];
   },
 };

@@ -73,6 +73,10 @@ export function Footer({ locale, t, menu, business, social, footer }: Props) {
             ))}
           </ul>
         </div>
+        <div className="container-x pb-5 text-right">
+          {/* Plain <a>: no prefetch, so ordinary visits never request ERP pages. */}
+          <a href="/erp/login" rel="nofollow" className="text-[0.7rem] text-white/30 hover:text-white/70">ERP Login</a>
+        </div>
       </div>
     </footer>
   );

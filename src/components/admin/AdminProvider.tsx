@@ -33,7 +33,7 @@ export function AdminProvider({ me, children }: { me: Me; children: React.ReactN
       headers: { 'X-CSRF-Token': me.csrf, ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: init.form ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
     });
-    if (res.status === 401) { window.location.href = '/admin/login'; throw new ApiError('Signed out', 401); }
+    if (res.status === 401) { window.location.href = '/erp/login'; throw new ApiError('Signed out', 401); }
     const type = res.headers.get('content-type') || '';
     const data = type.includes('json') ? await res.json() : await res.text();
     if (!res.ok) throw new ApiError((data && data.error) || 'Request failed', res.status, data?.details);

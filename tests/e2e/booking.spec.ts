@@ -30,7 +30,7 @@ test.describe.serial('booking enquiry flow', () => {
   test('admin finds the enquiry, changes status and adds a note', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: STATE });
     const page = await ctx.newPage();
-    await page.goto(`/admin/enquiries?q=${reference}`);
+    await page.goto(`/erp/enquiries?q=${reference}`);
     await page.getByRole('link', { name: reference }).click();
     await expect(page.getByText('E2E Guest')).toBeVisible();
     await expect(page.getByText('Test enquiry from automated checks')).toBeVisible();
@@ -40,7 +40,7 @@ test.describe.serial('booking enquiry flow', () => {
     await page.getByRole('button', { name: 'Add note' }).click();
     await expect(page.getByText('Called the guest, sending prices on WhatsApp.')).toBeVisible();
 
-    const csv = await page.request.get(`/api/admin/enquiries/export?q=${reference}`);
+    const csv = await page.request.get(`/api/erp/enquiries/export?q=${reference}`);
     expect(csv.status()).toBe(200);
     const body = await csv.text();
     expect(body).toContain(reference);
@@ -60,7 +60,7 @@ test.describe.serial('booking enquiry flow', () => {
 
     const ctx = await browser.newContext({ storageState: STATE });
     const admin = await ctx.newPage();
-    await admin.goto('/admin/messages');
+    await admin.goto('/erp/messages');
     await expect(admin.getByText('Do you arrange office trips for 40 people?')).toBeVisible();
     await ctx.close();
   });

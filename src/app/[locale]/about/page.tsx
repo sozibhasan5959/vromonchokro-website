@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Breadcrumbs, Html, JsonLd, breadcrumbLd } from '@/components/site/misc';
+import { LightboxScope } from '@/components/site/Lightbox';
 import { Img } from '@/components/site/Img';
 import { cmsPageMeta } from '@/components/site/CmsPage';
 import { getPage, listGallery } from '@/lib/repos/content';
@@ -43,9 +44,13 @@ export default async function AboutPage({ params }: Props) {
       <div className="container-x grid gap-12 py-14 md:py-20 lg:grid-cols-[1.1fr_0.9fr]">
         <Html html={pick(page, 'content', locale)} className="text-[1.1rem]" />
         {photos.length ? (
-          <div className="grid h-fit grid-cols-2 gap-3">
-            {photos.map((p, n) => <Img key={p.id} src={p.image} alt={pick(p, 'title', locale)} sizes="(min-width:1024px) 20vw, 50vw" className={`rounded-md ${n === 0 ? 'col-span-2 aspect-[16/10]' : 'aspect-square'}`} />)}
-          </div>
+          <LightboxScope className="grid h-fit grid-cols-2 gap-3">
+            {photos.map((p, n) => (
+              <button key={p.id} type="button" data-zoom={p.image} data-zoom-alt={pick(p, 'title', locale)} aria-label={pick(p, 'title', locale) || 'Photo'} className={`block cursor-zoom-in ${n === 0 ? 'col-span-2' : ''}`}>
+                <Img src={p.image} alt={pick(p, 'title', locale)} sizes="(min-width:1024px) 20vw, 50vw" className={`rounded-md ${n === 0 ? 'aspect-[16/10]' : 'aspect-square'}`} />
+              </button>
+            ))}
+          </LightboxScope>
         ) : null}
       </div>
       <JsonLd data={breadcrumbLd(siteUrl(settings.seo), locale, crumbs)} />

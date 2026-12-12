@@ -72,7 +72,7 @@ No SSH? Import `database/schema.sql` and then `database/seed.sql` in phpMyAdmin 
 
 ## 6. Create the first admin (no default passwords exist)
 
-Option A, in the browser: with `ADMIN_SETUP_TOKEN` set, open `https://<your-domain>/admin/setup`, enter the token, your name, email and a password of 12+ characters. The page closes itself as soon as one account exists. Then **delete `ADMIN_SETUP_TOKEN`** and restart the app.
+Option A, in the browser: with `ADMIN_SETUP_TOKEN` set, open `https://<your-domain>/erp/setup`, enter the token, your name, email and a password of 12+ characters. The page closes itself as soon as one account exists. Then **delete `ADMIN_SETUP_TOKEN`** and restart the app.
 
 Option B, over SSH:
 

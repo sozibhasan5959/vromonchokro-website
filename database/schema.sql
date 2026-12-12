@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
   name VARCHAR(120) NOT NULL,
   email VARCHAR(190) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
+  pin_hash VARCHAR(255) NULL COMMENT 'bcrypt hash of the optional ERP sign-in PIN',
   role ENUM('super_admin','admin','editor','support') NOT NULL DEFAULT 'editor',
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   failed_logins INT UNSIGNED NOT NULL DEFAULT 0,

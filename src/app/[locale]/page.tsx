@@ -8,7 +8,9 @@ import { SectionHead } from '@/components/site/SectionHead';
 import { DestinationTile, EventCard, FeatureCard, PostCard, PropertyCard, TourCard, VisaRow } from '@/components/site/cards';
 import { FaqList, JsonLd } from '@/components/site/misc';
 import { NewsletterForm } from '@/components/site/NewsletterForm';
+import { LightboxScope } from '@/components/site/Lightbox';
 import { Img } from '@/components/site/Img';
+import { cn } from '@/lib/cn';
 import {
   getHomeSections, getHeroSlides, listDestinations, listEvents, listFaqs, listGallery, listPosts, listProperties,
   listTestimonials, listTours, listVisas, type Row,
@@ -167,12 +169,14 @@ async function River({ s, locale }: P) {
           ) : null}
         </div>
         {photos.length ? (
-          <div className="grid h-[26rem] grid-cols-6 grid-rows-6 gap-2 md:h-[32rem]">
+          <LightboxScope className="grid h-[26rem] grid-cols-6 grid-rows-6 gap-2 md:h-[32rem]">
             {photos.slice(0, 5).map((p, n) => (
-              <Img key={p.id} src={p.image} alt={pick(p, 'title', locale)} sizes="(min-width:1024px) 25vw, 50vw"
-                className={['col-span-4 row-span-4 rounded-md', 'col-span-2 row-span-3 rounded-md', 'col-span-2 row-span-3 rounded-md', 'col-span-2 row-span-2 rounded-md', 'col-span-2 row-span-2 rounded-md'][n]} />
+              <button key={p.id} type="button" data-zoom={p.image} data-zoom-alt={pick(p, 'title', locale)} aria-label={pick(p, 'title', locale) || 'Photo'}
+                className={cn('group relative cursor-zoom-in overflow-hidden rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white', ['col-span-4 row-span-4', 'col-span-2 row-span-3', 'col-span-2 row-span-3', 'col-span-2 row-span-2', 'col-span-2 row-span-2'][n])}>
+                <Img src={p.image} alt={pick(p, 'title', locale)} sizes="(min-width:1024px) 25vw, 50vw" className="absolute inset-0" imgClassName="transition-transform duration-700 group-hover:scale-105" />
+              </button>
             ))}
-          </div>
+          </LightboxScope>
         ) : null}
       </div>
     </section>
@@ -302,6 +306,7 @@ async function Reels({ s, locale }: P) {
       <div className="container-x">
         <SectionHead {...head(s, locale)} tone="dark" />
       </div>
+      <LightboxScope>
       <ul className="scroll-rail container-x auto-cols-[58%] gap-3 sm:auto-cols-[30%] lg:auto-cols-[calc((100%-4.5rem)/6)]">
         {items.map((g) => (
           <li key={g.id} className="relative">
@@ -311,11 +316,14 @@ async function Reels({ s, locale }: P) {
                 <span className="absolute inset-x-3 bottom-3 text-sm font-medium">{pick(g, 'title', locale)}</span>
               </a>
             ) : (
-              <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-md" />
+              <button type="button" data-zoom={g.image} data-zoom-alt={pick(g, 'title', locale)} aria-label={pick(g, 'title', locale) || 'Photo'} className="group block w-full cursor-zoom-in overflow-hidden rounded-md">
+                <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-md" imgClassName="transition-transform duration-700 group-hover:scale-105" />
+              </button>
             )}
           </li>
         ))}
       </ul>
+      </LightboxScope>
     </section>
   );
 }

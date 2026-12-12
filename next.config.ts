@@ -30,6 +30,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Lint runs in development and CI (npm run lint). A stray lint error must never block a hosting build.
+  eslint: { ignoreDuringBuilds: true },
   // Hostinger runs `next start` as a persistent Node.js process; no Vercel-specific features are used.
   images: {
     formats: ['image/avif', 'image/webp'],

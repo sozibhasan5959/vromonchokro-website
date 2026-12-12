@@ -1,0 +1,49 @@
+# Testing
+
+## What is tested
+
+End-to-end tests (Playwright, Chromium) in `tests/e2e/`:
+
+| Spec | Covers |
+| --- | --- |
+| `public.spec.ts` | Bengali home page and contact details, language switch, every listing page, tour category listing to detail page, events filter and no booking form on past events, search to plan-trip hand-off, branded 404, 301/308 legacy redirects, canonical/hreflang/OG/description/JSON-LD, sitemap and robots, admin `noindex`. |
+| `booking.spec.ts` | Client/server validation, enquiry submission with `VC-YYMMDD-XXXX` reference and WhatsApp hand-off, admin finds it, changes status, adds a note, CSV export contains it, contact form message reaches the admin inbox. |
+| `admin.spec.ts` | Redirect to login, wrong password, setup closed once an account exists, CSRF rejection, support role blocked from content and settings, tour draft hidden then published then edited (rich text) then deleted, duplicate/invalid slug errors, blog post publishing, image upload (converted to WebP, served, deleted), fake image rejected, settings change reflected on the site, homepage section reorder recorded in the activity log, SQL backup download. |
+| `responsive.spec.ts` | At 320, 375, 768, 1024 and 1440 px: no horizontal scroll on nine public pages, mobile menu or desktop nav works, admin dashboard fits. |
+
+Last run: **44 passed** against the production build (`npm run build && npm start`) with the seeded database. Static checks: `npm run typecheck` and `npm run lint` pass with no errors or warnings.
+
+## How to run
+
+Tests need a running app and a migrated, seeded database configured in `.env`. They are meant for the development/staging environment, never for production data.
+
+```bash
+npm run db:setup
+```
+
+```bash
+npm run build && npm start
+```
+
+In a second terminal:
+
+```bash
+npm run test:e2e
+```
+
+Set `E2E_BASE_URL` to test another address (e.g. a staging subdomain whose database you control).
+
+### Test accounts
+`global-setup.ts` creates two throwaway users (`e2e-admin@example.test`, super admin, and `e2e-support@example.test`, support) with a random password generated for that run, and `global-teardown.ts` deactivates them and removes the test tours, posts, enquiries and messages. No passwords are stored in the repository.
+
+### Notes
+- Public forms reject submissions made within 2.5 s of page load (anti-bot), so tests wait 3 s before submitting.
+- The enquiry form allows 6 submissions per IP per 10 minutes. Running the suite many times in a row against the same server can hit that limit; restart the server to reset it.
+- Reports go to `playwright-report/` (git-ignored). Traces are off by default; add `--trace on` to debug a failure.
+
+## Not covered by automated tests
+
+- Real email/WhatsApp delivery (the site only opens WhatsApp with a pre-filled message; no email is sent).
+- Google Analytics and Search Console (need real IDs).
+- Hostinger-specific behaviour (proxy headers, file permissions). Check these on staging using the checklist in DEPLOY_HOSTINGER.md.
+- Browsers other than Chromium.

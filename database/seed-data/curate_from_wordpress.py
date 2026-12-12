@@ -2,7 +2,7 @@
 Every value below comes from vromonchokro.com (REST API + rendered pages, fetched 2026-12-12)."""
 import json, re, html, os
 
-S = '/tmp/claude-0/s/940079439285/scratchpad/site/'
+S = os.environ.get('WP_SCRAPE_DIR', './wp-scrape/')  # folder with the scraped REST API JSON and HTML
 OUT = '/home/user/vromonchokro/database/seed-data/'
 c = json.load(open(S + 'content.json'))
 imap = json.load(open(OUT + 'image-map.json'))

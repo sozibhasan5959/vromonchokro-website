@@ -75,7 +75,7 @@ export function Header({ locale, items, phone, whatsapp, brand, announcement, la
         <div className="relative z-50 bg-forest-950 text-sm text-forest-100">
           <div className="container-x flex h-9 items-center justify-between gap-4">
             {announcement.url ? (
-              <Link href={lp(locale, announcement.url)} className="truncate hover:text-white">{announcement.text}</Link>
+              <Link prefetch={false} href={lp(locale, announcement.url)} className="truncate hover:text-white">{announcement.text}</Link>
             ) : (
               <p className="truncate">{announcement.text}</p>
             )}
@@ -94,7 +94,7 @@ export function Header({ locale, items, phone, whatsapp, brand, announcement, la
         )}
       >
         <div className="container-x flex h-[4.5rem] items-center gap-6 lg:h-20">
-          <Link href={lp(locale, '/')} className="shrink-0" aria-label={brand}>
+          <Link prefetch={false} href={lp(locale, '/')} className="shrink-0" aria-label={brand}>
             <Image src="/brand/logo-white.png" alt={brand} width={180} height={76} priority className="h-11 w-auto lg:h-[3.25rem]" />
           </Link>
 
@@ -122,7 +122,7 @@ export function Header({ locale, items, phone, whatsapp, brand, announcement, la
                       >
                         {item.children.map((c) => (
                           <li key={c.id}>
-                            <Link href={lp(locale, c.url)} className={cn('block rounded-md px-3 py-2 text-ink-700 hover:bg-forest-50 hover:text-forest-900', isActive(c.url) && 'bg-forest-50 text-forest-900')}>
+                            <Link prefetch={false} href={lp(locale, c.url)} className={cn('block rounded-md px-3 py-2 text-ink-700 hover:bg-forest-50 hover:text-forest-900', isActive(c.url) && 'bg-forest-50 text-forest-900')}>
                               {c.label}
                             </Link>
                           </li>
@@ -148,7 +148,7 @@ export function Header({ locale, items, phone, whatsapp, brand, announcement, la
               <Phone aria-hidden className="size-4" />
               {phone}
             </a>
-            <Link href={lp(locale, '/plan-trip')} className="hidden rounded-md bg-ember-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ember-700 sm:block">
+            <Link prefetch={false} href={lp(locale, '/plan-trip')} className="hidden rounded-md bg-ember-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ember-700 sm:block">
               {labels.planTrip}
             </Link>
             <button
@@ -180,13 +180,13 @@ export function Header({ locale, items, phone, whatsapp, brand, announcement, la
                       <ul className="pb-3 pl-4">
                         {item.children.map((c) => (
                           <li key={c.id}>
-                            <Link href={lp(locale, c.url)} className="block py-2.5 text-forest-100">{c.label}</Link>
+                            <Link prefetch={false} href={lp(locale, c.url)} className="block py-2.5 text-forest-100">{c.label}</Link>
                           </li>
                         ))}
                       </ul>
                     </details>
                   ) : (
-                    <Link href={lp(locale, item.url)} aria-current={isActive(item.url) ? 'page' : undefined} className="block py-4 text-lg font-medium text-white">
+                    <Link prefetch={false} href={lp(locale, item.url)} aria-current={isActive(item.url) ? 'page' : undefined} className="block py-4 text-lg font-medium text-white">
                       {item.label}
                     </Link>
                   )}
@@ -194,7 +194,7 @@ export function Header({ locale, items, phone, whatsapp, brand, announcement, la
               ))}
             </ul>
             <div className="mt-6 grid gap-3">
-              <Link href={lp(locale, '/plan-trip')} className="rounded-md bg-ember-600 px-4 py-3 text-center font-semibold text-white">{labels.planTrip}</Link>
+              <Link prefetch={false} href={lp(locale, '/plan-trip')} className="rounded-md bg-ember-600 px-4 py-3 text-center font-semibold text-white">{labels.planTrip}</Link>
               <div className="grid grid-cols-2 gap-3">
                 <a href={`tel:${phone}`} className="flex items-center justify-center gap-2 rounded-md border border-white/20 py-3 text-white"><Phone aria-hidden className="size-4" />{labels.call}</a>
                 <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-md border border-white/20 py-3 text-white"><MessageCircle aria-hidden className="size-4" />{labels.whatsapp}</a>

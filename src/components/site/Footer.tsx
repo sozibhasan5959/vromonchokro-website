@@ -16,7 +16,7 @@ export function Footer({ locale, t, menu, business, social, footer }: Props) {
         <ul className="mt-4 space-y-2.5">
           {menu[key].map((m) => (
             <li key={m.id}>
-              <Link href={lp(locale, m.url)} className="text-white/80 hover:text-white">{pick(m, 'label', locale)}</Link>
+              <Link prefetch={false} href={lp(locale, m.url)} className="text-white/80 hover:text-white">{pick(m, 'label', locale)}</Link>
             </li>
           ))}
         </ul>
@@ -69,7 +69,7 @@ export function Footer({ locale, t, menu, business, social, footer }: Props) {
           <p>© {digits(year, locale)} {pick(footer, 'copyright', locale)}</p>
           <ul className="flex gap-5">
             {(menu.footer_legal || []).map((m) => (
-              <li key={m.id}><Link href={lp(locale, m.url)} className="hover:text-white">{pick(m, 'label', locale)}</Link></li>
+              <li key={m.id}><Link prefetch={false} href={lp(locale, m.url)} className="hover:text-white">{pick(m, 'label', locale)}</Link></li>
             ))}
           </ul>
         </div>

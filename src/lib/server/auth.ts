@@ -31,7 +31,7 @@ export function passwordProblems(pw: string): string | null {
 /** Role capabilities. Keep this the single source of truth for authorization. */
 export const can = {
   manageContent: (r: Role) => r !== 'support',
-  manageEnquiries: (_r: Role) => true,
+  manageEnquiries: (r: Role) => ['super_admin', 'admin', 'editor', 'support'].includes(r),
   manageSettings: (r: Role) => r === 'super_admin' || r === 'admin',
   manageUsers: (r: Role) => r === 'super_admin',
   backup: (r: Role) => r === 'super_admin' || r === 'admin',

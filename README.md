@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# VromonChokro (ভ্রমণচক্র)
 
-## Getting Started
+Bilingual travel website and admin CMS for vromonchokro.com. Next.js 15 + TypeScript + Tailwind + MySQL, built to run as a Node.js app on Hostinger.
 
-First, run the development server:
+- Public site in Bengali (default) and English: tours, events, visa services, resorts, houseboats, destinations, blog, booking enquiries.
+- Admin at `/admin`: content, media, homepage builder, menus, SEO, redirects, enquiries pipeline, users and roles, activity log, backups.
+
+## Quick start (development)
+
+Requires Node 22 and a MySQL 8 / MariaDB database.
+
+```bash
+cp .env.example .env
+```
+
+Fill in the `DB_*` values and an `ADMIN_SETUP_TOKEN`, then:
+
+```bash
+npm ci
+```
+
+```bash
+npm run db:setup
+```
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 for the site and http://localhost:3000/admin/setup to create the first admin account.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` / `npm start` | Production build / server (`PORT` honoured) |
+| `npm run typecheck` / `npm run lint` | Static checks |
+| `npm run db:migrate` | Apply `database/migrations` (`-- --status` to list) |
+| `npm run db:seed` | Load content migrated from the old site (idempotent) |
+| `npm run db:setup` | Both of the above |
+| `npm run db:build-seed` | Regenerate `database/seed.sql` from `database/seed-data/` |
+| `npm run admin:create -- --email … --name …` | Create or reset an admin from the command line |
+| `npm run test:e2e` | Playwright end-to-end tests (needs a running app) |
 
-## Learn More
+## Documentation
 
-To learn more about Next.js, take a look at the following resources:
+| Document | Contents |
+| --- | --- |
+| [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) | Scope, stack, phases, next steps |
+| [docs/CONTENT_AUDIT.md](docs/CONTENT_AUDIT.md) | What was migrated from the old site and what needs confirmation |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Colours, type, components |
+| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | Tables and conventions |
+| [docs/URL_REDIRECT_MAP.md](docs/URL_REDIRECT_MAP.md) | Old WordPress URLs to new URLs |
+| [docs/DEPLOY_HOSTINGER.md](docs/DEPLOY_HOSTINGER.md) | Step-by-step Hostinger deployment |
+| [docs/SECURITY.md](docs/SECURITY.md) | Security controls and checklist |
+| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | Backups and restores |
+| [docs/TESTING.md](docs/TESTING.md) | Test coverage and how to run it |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/app/[locale]/      public pages (bn default, /en/...)
+src/app/admin/         admin UI ((auth) login/setup, (panel) everything else)
+src/app/api/           public form endpoints and admin API
+src/components/        site/ and admin/ components
+src/lib/               db, i18n, SEO, repositories, server-only auth/validation
+database/              migrations, schema.sql, seed.sql, seed-data/
+scripts/               migrate, seed, create-admin
+tests/e2e/             Playwright tests
+public/seed/           images migrated from the old site
+```

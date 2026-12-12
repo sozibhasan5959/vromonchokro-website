@@ -113,7 +113,7 @@ export function EventCard({ ev, locale, t }: { ev: Row; locale: Locale; t: Dict 
   );
 }
 
-export function DestinationTile({ d, locale, t, className, sizes = '(min-width:1024px) 22vw, 60vw' }: { d: Row; locale: Locale; t: Dict; className?: string; sizes?: string }) {
+export function DestinationTile({ d, locale, className, sizes = '(min-width:1024px) 22vw, 60vw' }: { d: Row; locale: Locale; t?: Dict; className?: string; sizes?: string }) {
   const name = pick(d, 'name', locale);
   return (
     <article className={cn('group relative isolate overflow-hidden rounded-[var(--radius-card)] text-white', className)}>
@@ -151,7 +151,7 @@ export function VisaRow({ v, locale, t }: { v: Row; locale: Locale; t: Dict }) {
   );
 }
 
-export function PostCard({ post, locale, t, large, horizontal }: { post: Row; locale: Locale; t: Dict; large?: boolean; horizontal?: boolean }) {
+export function PostCard({ post, locale, large, horizontal }: { post: Row; locale: Locale; t?: Dict; large?: boolean; horizontal?: boolean }) {
   const title = pick(post, 'title', locale);
   return (
     <article className={cn('group relative', horizontal && 'grid items-center gap-8 lg:col-span-2 lg:grid-cols-2')}>

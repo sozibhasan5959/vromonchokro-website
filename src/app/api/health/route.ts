@@ -16,7 +16,18 @@ export async function GET() {
     const [{ n: settings }] = await query<{ n: number }>('SELECT COUNT(*) n FROM settings');
     const [{ n: tours }] = await query<{ n: number }>('SELECT COUNT(*) n FROM tours');
     const [{ n: menu }] = await query<{ n: number }>('SELECT COUNT(*) n FROM menu_items');
-    return NextResponse.json({ ok: true, env, rows: { settings, tours, menu } }, { headers: { 'Cache-Control': 'no-store' } });
+    // Per-table probe: a missing table or column shows up here by name.
+    const tables = ['hero_slides', 'home_sections', 'destinations', 'tours', 'events', 'visas', 'properties', 'gallery_items', 'testimonials', 'faqs', 'blog_posts', 'pages', 'page_seo', 'redirects', 'users'];
+    const probe: Record<string, number | string> = {};
+    for (const t of tables) {
+      try {
+        const [{ n }] = await query<{ n: number }>(`SELECT COUNT(*) n FROM \`${t}\``);
+        probe[t] = n;
+      } catch (e) {
+        probe[t] = (e as { code?: string }).code || 'ERROR';
+      }
+    }
+    return NextResponse.json({ ok: true, env, rows: { settings, tours, menu }, probe }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     const err = e as { code?: string; errno?: number };
     return NextResponse.json({ ok: false, env, dbError: err.code || 'UNKNOWN', errno: err.errno ?? null }, { status: 503, headers: { 'Cache-Control': 'no-store' } });

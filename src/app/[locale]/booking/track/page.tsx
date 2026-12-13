@@ -1,8 +1,15 @@
 import type { Metadata } from 'next';
 import { ctx } from '@/lib/page';
+import { isLocale } from '@/lib/i18n';
+import { buildMetadata } from '@/lib/seo';
 import { TrackForm } from '@/components/booking/TrackForm';
 
-export const metadata: Metadata = { title: 'Track booking', robots: { index: false, follow: true } };
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const m = await buildMetadata({ locale, path: '/booking/track', fallback: { title: locale === 'bn' ? 'আপনার বুকিং খুঁজুন' : 'Find your booking' } });
+  return { ...m, robots: { index: false, follow: true } };
+}
 
 export default async function TrackPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale, t } = await ctx(params);

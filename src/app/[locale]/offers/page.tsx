@@ -11,7 +11,7 @@ import { dhakaToday } from '@/lib/dates';
 type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  return isLocale(locale) ? buildMetadata({ locale, path: '/offers', pageKey: 'offers' }) : {};
+  return isLocale(locale) ? buildMetadata({ locale, path: '/offers', pageKey: 'offers', fallback: { title: locale === 'bn' ? 'অফার ও ডিসকাউন্ট' : 'Offers & deals', description: locale === 'bn' ? 'ভ্রমণচক্রের চলতি ট্যুর অফার, প্রোমো কোড ও সীমিত সময়ের ডিসকাউন্ট।' : 'Current VromonChokro tour offers, promo codes and limited-time discounts.' } }) : {};
 }
 
 export default async function OffersPage({ params }: Props) {

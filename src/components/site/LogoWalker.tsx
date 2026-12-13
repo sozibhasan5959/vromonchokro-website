@@ -1,69 +1,80 @@
 import { cn } from '@/lib/cn';
+import { LOGO_PARTS as P, LOGO_VIEWBOX } from './logo-paths';
 
 /**
- * The brand logo, animated: the hiker steps off the logo, walks in from the left over the
- * mountain range and (in "intro" mode) settles back into his place, completing the logo.
- * "loop" keeps him crossing left → right, for the search overlay.
+ * The brand logo drawn from the original vector artwork and animated with CSS only
+ * (see .vcl-* in globals.css), so it renders on the server and moves before any JavaScript loads.
  *
- * Pure markup + CSS (see .vc-walk* in globals.css): it renders on the server and starts
- * moving before any JavaScript loads. The stage is drawn at the logo's native 180×82 px so
- * CSS motion-path coordinates match the artwork, then scaled with --s.
+ * "intro" (first-load overlay), about 2.8 s:
+ *   sunrise glow behind the range → the rule draws out from the centre → the letters rise
+ *   into place → the two ranges lift from behind the rule → the hiker climbs up onto the
+ *   summit and plants his poles → the red letter glows → a golden light sweeps across.
+ * "loop" (search overlay): the finished logo with a soft light passing over it.
+ *
+ * Every element ends exactly where it sits in the real logo, so the final frame is the logo.
  */
 export function LogoWalker({ mode = 'loop', scale, className, alt }: { mode?: 'loop' | 'intro'; scale?: number; className?: string; alt: string }) {
+  const id = mode === 'intro' ? 'vcli' : 'vcll';
+  const letters: [keyof typeof P, number][] = [['l1', 0], ['l2', 1], ['l2b', 1], ['red', 2], ['l4', 3], ['l5', 4]];
   return (
-    <div role="img" aria-label={alt} className={cn('vc-walk', mode === 'intro' && 'vc-walk-intro', className)} style={scale ? ({ '--s': scale } as React.CSSProperties) : undefined}>
-      <div className="vc-walk-stage">
-        {/* Logo without the hiker: mountains, rule and wordmark. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/logo-scene.png" alt="" width={180} height={76} className="vc-walk-scene" />
-        {/* The peak hidden behind the hiker in the original artwork. */}
-        <svg className="vc-walk-fill" viewBox="0 0 180 82" aria-hidden>
-          <g fill="none" stroke="#fff" strokeWidth="1.1" strokeLinejoin="round" strokeLinecap="round">
-            <path d="M66 51 L78 41 L84 36 L90 41 L95 38 L101 32" />
-            <path d="M84 36 L81 44 M84 36 L87 45 M95 38 L93 46 M78 41 L76 47" strokeWidth=".7" />
+    <div role="img" aria-label={alt} className={cn('vcl', mode === 'intro' ? 'vcl-intro' : 'vcl-loop', className)} style={scale ? ({ '--s': scale } as React.CSSProperties) : undefined}>
+      <svg viewBox={LOGO_VIEWBOX} aria-hidden overflow="visible">
+        <defs>
+          {/* Above the rule: the ranges and the hiker come up from behind it. */}
+          <clipPath id={`${id}-up`}><rect x="-20" y="-60" width="234" height="111.6" /></clipPath>
+          {/* The letters' band: they rise into it from below. */}
+          <clipPath id={`${id}-dn`}><rect x="-20" y="49" width="234" height="34" /></clipPath>
+          <clipPath id={`${id}-all`}>
+            {Object.keys(P).map((k) => <path key={k} d={P[k as keyof typeof P]} />)}
+          </clipPath>
+          <radialGradient id={`${id}-sun`} cx="50%" cy="50%" r="50%">
+            <stop offset="0" stopColor="#ffd98a" stopOpacity=".55" />
+            <stop offset=".45" stopColor="#f3b562" stopOpacity=".18" />
+            <stop offset="1" stopColor="#f3b562" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id={`${id}-sheen`} x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor="#ffe7b0" stopOpacity="0" />
+            <stop offset=".42" stopColor="#ffd27a" stopOpacity=".55" />
+            <stop offset=".5" stopColor="#fff6dc" stopOpacity="1" />
+            <stop offset=".58" stopColor="#ffd27a" stopOpacity=".55" />
+            <stop offset="1" stopColor="#ffe7b0" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+
+        {mode === 'intro' ? <ellipse className="vcl-sun" cx="96" cy="36" rx="70" ry="44" fill={`url(#${id}-sun)`} /> : null}
+
+        <g clipPath={`url(#${id}-up)`}>
+          <path className="vcl-mt vcl-mt-l" fill="#fff" d={P.mtl} />
+          <path className="vcl-mt vcl-mt-r" fill="#fff" d={P.mtr} />
+          <g className="vcl-hiker-wrap"><path className="vcl-hiker" fill="#fff" d={P.hiker} /></g>
+        </g>
+
+        <rect className="vcl-rule" x="1" y="49.2" width="190" height="2.3" fill="#fff" />
+        <g clipPath={`url(#${id}-dn)`}>
+          {letters.map(([k, i]) => (
+            k === 'red'
+              ? <g key={k} className="vcl-red"><path className="vcl-letter" style={{ '--i': i } as React.CSSProperties} fill="#ed1c24" d={P.red} /></g>
+              : <path key={k} className="vcl-letter" style={{ '--i': i } as React.CSSProperties} fill="#fff" d={P[k]} />
+          ))}
+        </g>
+
+        {/* Golden light passing over the artwork. */}
+        <g clipPath={`url(#${id}-all)`}><rect className="vcl-sheen" x="-70" y="0" width="60" height="82" fill={`url(#${id}-sheen)`} /></g>
+
+        {mode === 'intro' ? (
+          <g className="vcl-birds">
+            {[
+              { x: 0, y: 12, s: 1.35, d: 0 },
+              { x: -13, y: 6, s: 1.1, d: 0.1 },
+              { x: -22, y: 16, s: 0.95, d: 0.2 },
+            ].map((b, i) => (
+              <g key={i} className="vcl-bird" style={{ '--bx': `${b.x}px`, '--by': `${b.y}px`, '--bs': b.s, animationDelay: `${1.45 + b.d}s` } as React.CSSProperties}>
+                <path className="vcl-wing" d="M0 0.6 Q2.2 -2.2 5 0.8 Q7.8 -2.2 10 0.6" fill="none" stroke="#fff" strokeWidth="1.1" strokeLinejoin="round" strokeLinecap="round" style={{ animationDelay: `${b.d * 2}s` }} />
+              </g>
+            ))}
           </g>
-        </svg>
-        <div className="vc-walker" aria-hidden>
-          <svg viewBox="0 0 22 30" width="26" height="35">
-            <g fill="#fff">
-              <rect x="2.6" y="6" width="7.6" height="10.5" rx="2.8" />{/* backpack */}
-              <circle cx="13.2" cy="3.4" r="2.7" />
-              <rect x="8.6" y="6.2" width="6.2" height="10.4" rx="2.6" transform="rotate(8 11.7 11.4)" />
-            </g>
-            <g className="vc-leg vc-leg-b" stroke="#fff" strokeWidth="2.7" strokeLinecap="round" fill="none"><path d="M11.6 16 L12.4 22.2 L11.6 28.2 L13.6 28.4" /></g>
-            <g className="vc-leg vc-leg-a" stroke="#fff" strokeWidth="2.7" strokeLinecap="round" fill="none"><path d="M11.6 16 L12.4 22.2 L11.6 28.2 L13.6 28.4" /></g>
-            <g className="vc-arm" stroke="#fff" strokeLinecap="round" fill="none">
-              <path d="M13 8.4 L16.6 12.6" strokeWidth="2.2" />
-              <path d="M16.6 9.6 L20.4 29" strokeWidth="1.1" />{/* trekking pole */}
-            </g>
-          </svg>
-        </div>
-        {/* Full logo fades in when the intro walk ends. */}
-        {mode === 'intro' ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src="/brand/logo-white.png" alt="" width={180} height={76} className="vc-walk-full" />
         ) : null}
-        {mode === 'intro' ? (
-          <>
-            {/* Golden light sweeping over the artwork beside the hiker (masked to the logo's shape). */}
-            <div className="vc-walk-gloss" aria-hidden />
-            <div className="vc-walk-glow" aria-hidden />
-            {/* A small flock crossing the sky above the hills. */}
-            <svg className="vc-birds" viewBox="0 0 180 82" aria-hidden>
-              {[
-                { x: 0, y: 12, s: 1.55, d: 0 },
-                { x: -16, y: 5, s: 1.25, d: 0.12 },
-                { x: -26, y: 17, s: 1.1, d: 0.22 },
-                { x: -40, y: 9, s: 0.9, d: 0.34 },
-              ].map((b, i) => (
-                <g key={i} className="vc-bird" style={{ '--bx': `${b.x}px`, '--by': `${b.y}px`, '--bs': b.s, animationDelay: `${0.35 + b.d}s` } as React.CSSProperties}>
-                  <path className="vc-wing" d="M0 0.6 Q2.2 -2.4 5 0.8 Q7.8 -2.4 10 0.6" fill="none" stroke="#fff" strokeWidth="1.25" strokeLinejoin="round" strokeLinecap="round" style={{ animationDelay: `${b.d * 2}s` }} />
-                </g>
-              ))}
-            </svg>
-          </>
-        ) : null}
-      </div>
+      </svg>
     </div>
   );
 }

@@ -28,7 +28,7 @@ function switchLocalePath(pathname: string, to: Locale): string {
 
 function Badge({ text }: { text?: string }) {
   if (!text) return null;
-  return <span className="ml-1.5 rounded bg-ember-600 px-1.5 py-[3px] text-[0.58rem] font-bold uppercase leading-none tracking-wider text-white">{text}</span>;
+  return <span className="ml-1.5 rounded bg-ember-600 px-1.5 py-[3px] text-[0.6rem] font-bold uppercase leading-none tracking-wider text-white 2xl:text-[0.64rem]">{text}</span>;
 }
 
 export function Header({ locale, items, phone, whatsapp, email, brand, announcement, labels }: Props) {
@@ -71,8 +71,8 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
     <>
       <a href="#main" className="sr-only z-[60] rounded bg-white px-4 py-2 text-forest-900 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">{labels.skip}</a>
       {/* Top bar */}
-      <div className="relative z-50 bg-forest-950 text-[0.8rem] text-forest-100">
-        <div className="container-x flex h-9 items-center justify-between gap-4">
+      <div className="relative z-50 bg-forest-950 text-[0.82rem] text-forest-100 xl:text-[0.85rem]">
+        <div className="container-wide flex h-9 items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-2.5">
             {announcement?.text ? (
               <>
@@ -97,9 +97,9 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
       </div>
 
       <header ref={headerRef} className="sticky top-0 z-50 border-b border-sand-200 bg-white">
-        <div className="container-x flex h-[4.25rem] items-center gap-4 lg:h-[4.75rem]">
-          <Link prefetch={false} href={lp(locale, '/')} className="shrink-0 rounded-xl bg-forest-900 px-3 py-1.5" aria-label={brand}>
-            <Image src="/brand/logo-white.png" alt={brand} width={180} height={76} priority className="h-9 w-auto lg:h-10" />
+        <div className="container-wide flex h-[4.5rem] items-center gap-3 lg:h-20 xl:h-24">
+          <Link prefetch={false} href={lp(locale, '/')} className="shrink-0 rounded-xl bg-forest-900 px-3 py-1.5 xl:px-3.5 xl:py-2" aria-label={brand}>
+            <Image src="/brand/logo-white.png" alt={brand} width={180} height={76} priority className="h-10 w-auto lg:h-12 xl:h-[3.4rem]" />
           </Link>
 
           <nav aria-label="Main" className="mx-auto hidden xl:block">
@@ -112,10 +112,10 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
                         type="button"
                         aria-expanded={openSub === item.id}
                         onClick={() => setOpenSub(openSub === item.id ? null : item.id)}
-                        className={cn('flex items-center gap-1 whitespace-nowrap px-2.5 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-800 2xl:px-3.5', (isActive(item.url) || item.children.some((c) => isActive(c.url))) && 'text-forest-800')}
+                        className={cn('flex items-center gap-1 whitespace-nowrap px-2.5 py-2 text-[1rem] font-semibold text-ink-800 hover:text-forest-800 min-[1360px]:px-3.5 min-[1360px]:text-[1.08rem] 2xl:px-[1.15rem] 2xl:text-[1.15rem]', (isActive(item.url) || item.children.some((c) => isActive(c.url))) && 'text-forest-800')}
                       >
                         {item.label}<Badge text={item.badge} />
-                        <ChevronDown aria-hidden className="size-4 transition-transform group-hover:rotate-180" />
+                        <ChevronDown aria-hidden className="size-4 transition-transform group-hover:rotate-180 2xl:size-[1.1rem]" />
                       </button>
                       <ul
                         className={cn(
@@ -126,7 +126,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
                       >
                         {item.children.map((c) => (
                           <li key={c.id}>
-                            <Link prefetch={false} href={lp(locale, c.url)} className={cn('block rounded-lg px-3 py-2 text-sm text-ink-700 hover:bg-forest-50 hover:text-forest-800', isActive(c.url) && 'bg-forest-50 text-forest-800')}>
+                            <Link prefetch={false} href={lp(locale, c.url)} className={cn('block rounded-lg px-3.5 py-2.5 text-[0.95rem] font-medium text-ink-700 hover:bg-forest-50 hover:text-forest-800', isActive(c.url) && 'bg-forest-50 text-forest-800')}>
                               {c.label}
                             </Link>
                           </li>
@@ -138,7 +138,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
                       href={lp(locale, item.url)}
                       aria-current={isActive(item.url) ? 'page' : undefined}
                       target={item.newTab ? '_blank' : undefined}
-                      className={cn('relative flex items-center whitespace-nowrap px-2.5 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-800 2xl:px-3.5', isActive(item.url) && 'text-forest-800 after:absolute after:inset-x-2.5 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-forest-700 2xl:after:inset-x-3.5')}
+                      className={cn('relative flex items-center whitespace-nowrap px-2.5 py-2 text-[1rem] font-semibold text-ink-800 hover:text-forest-800 min-[1360px]:px-3.5 min-[1360px]:text-[1.08rem] 2xl:px-[1.15rem] 2xl:text-[1.15rem]', isActive(item.url) && 'text-forest-800 after:absolute after:inset-x-2.5 after:-bottom-1 after:h-[3px] after:rounded-full after:bg-forest-700 min-[1360px]:after:inset-x-3.5 2xl:after:inset-x-[1.15rem]')}
                     >
                       {item.label}<Badge text={item.badge} />
                     </Link>
@@ -149,10 +149,10 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
           </nav>
 
           <div className="ml-auto flex items-center gap-2 xl:ml-0">
-            <Link prefetch={false} href={lp(locale, '/booking/track')} className="hidden items-center gap-1.5 whitespace-nowrap px-2 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-800 2xl:flex">
-              <UserRound aria-hidden className="size-4" />{labels.track}
+            <Link prefetch={false} href={lp(locale, '/booking/track')} className="hidden items-center gap-1.5 whitespace-nowrap px-2 py-2 text-[1.05rem] font-semibold text-ink-800 hover:text-forest-800 min-[1680px]:flex">
+              <UserRound aria-hidden className="size-[1.1rem]" />{labels.track}
             </Link>
-            <Link prefetch={false} href={lp(locale, '/book')} className="hidden whitespace-nowrap rounded-lg bg-ember-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-ember-700 sm:block">
+            <Link prefetch={false} href={lp(locale, '/book')} className="hidden whitespace-nowrap rounded-lg bg-ember-600 px-5 py-2.5 text-[0.95rem] font-bold text-white shadow-sm transition-colors hover:bg-ember-700 sm:block xl:px-6 xl:py-3 2xl:text-base">
               {labels.planTrip}
             </Link>
             <button

@@ -15,7 +15,7 @@ import { cn } from '@/lib/cn';
 type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ album?: string }> };
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
-  return isLocale(locale) ? buildMetadata({ locale, path: '/gallery', pageKey: 'gallery' }) : {};
+  return isLocale(locale) ? buildMetadata({ locale, path: '/gallery', pageKey: 'gallery', fallback: { title: locale === 'bn' ? 'ছবি ও ভিডিও গ্যালারি' : 'Photo & video gallery', description: locale === 'bn' ? 'আমাদের ট্যুর, হাউজবোট আর অতিথিদের ভ্রমণের ছবি ও ভিডিও।' : 'Photos and videos from our tours, houseboats and guests.' } }) : {};
 }
 
 const albumLabel = (a: string) => a.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());

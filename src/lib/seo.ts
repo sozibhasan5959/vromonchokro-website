@@ -29,6 +29,8 @@ type Input = {
   description?: string | null;
   image?: string | null;
   pageKey?: string; // page_seo row to use as defaults
+  /** Used when the page_seo row is missing or empty, so a page never falls back to the home title. */
+  fallback?: { title: string; description?: string };
   type?: 'website' | 'article';
   noindex?: boolean;
 };
@@ -39,12 +41,12 @@ export async function buildMetadata(i: Input): Promise<Metadata> {
   const page = i.pageKey ? await getPageSeo(i.pageKey) : null;
   const base = siteUrl(seo);
   const loc = i.locale;
-  const pageTitle = i.title || (page && (page[`title_${loc}`] || page[`title_${loc === 'bn' ? 'en' : 'bn'}`])) || null;
+  const pageTitle = i.title || (page && (page[`title_${loc}`] || page[`title_${loc === 'bn' ? 'en' : 'bn'}`])) || i.fallback?.title || null;
   const title = pageTitle
     ? String(seo[`title_template_${loc}`] || '%s').replace('%s', pageTitle)
     : seo[`default_title_${loc}`] || 'VromonChokro';
   const description =
-    (i.description || (page && page[`description_${loc}`]) || seo[`default_description_${loc}`] || '').slice(0, 300);
+    (i.description || (page && page[`description_${loc}`]) || i.fallback?.description || seo[`default_description_${loc}`] || '').slice(0, 300);
   const image = absUrl(base, i.image || page?.og_image || seo.og_image);
   const canonical = `${base}${lp(loc, i.path)}`;
   return {

@@ -6,13 +6,18 @@ base('brand intro plays on every full page load, never on in-site navigation, an
   const intro = page.locator('#vc-intro');
   await expect(intro).toBeVisible();
   await expect(intro).toBeHidden({ timeout: 5000 });
-  // Refresh: same page, intro plays again, with the light sweep and birds.
+  // Refresh: same page, intro plays again: vector logo parts, the climbing hiker, light sweep and birds.
   await page.reload();
   await expect(page).toHaveURL(/\/bn$/);
   await expect(intro).toBeVisible();
-  await expect(intro.locator('.vc-bird')).toHaveCount(4);
-  await expect(intro.locator('.vc-walk-gloss')).toHaveCount(1);
+  await expect(intro.locator('.vcl-letter')).toHaveCount(6);
+  await expect(intro.locator('.vcl-hiker')).toHaveCount(1);
+  await expect(intro.locator('.vcl-sheen')).toHaveCount(1);
+  await expect(intro.locator('.vcl-bird')).toHaveCount(3);
+  // At the end the logo flies into the header logo's place.
+  await expect(page.locator('html')).toHaveClass(/vc-intro-flying/, { timeout: 5000 });
   await expect(intro).toBeHidden({ timeout: 5000 });
+  await expect(page.locator('html')).not.toHaveClass(/vc-intro-flying/);
   // Moving inside the site does not replay it.
   await page.locator('header').getByRole('link', { name: 'গ্যালারি' }).first().click();
   await expect(page).toHaveURL(/\/bn\/gallery/);

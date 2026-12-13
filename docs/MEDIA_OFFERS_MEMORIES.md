@@ -62,7 +62,24 @@ ERP > Homepage > **Reviews & testimonials**: set Source (Google or Facebook) and
 
 ERP > Settings > **Logo intro**: every page load or refresh (default), once per visit, or never. Moving between pages inside the site never replays it.
 
+The intro is built from the original vector logo (Illustrator file), split into its parts in
+`src/components/site/logo-paths.ts`: the rule, each letter, the two mountain ranges and the hiker.
+Timeline (about 3.6 s, click or Escape skips): a warm sunrise glow, the rule draws out from the
+centre, the letters rise into place, the ranges lift from behind the rule, the hiker climbs up onto
+the summit with a few soft steps and stands straight, the red letter glows, a golden light sweeps
+across, then the finished logo flies into the header logo's place while the backdrop fades. It is
+CSS only (plus a small script for the final flight), renders on the server, and is skipped for
+visitors who ask their device for reduced motion.
+
+`public/brand/logo-white.png` (720 × 304), `logo-dark.png` (540 × 228) and `logo.svg` are exported
+from the same vector file, so the header, footer, ERP and invoices are sharp on high-density screens.
+
 ## 9. Header menu (BookingPaper order)
+
+The header runs nearly edge to edge like the reference: logo at the far left, 96 px tall on desktop,
+menu text 16 to 18 px semibold (grows with the screen), checked to stay on one line from 1280 px up
+in both languages.
+
 
 Import `database/migrations/007_header_menu.sql` after 006. It rebuilds the header menu once as Home, Destinations, Packages (dropdown: all, domestic, international, off-beat, group events), Ships, Resorts, Visa, Offers (with a DEALS badge), Gallery, About, Contact, and adds a "badge" field to menu items. Blog stays in the footer. Re-running it does not touch a menu you have since edited. The top bar now has an Admin Portal link, and the header button is "Book a Trip" (opens /book) with "My booking" (booking tracker) beside it on wide screens. The full menu shows on screens 1280px and wider; smaller screens use the menu button.
 

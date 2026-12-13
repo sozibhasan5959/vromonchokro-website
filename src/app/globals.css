@@ -49,7 +49,7 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    scroll-padding-top: 6rem;
+    scroll-padding-top: 7rem;
   }
   body {
     background: var(--color-paper);
@@ -85,6 +85,11 @@
     padding-inline: 1.25rem;
   }
   @media (min-width: 768px) { .container-x { padding-inline: 2rem; } }
+  /* Header and top bar run nearly edge to edge (like the reference site): logo hugs the left. */
+  .container-wide { width: 100%; margin-inline: auto; padding-inline: 1rem; }
+  @media (min-width: 640px) { .container-wide { padding-inline: 1.5rem; } }
+  @media (min-width: 1280px) { .container-wide { padding-inline: 2.5rem; } }
+  @media (min-width: 1536px) { .container-wide { padding-inline: 3rem; } }
 
   /* Rich text from the CMS */
   .prose-vc { color: var(--color-ink-700); max-width: 70ch; }
@@ -120,88 +125,81 @@
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
-/* ---------- Animated logo (LogoWalker) ---------- */
-.vc-walk { position: relative; width: calc(180px * var(--s, 1.6)); height: calc(82px * var(--s, 1.6)); }
-.vc-walk-stage { position: absolute; left: 0; top: 0; width: 180px; height: 82px; transform: scale(var(--s, 1.6)); transform-origin: 0 0; }
-.vc-walk-scene, .vc-walk-full { position: absolute; left: 0; top: 6px; width: 180px; height: 76px; max-width: none; }
-.vc-walk-fill { position: absolute; inset: 0; width: 180px; height: 82px; }
-.vc-walker {
-  position: absolute; left: 0; top: 0; width: 26px; height: 35px;
-  /* Feet follow the ridge line, in stage pixels. */
-  offset-path: path('M-30 51 L24 51 Q40 36 47 32 Q52 36 57 40 Q70 35 84 36 Q93 33 101 32 Q106 36 110 40 Q117 44 123 47 L132 51 L215 51');
-  offset-anchor: 50% 100%;
-  offset-rotate: 0deg;
-  animation: vcWalkPath 3.4s linear infinite;
-}
-.vc-walker svg { display: block; animation: vcBob .42s ease-in-out infinite; }
-.vc-leg { transform-box: fill-box; transform-origin: 50% 0; }
-.vc-leg-a { animation: vcStep .84s ease-in-out infinite; }
-.vc-leg-b { animation: vcStep .84s ease-in-out infinite reverse; opacity: .85; }
-.vc-arm { transform-box: fill-box; transform-origin: 0 0; animation: vcPole .84s ease-in-out infinite; }
-@keyframes vcWalkPath { from { offset-distance: 0%; } to { offset-distance: 100%; } }
-@keyframes vcBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.7px); } }
-@keyframes vcStep { 0%, 100% { transform: rotate(-24deg); } 50% { transform: rotate(22deg); } }
-@keyframes vcPole { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
+/* ---------- Animated logo (LogoWalker, vector parts from the original artwork) ---------- */
+.vcl { width: calc(194px * var(--s, 1.6)); max-width: 100%; }
+.vcl svg { display: block; width: 100%; height: auto; overflow: visible; }
+.vcl-rule, .vcl-letter, .vcl-mt, .vcl-hiker-wrap, .vcl-hiker, .vcl-red, .vcl-sun { transform-box: fill-box; }
+.vcl-sheen { opacity: 0; }
 
-/* Intro: walk in from the left, stop on the central peak, then the full logo takes over. */
-.vc-walk-intro .vc-walker { animation: vcWalkIn 1.9s cubic-bezier(.4, 0, .5, 1) forwards, vcFadeOut .35s ease-out 1.85s forwards; }
-.vc-walk-intro .vc-walk-full { opacity: 0; animation: vcFadeIn .45s ease-out 1.8s forwards; }
-.vc-walk-intro .vc-walk-fill { animation: vcFadeOut .45s ease-out 1.8s forwards; }
-@keyframes vcWalkIn { from { offset-distance: 0%; } to { offset-distance: 52%; } }
-@keyframes vcFadeIn { to { opacity: 1; } }
-@keyframes vcFadeOut { to { opacity: 0; } }
+/* Intro timeline (seconds): sun 0.1 · rule 0.15 · letters 0.5 · ranges 0.75 · hiker 1.15 · red 1.85 · light 2.1 */
+.vcl-intro .vcl-sun { transform-origin: 50% 100%; animation: vclSun 2.2s cubic-bezier(.2, .7, .2, 1) .1s both; }
+.vcl-intro .vcl-rule { transform-origin: 50% 50%; animation: vclRule .75s cubic-bezier(.65, 0, .35, 1) .15s both; }
+.vcl-intro .vcl-letter { animation: vclRise .85s cubic-bezier(.16, 1, .3, 1) calc(.5s + var(--i) * .08s) both; }
+.vcl-intro .vcl-mt { animation: vclLift 1.05s cubic-bezier(.16, 1, .3, 1) .75s both; }
+.vcl-intro .vcl-mt-r { animation-delay: .88s; }
+.vcl-intro .vcl-hiker-wrap { animation: vclClimb 1.35s cubic-bezier(.25, .85, .3, 1) 1.15s both; }
+.vcl-intro .vcl-hiker { transform-origin: 40% 100%; animation: vclStride 1.35s ease-in-out 1.15s both, vclPlant .45s ease-out 2.5s; }
+.vcl-intro .vcl-red { transform-origin: 50% 60%; animation: vclRed .9s ease-in-out 1.85s both; }
+.vcl-intro .vcl-sheen { animation: vclSheen 1.05s cubic-bezier(.45, .05, .35, 1) 2.1s both; }
+.vcl-loop .vcl-sheen { animation: vclSheenLoop 2.8s cubic-bezier(.45, .05, .35, 1) .3s infinite; }
 
-/* Intro extras: gloss sweep over the logo, a soft glow trailing the hiker, and birds. */
-.vc-walk-gloss {
-  position: absolute; left: 0; top: 6px; width: 180px; height: 76px; pointer-events: none;
-  -webkit-mask: url(/brand/logo-white.png) 0 0 / 180px 76px no-repeat; mask: url(/brand/logo-white.png) 0 0 / 180px 76px no-repeat;
-  background: linear-gradient(105deg, transparent 0 34%, rgba(255, 200, 110, .55) 41%, rgba(255, 222, 150, 1) 47%, #fff7e0 50%, rgba(255, 205, 120, 1) 53%, rgba(255, 190, 100, .5) 59%, transparent 66% 100%);
-  filter: drop-shadow(0 0 2px rgba(255, 215, 140, .9));
-  background-size: 300% 100%; background-position: 120% 0; opacity: 0;
-  animation: vcGloss 1.5s cubic-bezier(.45, .05, .35, 1) .45s forwards, vcGloss2 .9s ease-in-out 2s forwards;
+@keyframes vclSun { from { opacity: 0; transform: translateY(18px) scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes vclRule { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes vclRise { from { opacity: 0; transform: translateY(30px); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes vclLift { from { transform: translateY(26px); } to { transform: none; } }
+/* The hiker climbs up from behind the rule onto the summit, slowing as he tops out. */
+@keyframes vclClimb { from { transform: translate(-14px, 56px); } to { transform: none; } }
+/* Leaning into the climb with a few soft steps, then standing up straight. */
+@keyframes vclStride {
+  0% { transform: rotate(-8deg) translateY(0); }
+  14% { transform: rotate(-7deg) translateY(-1.4px); }
+  28% { transform: rotate(-6deg) translateY(0); }
+  44% { transform: rotate(-4.5deg) translateY(-1.1px); }
+  60% { transform: rotate(-3deg) translateY(0); }
+  78% { transform: rotate(-1.2deg) translateY(-.5px); }
+  100% { transform: rotate(0) translateY(0); }
 }
-.vc-walk-glow {
-  position: absolute; left: 0; top: 0; width: 60px; height: 60px; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, rgba(255, 230, 170, .35), rgba(255, 230, 170, 0) 70%);
-  offset-path: path('M-30 51 L24 51 Q40 36 47 32 Q52 36 57 40 Q70 35 84 36 Q93 33 101 32 Q106 36 110 40 Q117 44 123 47 L132 51 L215 51');
-  offset-anchor: 50% 70%; offset-rotate: 0deg; mix-blend-mode: screen;
-  animation: vcWalkIn 1.9s cubic-bezier(.4, 0, .5, 1) forwards, vcFadeOut .5s ease-out 1.8s forwards;
+@keyframes vclPlant { 0%, 100% { transform: none; } 45% { transform: translateY(.7px) scaleY(.985); } }
+@keyframes vclRed {
+  0%, 100% { transform: none; filter: none; }
+  45% { transform: scale(1.07); filter: drop-shadow(0 0 3px rgba(255, 70, 60, .85)); }
 }
-@keyframes vcGloss { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 1; background-position: -20% 0; } }
-@keyframes vcGloss2 { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 0; background-position: -20% 0; } }
-.vc-birds { position: absolute; left: 0; top: 0; width: 180px; height: 82px; overflow: visible; pointer-events: none; }
-.vc-bird { opacity: 0; transform: translate(calc(var(--bx) - 30px), var(--by)) scale(var(--bs)); animation: vcFly 2.3s cubic-bezier(.3, 0, .6, 1) forwards; }
-.vc-wing { transform-box: fill-box; transform-origin: 50% 100%; animation: vcFlap .36s ease-in-out infinite alternate; }
-@keyframes vcFly {
-  0% { opacity: 0; transform: translate(calc(var(--bx) - 30px), calc(var(--by) + 6px)) scale(var(--bs)); }
-  12% { opacity: .95; }
-  50% { transform: translate(calc(var(--bx) + 85px), calc(var(--by) - 3px)) scale(var(--bs)); }
-  85% { opacity: .9; }
-  100% { opacity: 0; transform: translate(calc(var(--bx) + 215px), calc(var(--by) - 9px)) scale(var(--bs)); }
-}
-@keyframes vcFlap { from { transform: scaleY(1.15); } to { transform: scaleY(.2) translateY(1px); } }
+@keyframes vclSheen { 0% { opacity: 1; transform: translateX(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateX(275px); } }
+@keyframes vclSheenLoop { 0% { opacity: .9; transform: translateX(0); } 60%, 100% { opacity: .9; transform: translateX(275px); } }
 
-@supports not (offset-path: path('M0 0')) {
-  .vc-walk-glow { display: none; }
-  .vc-walker { top: 21px; animation: vcWalkX 3.4s linear infinite; }
-  .vc-walk-intro .vc-walker { animation: vcWalkXIn 1.9s ease-in-out forwards, vcFadeOut .35s ease-out 1.85s forwards; }
-  @keyframes vcWalkX { from { transform: translateX(-40px); } to { transform: translateX(200px); } }
-  @keyframes vcWalkXIn { from { transform: translateX(-40px); } to { transform: translateX(73px); } }
+.vcl-bird { opacity: 0; transform: translate(calc(var(--bx) - 30px), var(--by)) scale(var(--bs)); animation: vclFly 2.1s cubic-bezier(.3, 0, .6, 1) both; }
+.vcl-wing { transform-box: fill-box; transform-origin: 50% 100%; animation: vclFlap .34s ease-in-out infinite alternate; }
+@keyframes vclFly {
+  0% { opacity: 0; transform: translate(calc(var(--bx) - 20px), calc(var(--by) + 8px)) scale(var(--bs)); }
+  15% { opacity: .9; }
+  80% { opacity: .85; }
+  100% { opacity: 0; transform: translate(calc(var(--bx) + 225px), calc(var(--by) - 10px)) scale(var(--bs)); }
 }
+@keyframes vclFlap { from { transform: scaleY(1.1); } to { transform: scaleY(.25) translateY(1px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .vc-walker, .vc-birds, .vc-walk-gloss, .vc-walk-glow { display: none; }
-  .vc-walk-full { opacity: 1 !important; animation: none !important; }
-  .vc-walk-fill { opacity: 0; }
+  .vcl *, .vcl-intro * { animation: none !important; }
+  .vcl-sheen, .vcl-birds { display: none; }
 }
 
 /* First-visit intro overlay (IntroLoader). Hides itself with CSS even if JavaScript never runs. */
 .vc-intro {
   position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
-  background: radial-gradient(120% 90% at 50% 40%, #0c3326 0%, #071f17 70%);
-  animation: vcIntroOut .5s ease-in 2.5s forwards;
+  animation: vcIntroOut .55s ease-in 3.05s forwards;
 }
+.vc-intro-bg { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, #0c3326 0%, #071f17 70%); transition: opacity .6s ease .1s; }
 .vc-intro-seen .vc-intro { display: none; }
 @keyframes vcIntroOut { to { opacity: 0; visibility: hidden; } }
+/* Without JavaScript: gentle zoom while the whole overlay fades. */
+.vc-intro .vcl { animation: vcIntroZoom .6s ease-in 3.05s forwards; }
+@keyframes vcIntroZoom { to { transform: scale(1.05); } }
+/* With JavaScript: the logo flies into the header logo's place, then the overlay ends. */
+.vc-intro-js .vc-intro { animation: none; }
+.vc-intro-js .vc-intro .vcl { animation: none; transform-origin: 50% 50%; transition: transform .75s cubic-bezier(.65, 0, .35, 1); }
+.vc-intro-flying .vc-intro-bg, .vc-intro-flying .vc-intro-bar { opacity: 0; }
+.vc-intro-flying .vc-intro .vcl { transform: var(--vc-fly); }
+.vc-intro-bar { transition: opacity .3s ease; }
+.vc-intro-flying .vcl-sun, .vc-intro-flying .vcl-birds { animation: vclGone .3s ease-out forwards; }
+@keyframes vclGone { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .vc-intro { display: none; } }
 @keyframes vcBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }

@@ -602,3 +602,10 @@ INSERT INTO menu_items (location, label_bn, label_en, url, sort_order) SELECT 'h
 UPDATE menu_items SET badge_bn = 'ডিলস', badge_en = 'DEALS' WHERE location = 'footer_explore' AND url = '/offers' AND badge_en IS NULL;
 INSERT INTO menu_items (location, label_bn, label_en, url, sort_order)
 SELECT 'footer_explore', 'ছবি ও ভিডিও গ্যালারি', 'Photo & video gallery', '/gallery', 8 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM menu_items WHERE location = 'footer_explore' AND url = '/gallery');
+
+-- descriptions can be edited under SEO in the ERP. Pages already fall back to these texts in code.
+-- Safe to re-run: existing rows are left as they are.
+SET NAMES utf8mb4;
+INSERT IGNORE INTO page_seo (`page_key`, `title_bn`, `title_en`, `description_bn`, `description_en`) VALUES ('offers', 'অফার ও ডিসকাউন্ট', 'Offers & deals', 'ভ্রমণচক্রের চলতি ট্যুর অফার, প্রোমো কোড ও সীমিত সময়ের ডিসকাউন্ট।', 'Current VromonChokro tour offers, promo codes and limited-time discounts.');
+INSERT IGNORE INTO page_seo (`page_key`, `title_bn`, `title_en`, `description_bn`, `description_en`) VALUES ('gallery', 'ছবি ও ভিডিও গ্যালারি', 'Photo & video gallery', 'আমাদের ট্যুর, হাউজবোট আর অতিথিদের ভ্রমণের ছবি ও ভিডিও।', 'Photos and videos from our tours, houseboats and guests.');
+INSERT IGNORE INTO page_seo (`page_key`, `title_bn`, `title_en`, `description_bn`, `description_en`) VALUES ('memories', 'অতিথিদের ভ্রমণ স্মৃতি', 'Guest travel memories', 'ভ্রমণচক্রের সাথে ঘুরে আসা অতিথিদের ছবি, ভিডিও আর অভিজ্ঞতা।', 'Photos, videos and stories from guests who travelled with VromonChokro.');

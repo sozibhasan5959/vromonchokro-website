@@ -12,7 +12,7 @@ import { buildMetadata } from '@/lib/seo';
 type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  return isLocale(locale) ? buildMetadata({ locale, path: '/memories', pageKey: 'memories' }) : {};
+  return isLocale(locale) ? buildMetadata({ locale, path: '/memories', pageKey: 'memories', fallback: { title: locale === 'bn' ? 'অতিথিদের ভ্রমণ স্মৃতি' : 'Guest travel memories', description: locale === 'bn' ? 'ভ্রমণচক্রের সাথে ঘুরে আসা অতিথিদের ছবি, ভিডিও আর অভিজ্ঞতা।' : 'Photos, videos and stories from guests who travelled with VromonChokro.' } }) : {};
 }
 
 export default async function MemoriesPage({ params }: Props) {

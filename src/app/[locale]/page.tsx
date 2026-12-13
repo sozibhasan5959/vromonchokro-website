@@ -34,7 +34,7 @@ function MoreLink({ href, label, tone = 'light' }: { href?: string | null; label
   if (!href || !label) return null;
   return (
     <div className="mt-10 text-center">
-      <Link href={href} className={cn('group inline-flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider', tone === 'dark' ? 'text-forest-200 hover:text-white' : 'text-forest-700 hover:text-forest-800')}>
+      <Link href={href} className={cn('group inline-flex items-center gap-2 border-b pb-0.5 font-semibold', tone === 'dark' ? 'border-white/40 text-white hover:border-white' : 'border-forest-700/30 text-forest-800 hover:border-forest-800')}>
         {label}<ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
       </Link>
     </div>
@@ -224,21 +224,21 @@ async function Visa({ s, locale, t, phone }: P & { phone: string }) {
   return (
     <section className="py-20 md:py-24">
       <div className="container-x">
-        <div className="relative mb-14 overflow-hidden rounded-3xl bg-gradient-to-br from-forest-900 to-[#18294d] p-7 text-white shadow-[0_30px_70px_-35px_rgb(15_23_42/0.7)] md:p-12">
-          <div aria-hidden className="absolute -right-24 -top-24 size-72 rounded-full bg-forest-600/25 blur-3xl" />
-          <span className="inline-flex items-center gap-2 rounded-full bg-forest-700 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white"><FileCheck2 aria-hidden className="size-3.5" />{bn ? 'ভিসা প্রসেসিং' : 'Visa processing'}</span>
+        <div className="relative mb-14 overflow-hidden rounded-3xl bg-gradient-to-br from-forest-900 via-forest-950 to-[#0b2a3a] p-7 text-white md:p-12">
+          <div aria-hidden className="absolute -right-24 -top-24 size-72 rounded-full bg-ember-600/20 blur-3xl" />
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-forest-100"><FileCheck2 aria-hidden className="size-3.5" />{bn ? 'ভিসা প্রসেসিং' : 'Visa processing'}</span>
           <h2 className="mt-4 max-w-2xl text-[1.9rem] font-bold leading-tight md:text-[2.6rem]">{bn ? 'ভিসার ঝামেলা আমাদের হাতে ছেড়ে দিন' : 'Leave the visa paperwork to us'}</h2>
           <p className="mt-3 max-w-2xl text-white/75">{pick(s, 'subheading', locale)}</p>
           <ul className="mt-8 grid gap-3 md:grid-cols-3">
             {points.map(([title, text]) => (
               <li key={title} className="rounded-xl border border-white/10 bg-white/[0.06] p-4">
-                <p className="font-bold text-forest-200">{title}</p>
+                <p className="font-semibold text-white">{title}</p>
                 <p className="mt-1 text-sm text-white/65">{text}</p>
               </li>
             ))}
           </ul>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href={lp(locale, '/visa')} className="inline-flex items-center gap-2 rounded-xl bg-forest-700 px-5 py-3 font-bold text-white hover:bg-forest-600">{bn ? 'সব ভিসা দেখুন' : 'See all visas'}<ArrowUpRight aria-hidden className="size-4" /></Link>
+            <Link href={lp(locale, '/visa')} className="inline-flex items-center gap-2 rounded-xl bg-ember-600 px-5 py-3 font-semibold text-white hover:bg-ember-700">{bn ? 'সব ভিসা দেখুন' : 'See all visas'}<ArrowUpRight aria-hidden className="size-4" /></Link>
             {phone ? <a href={`tel:+88${phone}`} className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3 font-semibold text-white hover:bg-white/10"><Phone aria-hidden className="size-4" />{bn ? 'কল করুন' : 'Call'} {phone}</a> : null}
           </div>
         </div>
@@ -266,9 +266,9 @@ function WhyUs({ s, locale, settings }: P & { settings: Row }) {
         <SectionHead center kicker={bn ? 'কেন আমরা' : 'Why travel with us'} title={pick(s, 'heading', locale)} subtitle={pick(s, 'subheading', locale)} />
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {points.map(({ Icon, title, text }) => (
-            <div key={title} className="rounded-2xl border border-sand-200 bg-paper p-6 transition-colors hover:border-forest-200">
+            <div key={title} className="rounded-[var(--radius-card)] border border-sand-200 bg-paper p-6 transition-colors hover:border-forest-600">
               <span className="grid size-11 place-items-center rounded-xl bg-forest-50 text-forest-700"><Icon aria-hidden className="size-5" /></span>
-              <h3 className="mt-5 text-lg font-bold text-ink-900">{title}</h3>
+              <h3 className="mt-5 text-lg font-bold text-forest-950">{title}</h3>
               <p className="mt-2 text-sm text-ink-500">{text}</p>
             </div>
           ))}
@@ -278,13 +278,13 @@ function WhyUs({ s, locale, settings }: P & { settings: Row }) {
             {stats.map((st) => (
               <div key={st.value} className="flex flex-col-reverse gap-1">
                 <dt className="text-xs font-bold uppercase tracking-wider text-ink-500">{pick(st, 'label', locale)}</dt>
-                <dd className="text-[2.25rem] font-extrabold leading-none text-forest-700 md:text-[2.75rem]">{digits(st.value, locale)}</dd>
+                <dd className="font-display text-[2.25rem] font-bold leading-none text-forest-900 md:text-[3.25rem]">{digits(st.value, locale)}</dd>
               </div>
             ))}
           </dl>
         ) : null}
         <div className="mt-10 text-center">
-          <Link href={lp(locale, '/plan-trip')} className="inline-flex items-center gap-2 rounded-xl bg-forest-700 px-6 py-3 text-sm font-extrabold uppercase tracking-wider text-white shadow-sm hover:bg-forest-800">
+          <Link href={lp(locale, '/plan-trip')} className="inline-flex items-center gap-2 rounded-lg bg-ember-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-ember-700">
             {bn ? 'আমার ট্রিপ প্ল্যান করুন' : 'Plan my trip'}<ArrowRight aria-hidden className="size-4" />
           </Link>
         </div>
@@ -334,7 +334,7 @@ async function Testimonials({ s, locale, t }: P) {
         <SectionHead title={pick(s, 'heading', locale)} subtitle={pick(s, 'subheading', locale)} />
         <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr]">
           <figure className="relative">
-            <Quote aria-hidden className="size-12 text-forest-600" />
+            <Quote aria-hidden className="size-12 text-ember-500" />
             <blockquote className="mt-4 text-2xl font-medium leading-relaxed text-forest-950 md:text-[2rem]">{pick(lead, 'quote', locale)}</blockquote>
             <figcaption className="mt-6 text-ink-500">— {lead.name || t.guest}{lead.tour_label ? `, ${lead.tour_label}` : ''}</figcaption>
           </figure>

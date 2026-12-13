@@ -44,7 +44,7 @@ export function BookingAside({ locale, t, price, currency = 'BDT', priceNote, pr
           <p className="min-w-0 flex-1 leading-tight"><span className="block text-xs text-ink-500">{priceLabel || t.startsFrom}</span><span className="font-display text-lg font-bold text-ember-600">{money}</span></p>
         ) : <span className="flex-1" />}
         <a href={`tel:${phone}`} className="grid size-11 place-items-center rounded-md border border-sand-300 text-forest-900"><Phone aria-hidden className="size-5" /><span className="sr-only">{t.call}</span></a>
-        <a href="#enquire" className="rounded-xl bg-forest-700 px-5 py-3 font-bold text-white">{t.bookNow}</a>
+        <a href="#enquire" className="rounded-md bg-ember-600 px-5 py-3 font-semibold text-white">{t.bookNow}</a>
       </div>
     </>
   );

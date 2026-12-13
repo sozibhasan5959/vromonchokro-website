@@ -66,12 +66,12 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
     <>
       <a href="#main" className="sr-only z-[60] rounded bg-white px-4 py-2 text-forest-900 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">{labels.skip}</a>
       {/* Top bar */}
-      <div className="relative z-50 bg-forest-900 text-[0.8rem] text-white/85">
+      <div className="relative z-50 bg-forest-950 text-[0.8rem] text-forest-100">
         <div className="container-x flex h-9 items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-2.5">
             {announcement?.text ? (
               <>
-                <span className="shrink-0 rounded-full bg-forest-600 px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-white">{offerLabel}</span>
+                <span className="shrink-0 rounded-full bg-ember-600 px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-white">{offerLabel}</span>
                 {announcement.url ? (
                   <Link prefetch={false} href={lp(locale, announcement.url)} className="truncate hover:text-white">{announcement.text}</Link>
                 ) : (
@@ -106,7 +106,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
                         type="button"
                         aria-expanded={openSub === item.id}
                         onClick={() => setOpenSub(openSub === item.id ? null : item.id)}
-                        className={cn('flex items-center gap-1 px-3 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-700', item.children.some((c) => isActive(c.url)) && 'text-forest-700')}
+                        className={cn('flex items-center gap-1 px-3 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-800', item.children.some((c) => isActive(c.url)) && 'text-forest-800')}
                       >
                         {item.label}
                         <ChevronDown aria-hidden className="size-4 transition-transform group-hover:rotate-180" />
@@ -120,7 +120,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
                       >
                         {item.children.map((c) => (
                           <li key={c.id}>
-                            <Link prefetch={false} href={lp(locale, c.url)} className={cn('block rounded-lg px-3 py-2 text-sm text-ink-700 hover:bg-forest-50 hover:text-forest-700', isActive(c.url) && 'bg-forest-50 text-forest-700')}>
+                            <Link prefetch={false} href={lp(locale, c.url)} className={cn('block rounded-lg px-3 py-2 text-sm text-ink-700 hover:bg-forest-50 hover:text-forest-800', isActive(c.url) && 'bg-forest-50 text-forest-800')}>
                               {c.label}
                             </Link>
                           </li>
@@ -131,7 +131,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
                     <Link
                       href={lp(locale, item.url)}
                       aria-current={isActive(item.url) ? 'page' : undefined}
-                      className={cn('relative block px-3 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-700', isActive(item.url) && 'text-forest-700 after:absolute after:inset-x-3 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-forest-600')}
+                      className={cn('relative block px-3 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-800', isActive(item.url) && 'text-forest-800 after:absolute after:inset-x-3 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-ember-600')}
                     >
                       {item.label}
                     </Link>
@@ -142,7 +142,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
           </nav>
 
           <div className="ml-auto flex items-center gap-2 lg:ml-3">
-            <Link prefetch={false} href={lp(locale, '/plan-trip')} className="hidden rounded-xl bg-forest-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-forest-800 sm:block">
+            <Link prefetch={false} href={lp(locale, '/plan-trip')} className="hidden rounded-lg bg-ember-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-ember-700 sm:block">
               {labels.planTrip}
             </Link>
             <button
@@ -180,7 +180,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
                       </ul>
                     </details>
                   ) : (
-                    <Link prefetch={false} href={lp(locale, item.url)} aria-current={isActive(item.url) ? 'page' : undefined} className={cn('block py-4 text-lg font-semibold text-ink-900', isActive(item.url) && 'text-forest-700')}>
+                    <Link prefetch={false} href={lp(locale, item.url)} aria-current={isActive(item.url) ? 'page' : undefined} className={cn('block py-4 text-lg font-semibold text-ink-900', isActive(item.url) && 'text-forest-800')}>
                       {item.label}
                     </Link>
                   )}
@@ -188,12 +188,12 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
               ))}
             </ul>
             <div className="mt-6 grid gap-3">
-              <Link prefetch={false} href={lp(locale, '/plan-trip')} className="rounded-xl bg-forest-700 px-4 py-3 text-center font-bold text-white">{labels.planTrip}</Link>
+              <Link prefetch={false} href={lp(locale, '/plan-trip')} className="rounded-lg bg-ember-600 px-4 py-3 text-center font-semibold text-white">{labels.planTrip}</Link>
               <div className="grid grid-cols-2 gap-3">
                 <a href={`tel:${phone}`} className="flex items-center justify-center gap-2 rounded-xl border border-sand-200 py-3 font-semibold text-ink-900"><Phone aria-hidden className="size-4" />{labels.call}</a>
                 <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl border border-sand-200 py-3 font-semibold text-ink-900"><MessageCircle aria-hidden className="size-4" />{labels.whatsapp}</a>
               </div>
-              <Link href={switchLocalePath(pathname, other)} hrefLang={other} lang={other} className="py-3 text-center text-forest-700 underline underline-offset-4" prefetch={false}>{labels.language}</Link>
+              <Link href={switchLocalePath(pathname, other)} hrefLang={other} lang={other} className="py-3 text-center text-forest-800 underline underline-offset-4" prefetch={false}>{labels.language}</Link>
             </div>
           </nav>
         </div>

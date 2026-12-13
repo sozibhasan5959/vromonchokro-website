@@ -55,10 +55,10 @@ export function HeroSlider({ slides, heading, sub, badge, children }: { slides: 
 
       <div className="container-x">
         <p className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-sm font-medium text-white backdrop-blur">
-          <span aria-hidden className="size-1.5 rounded-full bg-forest-200" />
+          <span aria-hidden className="size-1.5 rounded-full bg-ember-500" />
           {badge}
         </p>
-        <h1 className="mx-auto mt-6 max-w-4xl text-[2.4rem] font-extrabold leading-[1.08] text-white drop-shadow-[0_2px_18px_rgb(0_0_0/0.35)] md:text-[4.25rem]">{heading}</h1>
+        <h1 className="mx-auto mt-6 max-w-4xl text-[2.4rem] font-bold leading-[1.08] text-white drop-shadow-[0_2px_18px_rgb(0_0_0/0.35)] md:text-[4.25rem]">{heading}</h1>
         {sub ? <p className="mx-auto mt-5 max-w-2xl text-base text-white/90 md:text-lg">{sub}</p> : null}
       </div>
       <div className="mt-10 md:mt-12">{children}</div>
@@ -66,7 +66,7 @@ export function HeroSlider({ slides, heading, sub, badge, children }: { slides: 
         <div className="mt-8 flex justify-center gap-2" aria-label="Slides">
           {slides.map((s, n) => (
             <button key={s.id} type="button" onClick={() => setI(n)} aria-current={n === i} aria-label={s.title}
-              className={cn('h-1.5 rounded-full transition-all', n === i ? 'w-8 bg-forest-700' : 'w-1.5 bg-ink-300 hover:bg-ink-500')} />
+              className={cn('h-1.5 rounded-full transition-all', n === i ? 'w-8 bg-ember-600' : 'w-1.5 bg-sand-300 hover:bg-ink-300')} />
           ))}
         </div>
       ) : null}

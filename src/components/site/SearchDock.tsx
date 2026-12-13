@@ -148,7 +148,7 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
         onSubmit={submit}
         className={floating ? 'relative z-10 mx-auto w-full max-w-[56rem] px-5' : ''}
       >
-        <div className="rounded-2xl border border-white/60 bg-white text-left text-ink-900 shadow-[0_30px_70px_-30px_rgb(15_23_42/0.55)]">
+        <div className="rounded-2xl border border-white/60 bg-white text-left text-ink-900 shadow-[0_30px_70px_-30px_rgb(7_31_23/0.6)]">
           <div role="tablist" aria-label={L.services} className="no-scrollbar mx-3 flex gap-1.5 overflow-x-auto border-b border-sand-200 py-3 md:mx-5 md:py-4">
             {TYPES.map((k) => {
               const Icon = ICONS[k];
@@ -163,7 +163,7 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
                   onClick={() => { setType(k); setPaxOpen(false); }}
                   className={cn(
                     'flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors',
-                    on ? 'bg-forest-700 text-white shadow-sm' : 'text-ink-700 hover:bg-sand-100',
+                    on ? 'bg-forest-800 text-white shadow-sm' : 'text-ink-700 hover:bg-forest-50',
                   )}
                 >
                   <Icon aria-hidden className="size-4" />
@@ -216,7 +216,7 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
                   </div>
                 ) : null}
               </div>
-              <button type="submit" className="flex h-14 items-center justify-center gap-2 rounded-xl bg-forest-700 px-7 font-bold text-white transition-colors hover:bg-forest-800 md:h-auto">
+              <button type="submit" className="flex h-14 items-center justify-center gap-2 rounded-xl bg-ember-600 px-7 font-semibold text-white transition-colors hover:bg-ember-700 md:h-auto">
                 <Search aria-hidden className="size-5" />
                 {type === 'air' ? L.airBtn : L.search}
               </button>

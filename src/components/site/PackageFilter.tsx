@@ -22,7 +22,7 @@ export function PackageFilter({ chips, tags, allLabel, children }: { chips: { ke
               onClick={() => setOn(c.key)}
               className={cn(
                 'shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors',
-                on === c.key ? 'border-forest-700 bg-forest-700 text-white shadow-sm' : 'border-sand-200 bg-white text-ink-700 hover:border-forest-600 hover:text-forest-700',
+                on === c.key ? 'border-forest-800 bg-forest-800 text-white shadow-sm' : 'border-sand-200 bg-white text-ink-700 hover:border-forest-600 hover:text-forest-700',
               )}
             >
               {c.label}

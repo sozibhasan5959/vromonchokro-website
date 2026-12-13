@@ -2,17 +2,17 @@ import { test as base } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 base('brand intro plays on the first visit only and never blocks the page', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/bn');
   const intro = page.locator('#vc-intro');
   await expect(intro).toBeVisible();
   await expect(intro).toBeHidden({ timeout: 5000 });
-  await page.goto('/tours');
+  await page.goto('/bn/tours');
   await expect(intro).toBeHidden();
 });
 
 test.describe('hero search', () => {
   test('tabs switch fields, travellers popover counts, and the search carries everything through', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/bn');
     const dock = page.getByRole('search');
     await expect(dock.getByRole('tab')).toHaveCount(6);
     await dock.getByRole('tab', { name: 'হাউসবোট' }).click();
@@ -24,21 +24,21 @@ test.describe('hero search', () => {
     await expect(dock.locator('#sd-p')).toContainText('৩ প্রাপ্তবয়স্ক · ১ শিশু');
     await dock.getByRole('button', { name: 'খুঁজুন' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'খোঁজা হচ্ছে' })).toBeVisible();
-    await expect(page).toHaveURL(/\/search\?.*type=houseboat/);
+    await expect(page).toHaveURL(/\/bn\/search\?.*type=houseboat/);
     expect(page.url()).toContain('adults=3');
     expect(page.url()).toContain('children=1');
-    await expect(page.locator('main a[href^="/houseboats/"]').first()).toBeVisible();
+    await expect(page.locator('main a[href^="/bn/houseboats/"]').first()).toBeVisible();
     await expect(page.locator('main a[href^="/tours/"]')).toHaveCount(0);
   });
 
   test('air ticket tab opens a pre-filled enquiry instead of fake results', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/bn');
     const dock = page.getByRole('search');
     await dock.getByRole('tab', { name: 'এয়ার টিকেট' }).click();
     await dock.locator('#sd-from').fill('ঢাকা');
     await dock.locator('#sd-q').fill('ব্যাংকক');
     await dock.getByRole('button', { name: 'দাম জানতে চাই' }).click();
-    await expect(page).toHaveURL(/\/plan-trip\?.*service=air/);
+    await expect(page).toHaveURL(/\/bn\/plan-trip\?.*service=air/);
     await expect(page.locator('#plan-dest')).toHaveValue('ঢাকা → ব্যাংকক');
     await expect(page.locator('#plan-msg')).toHaveValue(/এয়ার টিকেট/);
   });

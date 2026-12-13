@@ -16,7 +16,7 @@ export function IntroLoader({ label }: { label: string }) {
         <div className="flex flex-col items-center gap-6">
           <LogoWalker mode="intro" alt="" className="[--s:2.5] max-md:[--s:1.9] max-sm:[--s:1.5]" />
           <div className="h-0.5 w-48 overflow-hidden rounded-full bg-white/15">
-            <div className="h-full w-full origin-left animate-[vcBar_2.3s_cubic-bezier(.4,0,.2,1)_forwards] bg-ember-600" />
+            <div className="h-full w-full origin-left animate-[vcBar_2.3s_cubic-bezier(.4,0,.2,1)_forwards] bg-forest-600" />
           </div>
           <p className="sr-only">{label}</p>
         </div>

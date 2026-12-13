@@ -1,11 +1,12 @@
 import Link from 'next/link';
-import { ArrowUpRight, Anchor, BedDouble, CalendarClock, Compass, FileCheck2, Home, Landmark, Phone, Plane, Quote, Ship, Users, UsersRound } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Anchor, ShieldCheck, Compass as CompassIcon, MapPinned, CalendarCheck, BedDouble, CalendarClock, Compass, FileCheck2, Phone, Plane, Quote, Ship, UsersRound } from 'lucide-react';
 import { RegionTabs } from '@/components/site/RegionTabs';
 import { HeroSlider } from '@/components/site/HeroSlider';
 import { SearchDock } from '@/components/site/SearchDock';
 import { searchOptions } from '@/lib/search-options';
 import { SectionHead } from '@/components/site/SectionHead';
-import { DestinationTile, EventCard, FeatureCard, PostCard, PropertyCard, TourCard, VisaRow } from '@/components/site/cards';
+import { PackageFilter } from '@/components/site/PackageFilter';
+import { DestinationTile, EventCard, PostCard, PropertyCard, TourCard, VisaRow } from '@/components/site/cards';
 import { FaqList, JsonLd } from '@/components/site/misc';
 import { NewsletterForm } from '@/components/site/NewsletterForm';
 import { LightboxScope } from '@/components/site/Lightbox';
@@ -16,7 +17,7 @@ import {
   listTestimonials, listTours, listVisas, type Row,
 } from '@/lib/repos/content';
 import { ctx } from '@/lib/page';
-import { digits, formatMoney, lp, pick, type Locale } from '@/lib/i18n';
+import { digits, lp, pick, type Locale } from '@/lib/i18n';
 import type { Dict } from '@/lib/dictionary';
 import { siteUrl, absUrl } from '@/lib/seo';
 
@@ -28,6 +29,17 @@ const head = (s: S, locale: Locale) => ({
   href: s.button_url ? lp(locale, s.button_url) : null,
   linkLabel: pick(s, 'button_label', locale),
 });
+
+function MoreLink({ href, label, tone = 'light' }: { href?: string | null; label?: string | null; tone?: 'light' | 'dark' }) {
+  if (!href || !label) return null;
+  return (
+    <div className="mt-10 text-center">
+      <Link href={href} className={cn('group inline-flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider', tone === 'dark' ? 'text-forest-200 hover:text-white' : 'text-forest-700 hover:text-forest-800')}>
+        {label}<ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
+      </Link>
+    </div>
+  );
+}
 
 async function Destinations({ s, locale, t }: P) {
   const all = await listDestinations({});
@@ -48,11 +60,12 @@ async function Destinations({ s, locale, t }: P) {
     { key: 'intl', label: bn ? 'বিদেশ' : 'Abroad', items: abroad },
   ].filter((x) => x.items.length);
   return (
-    <section className="pb-20 pt-14 md:pb-28 md:pt-20">
+    <section className="border-y border-sand-200 bg-white py-20 md:py-24">
       <div className="container-x">
-        <SectionHead {...head(s, locale)} />
+        <SectionHead {...head(s, locale)} center kicker={bn ? 'জনপ্রিয় গন্তব্য' : 'Popular destinations'} />
       </div>
       <RegionTabs label={bn ? 'অঞ্চল' : 'Region'} tabs={tabs.map((x) => ({ key: x.key, label: x.label, count: digits(x.items.length, locale), content: rail(x.items) }))} />
+      <MoreLink href={head(s, locale).href} label={head(s, locale).linkLabel} />
     </section>
   );
 }
@@ -72,7 +85,7 @@ async function ServiceStrip({ locale }: { locale: Locale }) {
     { key: 'air', title: bn ? 'এয়ার টিকেট' : 'Air tickets', line: bn ? 'অনুরোধে দাম' : 'Fares on request', href: '/plan-trip?service=air' },
   ];
   return (
-    <section aria-label={bn ? 'আমাদের সেবা' : 'Our services'} className="pt-8 md:pt-36">
+    <section aria-label={bn ? 'আমাদের সেবা' : 'Our services'} className="pt-4 md:pt-8">
       <ul className="container-x grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {items.map(({ key, title, line, href }) => {
           const Icon = SERVICE_ICONS[key];
@@ -93,60 +106,31 @@ async function ServiceStrip({ locale }: { locale: Locale }) {
   );
 }
 
-async function ToursBlock({ s, locale, t, category }: P & { category: 'domestic' | 'international' }) {
-  const tours = await listTours({ category, limit: s.max_items });
-  if (!tours.length) {
-    if (category !== 'international') return null;
-    // No international packages are live: show where we go and invite a custom request instead of an empty grid.
-    const dests = await listDestinations({ region: 'international', limit: 4 });
-    if (!dests.length) return null;
-    return (
-      <section className="bg-sand-100 py-20 md:py-28">
-        <div className="container-x">
-          <SectionHead {...head(s, locale)} />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {dests.map((d) => <DestinationTile key={d.id} d={d} locale={locale} t={t} className="aspect-[4/5]" sizes="(min-width:1024px) 25vw, 50vw" />)}
-          </div>
-          <div className="mt-8 flex flex-col items-start gap-4 rounded-[var(--radius-card)] bg-white p-6 md:flex-row md:items-center md:justify-between">
-            <p className="max-w-2xl text-ink-700">{t.customTripText}</p>
-            <Link href={lp(locale, '/plan-trip')} className="shrink-0 rounded-md bg-forest-800 px-5 py-3 font-semibold text-white hover:bg-forest-900">{t.planTrip}</Link>
-          </div>
-        </div>
-      </section>
-    );
+async function ToursBlock({ locale, t, category }: P & { category: 'domestic' | 'international' }) {
+  // One "Find your perfect getaway" grid for every package; the second tours section is folded into it.
+  if (category === 'international') return null;
+  const tours = await listTours({});
+  if (!tours.length) return null;
+  const bn = locale === 'bn';
+  const chipFor = (tour: Row) => `d:${tour.dest_slug || tour.category}`;
+  const chips: { key: string; label: string }[] = [];
+  const seen = new Set<string>();
+  for (const tour of tours) {
+    for (const [key, label] of [[`c:${tour.category}`, tour.category === 'international' ? t.international : tour.category === 'offbeat' ? t.offbeat : t.domestic], [chipFor(tour), pick(tour, 'dest', locale) || pick(tour, 'location', locale)]] as [string, string][]) {
+      if (label && !seen.has(key)) { seen.add(key); chips.push({ key, label }); }
+    }
   }
-  const [lead, ...rest] = tours;
+  // Category chips only help when there is more than one category.
+  const cats = chips.filter((c) => c.key.startsWith('c:'));
+  const shown = cats.length > 1 ? chips : chips.filter((c) => !c.key.startsWith('c:'));
   return (
-    <section className={category === 'international' ? 'bg-sand-100 py-20 md:py-28' : 'py-20 md:py-28'}>
+    <section className="py-20 md:py-24">
       <div className="container-x">
-        <SectionHead {...head(s, locale)} />
-        <div className="grid gap-6 lg:grid-cols-12">
-          <FeatureCard
-            className="lg:col-span-7 lg:row-span-2 lg:min-h-[36rem]"
-            href={lp(locale, `/tours/${lead.slug}`)} image={lead.cover_image} title={pick(lead, 'title', locale)}
-            kicker={pick(lead, 'location', locale)} meta={pick(lead, 'duration', locale)} price={lead.price_from} currency={lead.currency} locale={locale} t={t}
-          />
-          <div className="grid gap-4 sm:grid-cols-3 lg:col-span-5 lg:grid-cols-1">
-            {rest.slice(0, 3).map((tour) => (
-              <article key={tour.id} className="group relative grid grid-cols-[7.5rem_1fr] gap-4 rounded-[var(--radius-card)] bg-white p-3 shadow-[var(--shadow-lift)] sm:grid-cols-1 lg:grid-cols-[9.5rem_1fr]">
-                <Img src={tour.cover_image} alt={pick(tour, 'title', locale)} sizes="(min-width:1024px) 160px, 45vw" className="aspect-square rounded-md sm:aspect-[4/3] lg:aspect-square" />
-                <div className="flex flex-col py-1 pr-2">
-                  <p className="text-sm text-ink-500">{pick(tour, 'location', locale)}</p>
-                  <h3 className="mt-1 font-bold leading-snug text-forest-950">
-                    <Link href={lp(locale, `/tours/${tour.slug}`)} className="after:absolute after:inset-0">{pick(tour, 'title', locale)}</Link>
-                  </h3>
-                  <p className="mt-auto pt-3 text-sm text-ink-500">{pick(tour, 'duration', locale)}</p>
-                  <p className="font-display text-lg font-bold text-ember-600">{t.from} {formatMoney(tour.price_from, tour.currency, locale)}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-        {rest.length > 3 ? (
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {rest.slice(3).map((tour) => <TourCard key={tour.id} tour={tour} locale={locale} t={t} />)}
-          </div>
-        ) : null}
+        <SectionHead center kicker={bn ? 'ট্যুর প্যাকেজ' : 'Tour packages'} title={bn ? 'আপনার পছন্দের ভ্রমণ খুঁজুন' : 'Find your perfect getaway'} subtitle={bn ? 'রেডিমেড প্যাকেজ বেছে নিন, অথবা আপনার বাজেট আর পছন্দমতো নিজের ট্রিপ সাজিয়ে নিন।' : 'Pick a ready-made package or have us tailor a trip to your travel style and budget.'} />
+        <PackageFilter allLabel={bn ? 'সব প্যাকেজ' : 'All packages'} chips={shown} tags={tours.map((tour) => [`c:${tour.category}`, chipFor(tour)])}>
+          {tours.map((tour, n) => <TourCard key={tour.id} tour={tour} locale={locale} t={t} priority={n < 3} />)}
+        </PackageFilter>
+        <MoreLink href={lp(locale, '/tours')} label={bn ? 'সব প্যাকেজ দেখুন' : 'Browse all packages'} />
       </div>
     </section>
   );
@@ -211,12 +195,19 @@ async function Events({ s, locale, t }: P) {
 async function Properties({ s, locale, t, type }: P & { type: 'resort' | 'houseboat' }) {
   const items = await listProperties(type, s.max_items);
   if (!items.length) return null;
+  const bn = locale === 'bn';
+  const dark = type === 'houseboat';
+  const grid = `grid gap-6 sm:grid-cols-2 ${items.length >= 4 ? 'lg:grid-cols-4' : items.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`;
   return (
-    <section className={type === 'houseboat' ? 'pb-10 pt-20 md:pt-28' : 'pb-20 pt-10 md:pb-28'}>
+    <section className={dark ? 'bg-forest-900 py-20 text-white md:py-24' : 'py-20 md:py-24'}>
       <div className="container-x">
-        <SectionHead {...head(s, locale)} />
-        <div className={`grid gap-x-6 gap-y-10 sm:grid-cols-2 ${items.length >= 4 ? 'lg:grid-cols-4' : items.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
-          {items.map((p) => <PropertyCard key={p.id} p={p} locale={locale} t={t} wide={items.length <= 2} />)}
+        <SectionHead {...head(s, locale)} tone={dark ? 'dark' : 'light'} kicker={dark ? (bn ? 'নদীতে ভাসমান থাকা' : 'Stays on the water') : (bn ? 'যেসব রিসোর্ট আমরা বুক করি' : 'Resorts we book')} />
+        <div className={grid}>
+          {items.map((p) => (
+            <div key={p.id} className={cn('rounded-2xl p-3', dark ? 'bg-white/[0.04] ring-1 ring-white/10 [&_h3]:text-white [&_p]:text-white/70 [&_span]:text-white/80' : 'border border-sand-200 bg-white')}>
+              <PropertyCard p={p} locale={locale} t={t} wide={items.length <= 2} />
+            </div>
+          ))}
         </div>
       </div>
     </section>
@@ -231,24 +222,24 @@ async function Visa({ s, locale, t, phone }: P & { phone: string }) {
     ? [['কাগজপত্রের চেকলিস্ট', 'দেশ অনুযায়ী কী কী লাগবে, পরিষ্কার তালিকা'], ['আবেদনে সহায়তা', 'ফর্ম পূরণ থেকে জমা পর্যন্ত আমরা সাথে আছি'], ['অফিসে সরাসরি কথা', 'মতিঝিল অফিসে এসে কাগজ দেখিয়ে নিন']]
     : [['Document checklist', 'A clear list of what each country needs'], ['Help with the application', 'From filling the form to submission'], ['Talk to us in person', 'Bring your papers to our Motijheel office']];
   return (
-    <section className="bg-forest-50 py-20 md:py-28">
+    <section className="py-20 md:py-24">
       <div className="container-x">
-        <div className="relative mb-14 overflow-hidden rounded-2xl bg-gradient-to-br from-forest-900 via-forest-950 to-[#0b2a3a] p-7 text-white md:p-12">
-          <div aria-hidden className="absolute -right-24 -top-24 size-72 rounded-full bg-ember-600/20 blur-3xl" />
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-forest-100"><FileCheck2 aria-hidden className="size-3.5" />{bn ? 'ভিসা প্রসেসিং' : 'Visa processing'}</span>
+        <div className="relative mb-14 overflow-hidden rounded-3xl bg-gradient-to-br from-forest-900 to-[#18294d] p-7 text-white shadow-[0_30px_70px_-35px_rgb(15_23_42/0.7)] md:p-12">
+          <div aria-hidden className="absolute -right-24 -top-24 size-72 rounded-full bg-forest-600/25 blur-3xl" />
+          <span className="inline-flex items-center gap-2 rounded-full bg-forest-700 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white"><FileCheck2 aria-hidden className="size-3.5" />{bn ? 'ভিসা প্রসেসিং' : 'Visa processing'}</span>
           <h2 className="mt-4 max-w-2xl text-[1.9rem] font-bold leading-tight md:text-[2.6rem]">{bn ? 'ভিসার ঝামেলা আমাদের হাতে ছেড়ে দিন' : 'Leave the visa paperwork to us'}</h2>
           <p className="mt-3 max-w-2xl text-white/75">{pick(s, 'subheading', locale)}</p>
           <ul className="mt-8 grid gap-3 md:grid-cols-3">
             {points.map(([title, text]) => (
               <li key={title} className="rounded-xl border border-white/10 bg-white/[0.06] p-4">
-                <p className="font-semibold text-white">{title}</p>
+                <p className="font-bold text-forest-200">{title}</p>
                 <p className="mt-1 text-sm text-white/65">{text}</p>
               </li>
             ))}
           </ul>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href={lp(locale, '/visa')} className="inline-flex items-center gap-2 rounded-md bg-ember-600 px-5 py-3 font-semibold text-white hover:bg-ember-700">{bn ? 'সব ভিসা দেখুন' : 'See all visas'}<ArrowUpRight aria-hidden className="size-4" /></Link>
-            {phone ? <a href={`tel:+88${phone}`} className="inline-flex items-center gap-2 rounded-md border border-white/25 px-5 py-3 font-semibold text-white hover:bg-white/10"><Phone aria-hidden className="size-4" />{bn ? 'কল করুন' : 'Call'} {phone}</a> : null}
+            <Link href={lp(locale, '/visa')} className="inline-flex items-center gap-2 rounded-xl bg-forest-700 px-5 py-3 font-bold text-white hover:bg-forest-600">{bn ? 'সব ভিসা দেখুন' : 'See all visas'}<ArrowUpRight aria-hidden className="size-4" /></Link>
+            {phone ? <a href={`tel:+88${phone}`} className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3 font-semibold text-white hover:bg-white/10"><Phone aria-hidden className="size-4" />{bn ? 'কল করুন' : 'Call'} {phone}</a> : null}
           </div>
         </div>
         <SectionHead title={pick(s, 'heading', locale)} href={head(s, locale).href} linkLabel={head(s, locale).linkLabel} />
@@ -263,35 +254,40 @@ function WhyUs({ s, locale, settings }: P & { settings: Row }) {
   const bn = locale === 'bn';
   // Every point is a verifiable fact about the business, editable in Business Settings.
   const points = [
-    { Icon: Users, title: bn ? 'অভিজ্ঞ ট্যুর হোস্ট' : 'Experienced tour hosts', text: bn ? 'প্রতিটি গ্রুপ ট্যুরে আমাদের নিজস্ব হোস্ট সাথে থাকেন।' : 'Our own host travels with every group tour.' },
-    { Icon: CalendarClock, title: bn ? 'এক জায়গায় সব সেবা' : 'Everything in one place', text: bn ? 'দেশি-বিদেশি ট্যুর, রিভার ট্যুরিজম, ভিসা ও এয়ার টিকেট।' : 'Tours, river trips, visas and air tickets under one roof.' },
-    { Icon: Home, title: bn ? 'নিজস্ব হাউজবোট ও রিসোর্ট' : 'Our own houseboats and resorts', text: bn ? 'থাকা আর খাবারের মান আমরা নিজেরাই নিশ্চিত করি।' : 'We control the quality of stays and meals ourselves.' },
-    { Icon: Landmark, title: bn ? 'মতিঝিলে অফিস' : 'Office in Motijheel', text: bn ? `কমলাপুর স্টেশনের সামনে। ${pick(b, 'hours', locale)}।` : `Opposite Kamalapur station. ${pick(b, 'hours', locale)}.` },
+    { Icon: CompassIcon, title: bn ? 'অভিজ্ঞ ট্যুর হোস্ট' : 'Experienced tour hosts', text: bn ? 'প্রতিটি গ্রুপ ট্যুরে আমাদের নিজস্ব হোস্ট সাথে থাকেন।' : 'Our own host travels with every group tour.' },
+    { Icon: MapPinned, title: bn ? 'এক জায়গায় সব সেবা' : 'Everything in one place', text: bn ? 'দেশি-বিদেশি ট্যুর, রিভার ট্যুরিজম, ভিসা ও এয়ার টিকেট।' : 'Tours, river trips, visas and air tickets under one roof.' },
+    { Icon: ShieldCheck, title: bn ? 'নিজস্ব হাউজবোট ও রিসোর্ট' : 'Our own houseboats and resorts', text: bn ? 'থাকা আর খাবারের মান আমরা নিজেরাই নিশ্চিত করি।' : 'We control the quality of stays and meals ourselves.' },
+    { Icon: CalendarCheck, title: bn ? 'মতিঝিলে অফিস' : 'Office in Motijheel', text: bn ? `কমলাপুর স্টেশনের সামনে। ${pick(b, 'hours', locale)}।` : `Opposite Kamalapur station. ${pick(b, 'hours', locale)}.` },
   ];
   const stats: Row[] = settings.stats || [];
   return (
-    <section className="py-20 md:py-28">
+    <section className="border-y border-sand-200 bg-white py-20 md:py-24">
       <div className="container-x">
-        <SectionHead title={pick(s, 'heading', locale)} subtitle={pick(s, 'subheading', locale)} />
-        <div className="grid gap-px overflow-hidden rounded-[var(--radius-card)] bg-sand-200 sm:grid-cols-2 lg:grid-cols-4">
+        <SectionHead center kicker={bn ? 'কেন আমরা' : 'Why travel with us'} title={pick(s, 'heading', locale)} subtitle={pick(s, 'subheading', locale)} />
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {points.map(({ Icon, title, text }) => (
-            <div key={title} className="bg-paper p-7">
-              <Icon aria-hidden className="size-7 text-forest-700" />
-              <h3 className="mt-5 text-xl font-bold text-forest-950">{title}</h3>
-              <p className="mt-2 text-ink-500">{text}</p>
+            <div key={title} className="rounded-2xl border border-sand-200 bg-paper p-6 transition-colors hover:border-forest-200">
+              <span className="grid size-11 place-items-center rounded-xl bg-forest-50 text-forest-700"><Icon aria-hidden className="size-5" /></span>
+              <h3 className="mt-5 text-lg font-bold text-ink-900">{title}</h3>
+              <p className="mt-2 text-sm text-ink-500">{text}</p>
             </div>
           ))}
         </div>
         {stats.length ? (
-          <dl className="mt-12 grid grid-cols-3 gap-6 border-t border-sand-200 pt-10">
+          <dl className="mt-12 grid grid-cols-2 gap-6 border-t border-sand-200 pt-10 text-center md:grid-cols-3">
             {stats.map((st) => (
-              <div key={st.value} className="flex flex-col-reverse">
-                <dt className="text-sm text-ink-500 md:text-base">{pick(st, 'label', locale)}</dt>
-                <dd className="font-display text-[2rem] font-bold leading-none text-forest-900 md:text-[3.75rem]">{digits(st.value, locale)}</dd>
+              <div key={st.value} className="flex flex-col-reverse gap-1">
+                <dt className="text-xs font-bold uppercase tracking-wider text-ink-500">{pick(st, 'label', locale)}</dt>
+                <dd className="text-[2.25rem] font-extrabold leading-none text-forest-700 md:text-[2.75rem]">{digits(st.value, locale)}</dd>
               </div>
             ))}
           </dl>
         ) : null}
+        <div className="mt-10 text-center">
+          <Link href={lp(locale, '/plan-trip')} className="inline-flex items-center gap-2 rounded-xl bg-forest-700 px-6 py-3 text-sm font-extrabold uppercase tracking-wider text-white shadow-sm hover:bg-forest-800">
+            {bn ? 'আমার ট্রিপ প্ল্যান করুন' : 'Plan my trip'}<ArrowRight aria-hidden className="size-4" />
+          </Link>
+        </div>
       </div>
     </section>
   );
@@ -304,7 +300,7 @@ async function Reels({ s, locale }: P) {
   return (
     <section className="bg-forest-950 py-20 text-white md:py-28">
       <div className="container-x">
-        <SectionHead {...head(s, locale)} tone="dark" />
+        <SectionHead {...head(s, locale)} tone="dark" center kicker={locale === 'bn' ? 'ভ্রমণের মুহূর্ত' : 'Travel memories'} />
       </div>
       <LightboxScope>
       <ul className="scroll-rail container-x auto-cols-[58%] gap-3 sm:auto-cols-[30%] lg:auto-cols-[calc((100%-4.5rem)/6)]">
@@ -312,7 +308,7 @@ async function Reels({ s, locale }: P) {
           <li key={g.id} className="relative">
             {g.video_url ? (
               <a href={g.video_url} target="_blank" rel="noopener noreferrer" className="group block">
-                <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-md" />
+                <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-xl" />
                 <span className="absolute inset-x-3 bottom-3 text-sm font-medium">{pick(g, 'title', locale)}</span>
               </a>
             ) : (
@@ -338,7 +334,7 @@ async function Testimonials({ s, locale, t }: P) {
         <SectionHead title={pick(s, 'heading', locale)} subtitle={pick(s, 'subheading', locale)} />
         <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr]">
           <figure className="relative">
-            <Quote aria-hidden className="size-12 text-ember-500" />
+            <Quote aria-hidden className="size-12 text-forest-600" />
             <blockquote className="mt-4 text-2xl font-medium leading-relaxed text-forest-950 md:text-[2rem]">{pick(lead, 'quote', locale)}</blockquote>
             <figcaption className="mt-6 text-ink-500">— {lead.name || t.guest}{lead.tour_label ? `, ${lead.tour_label}` : ''}</figcaption>
           </figure>
@@ -440,12 +436,14 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           slides={slides.map((sl) => ({ id: sl.id, title: pick(sl, 'title', locale), image: sl.image }))}
           heading={pick(hero, 'heading', locale)}
           sub={pick(hero, 'subheading', locale)}
+          badge={locale === 'bn' ? `${pick(b, 'name', locale)} • ঢাকা, বাংলাদেশ` : `Welcome to ${pick(b, 'name', locale)} • Dhaka, Bangladesh`}
         >
           <SearchDock locale={locale} options={searchOptions(dests, visas, props, locale)} />
         </HeroSlider>
       ) : null}
       <ServiceStrip locale={locale} />
-      {visible.filter((s) => s.section_key !== 'hero').map(render)}
+      {/* Packages lead, as on the reference design; the rest follow the order set in the ERP. */}
+      {[...visible.filter((s) => s.section_key === 'domestic_tours'), ...visible.filter((s) => s.section_key !== 'hero' && s.section_key !== 'domestic_tours')].map(render)}
       <JsonLd
         data={{
           '@context': 'https://schema.org',

@@ -20,24 +20,44 @@ export function Price({ amount, currency, locale, t, note, className }: { amount
 
 const catLabel = (c: string, t: Dict) => (c === 'international' ? t.international : c === 'offbeat' ? t.offbeat : t.domestic);
 
-/** Standard tour card used in grids and rails. */
+/** Standard package card (grids, rails, listings). */
 export function TourCard({ tour, locale, t, priority }: { tour: Row; locale: Locale; t: Dict; priority?: boolean }) {
   const title = pick(tour, 'title', locale);
+  const href = lp(locale, `/tours/${tour.slug}`);
+  const bn = locale === 'bn';
+  const price = formatMoney(tour.price_from, tour.currency, locale);
+  const place = pick(tour, 'dest', locale) || pick(tour, 'location', locale);
+  const duration = pick(tour, 'duration', locale);
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] bg-white shadow-[var(--shadow-lift)]">
-      <Img src={tour.cover_image} alt={title} sizes="(min-width:1024px) 30vw, (min-width:640px) 45vw, 85vw" priority={priority} className="aspect-[4/3]" imgClassName="transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]" />
-      <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-semibold text-forest-800">{catLabel(tour.category, t)}</span>
-      <div className="flex flex-1 flex-col p-5">
-        <p className="flex items-center gap-1.5 text-sm text-ink-500"><MapPin aria-hidden className="size-3.5" />{pick(tour, 'location', locale) || pick(tour, 'dest', locale)}</p>
-        <h3 className="mt-1.5 text-lg font-bold text-forest-950">
-          <Link href={lp(locale, `/tours/${tour.slug}`)} className="after:absolute after:inset-0">{title}</Link>
-        </h3>
-        <div className="mt-auto flex items-end justify-between gap-3 pt-4">
-          <Price amount={tour.price_from} currency={tour.currency} locale={locale} t={t} />
-          {pick(tour, 'duration', locale) ? (
-            <span className="flex items-center gap-1 rounded-md bg-forest-50 px-2 py-1 text-xs font-medium text-forest-800"><Clock aria-hidden className="size-3.5" />{pick(tour, 'duration', locale)}</span>
-          ) : null}
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
+      <div className="relative">
+        <Img src={tour.cover_image} alt={title} sizes="(min-width:1024px) 30vw, (min-width:640px) 45vw, 90vw" priority={priority} className="aspect-[4/3]" imgClassName="transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.05]" />
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
+          {Number(tour.is_featured) ? <span className="rounded-full bg-forest-700 px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wide text-white shadow">★ {bn ? 'সেরা পছন্দ' : 'Top choice'}</span> : <span />}
+          <span className="rounded-full bg-white/95 px-2.5 py-1 text-[0.7rem] font-semibold text-forest-800">{catLabel(tour.category, t)}</span>
         </div>
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
+          {place ? <span className="truncate rounded-full bg-forest-950/75 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur">{place}</span> : <span />}
+          {duration ? <span className="flex shrink-0 items-center gap-1 rounded-full bg-forest-950/75 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur"><Clock aria-hidden className="size-3.5 text-forest-200" />{duration}</span> : null}
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col p-5">
+        <p className="flex items-center gap-1.5 text-sm text-ink-500"><MapPin aria-hidden className="size-3.5 text-forest-700" />{pick(tour, 'location', locale) || place}</p>
+        <h3 className="mt-1.5 line-clamp-2 text-lg font-bold leading-snug text-ink-900">
+          <Link href={href} className="after:absolute after:inset-0">{title}</Link>
+        </h3>
+        {pick(tour, 'summary', locale) ? <p className="mt-2 line-clamp-2 text-sm text-ink-500">{pick(tour, 'summary', locale)}</p> : null}
+        <div className="mt-auto pt-4"><div className="flex flex-wrap items-end justify-between gap-3 border-t border-sand-200 pt-4">
+          <div className="min-w-0">
+            <p className="text-[0.65rem] font-bold uppercase tracking-wider text-ink-500">{bn ? 'শুরু' : 'Starting from'}</p>
+            {price ? <p className="text-xl font-extrabold leading-tight text-ember-600">{price}</p> : <p className="font-semibold text-ink-700">{bn ? 'দাম জানতে কল করুন' : 'Call for price'}</p>}
+            {pick(tour, 'price_note', locale) ? <p className="truncate text-[0.7rem] text-ink-500">{pick(tour, 'price_note', locale)}</p> : null}
+          </div>
+          <div className="relative z-10 flex shrink-0 gap-2">
+            <Link href={href} className="hidden rounded-lg border border-sand-200 px-3 py-2 text-sm font-semibold text-ink-900 transition-colors hover:border-forest-600 hover:text-forest-700 sm:inline-flex">{t.details} <ArrowRight aria-hidden className="ml-1 size-4" /></Link>
+            <Link href={`${href}#enquire`} className="rounded-lg bg-forest-700 px-3.5 py-2 text-sm font-bold text-white transition-colors hover:bg-forest-800">{bn ? 'বুক করুন' : 'Book now'}</Link>
+          </div>
+        </div></div>
       </div>
     </article>
   );

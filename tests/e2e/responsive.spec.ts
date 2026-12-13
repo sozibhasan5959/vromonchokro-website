@@ -2,7 +2,7 @@ import { expect, test } from './fixtures';
 import { STATE } from './db';
 
 const WIDTHS = [320, 375, 768, 1024, 1440];
-const PAGES = ['/', '/tours', '/tours/sreemangal-tour', '/events', '/houseboats', '/visa', '/blog', '/contact', '/en'];
+const PAGES = ['/', '/tours', '/tours/sreemangal-tour', '/events', '/houseboats', '/visa', '/blog', '/contact', '/bn'];
 
 for (const width of WIDTHS) {
   test.describe(`${width}px`, () => {
@@ -17,13 +17,13 @@ for (const width of WIDTHS) {
     });
 
     test('navigation is usable', async ({ page }) => {
-      await page.goto('/');
+      await page.goto('/bn');
       if (width < 1024) {
         const btn = page.getByRole('button', { name: 'মেনু' });
         await btn.click();
         await expect(page.getByRole('navigation', { name: 'Mobile' })).toBeVisible();
         await page.getByRole('navigation', { name: 'Mobile' }).getByRole('link', { name: 'যোগাযোগ' }).click();
-        await expect(page).toHaveURL(/\/contact$/);
+        await expect(page).toHaveURL(/\/bn\/contact$/);
       } else {
         await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
       }

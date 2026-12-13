@@ -7,7 +7,7 @@ import { lp, type Locale } from '@/lib/i18n';
 export default async function NotFound() {
   // not-found receives no params; infer the language from the requested path.
   const path = (await headers()).get('x-vc-path') || '';
-  const locale: Locale = path === '/en' || path.startsWith('/en/') ? 'en' : 'bn';
+  const locale: Locale = path === '/bn' || path.startsWith('/bn/') ? 'bn' : 'en';
   const t = getDict(locale);
   const links = [
     { href: '/tours', label: t.tours },

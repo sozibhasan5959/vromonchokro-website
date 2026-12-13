@@ -12,7 +12,7 @@ export function Footer({ locale, t, menu, business, social, footer }: Props) {
   const col = (key: string, title: string) =>
     menu[key]?.length ? (
       <div>
-        <h2 className="font-display text-sm font-semibold text-forest-200">{title}</h2>
+        <h2 className="text-base font-bold text-white">{title}</h2>
         <ul className="mt-4 space-y-2.5">
           {menu[key].map((m) => (
             <li key={m.id}>
@@ -39,7 +39,7 @@ export function Footer({ locale, t, menu, business, social, footer }: Props) {
             <ul className="mt-6 flex gap-2" aria-label={t.followUs}>
               {socials.map(({ href, Icon, label }) => (
                 <li key={label}>
-                  <a href={href} target="_blank" rel="noopener noreferrer" className="grid size-10 place-items-center rounded-full border border-white/15 text-white/80 transition-colors hover:border-white hover:text-white">
+                  <a href={href} target="_blank" rel="noopener noreferrer" className="grid size-10 place-items-center rounded-full bg-white/10 text-white/85 transition-colors hover:bg-forest-700 hover:text-white">
                     <Icon aria-hidden className="size-4" />
                     <span className="sr-only">{label}</span>
                   </a>
@@ -51,7 +51,7 @@ export function Footer({ locale, t, menu, business, social, footer }: Props) {
         {col('footer_explore', t.explore)}
         {col('footer_company', t.company)}
         <div>
-          <h2 className="font-display text-sm font-semibold text-forest-200">{t.contact}</h2>
+          <h2 className="text-base font-bold text-white">{t.contact}</h2>
           <ul className="mt-4 space-y-3.5 text-white/80">
             <li className="flex gap-3"><MapPin aria-hidden className="mt-1 size-4 shrink-0 text-forest-200" /><span>{pick(business, 'address', locale)}</span></li>
             <li className="flex gap-3"><Phone aria-hidden className="mt-1 size-4 shrink-0 text-forest-200" />

@@ -96,7 +96,7 @@ export function EnquiryForm({ idPrefix = 'enq', locale, t, kind = 'booking', ite
       <Field label={t.messageOptional} htmlFor={`${id}-msg`} error={err('message')}>
         <textarea id={`${id}-msg`} name="message" rows={3} defaultValue={defaults?.message} className={inputCls(err('message'))} />
       </Field>
-      <button type="submit" disabled={state.status === 'sending'} className="h-12 rounded-md bg-ember-600 font-semibold text-white transition-colors hover:bg-ember-700 disabled:opacity-70">
+      <button type="submit" disabled={state.status === 'sending'} className="h-12 rounded-xl bg-forest-700 font-bold text-white transition-colors hover:bg-forest-800 disabled:opacity-70">
         {state.status === 'sending' ? t.submitting : t.sendEnquiry}
       </button>
       <p className="text-xs text-ink-500">{t.enquiryNote}</p>

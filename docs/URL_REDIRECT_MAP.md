@@ -51,21 +51,21 @@ Redirects are handled in three layers:
 
 Bengali paths are matched after URL-decoding and Unicode normalisation, so the percent-encoded links Google indexed resolve correctly. Paths that WordPress truncated (e.g. `/properties/tulip-garden-resort-saje`) are mapped exactly as they appeared on the live site.
 
-3. **Language prefix:** `/bn/...` redirects to the unprefixed URL (Bengali is the default). English lives under `/en/...`.
+3. **Language prefix:** English is the default and has no prefix. Bengali lives under `/bn/...`. Old `/en/...` URLs redirect (308) to the unprefixed URL.
 
 ## New URL structure
 
-| Content | Bengali (default) | English |
+| Content | English (default) | Bengali |
 | --- | --- | --- |
-| Home | `/` | `/en` |
-| All tours / by type | `/tours`, `/domestic-tours`, `/international-tours`, `/offbeat-tours` | `/en/...` |
-| Tour | `/tours/<slug>` | `/en/tours/<slug>` |
-| Events | `/events`, `/events/<slug>` | `/en/...` |
-| Visa | `/visa`, `/visa/<slug>` | `/en/...` |
-| Resorts / houseboats | `/resorts/<slug>`, `/houseboats/<slug>` | `/en/...` |
-| Destinations | `/destinations/<slug>` | `/en/...` |
-| Blog | `/blog`, `/blog/<slug>` | `/en/...` |
-| Pages | `/about`, `/contact`, `/faq`, `/plan-trip`, `/privacy-policy`, `/terms`, `/search` | `/en/...` |
+| Home | `/` | `/bn` |
+| All tours / by type | `/tours`, `/domestic-tours`, `/international-tours`, `/offbeat-tours` | `/bn/...` |
+| Tour | `/tours/<slug>` | `/bn/tours/<slug>` |
+| Events | `/events`, `/events/<slug>` | `/bn/...` |
+| Visa | `/visa`, `/visa/<slug>` | `/bn/...` |
+| Resorts / houseboats | `/resorts/<slug>`, `/houseboats/<slug>` | `/bn/...` |
+| Destinations | `/destinations/<slug>` | `/bn/...` |
+| Blog | `/blog`, `/blog/<slug>` | `/bn/...` |
+| Pages | `/about`, `/contact`, `/faq`, `/plan-trip`, `/privacy-policy`, `/terms`, `/search` | `/bn/...` |
 
 ## After launch
 

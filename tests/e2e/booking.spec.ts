@@ -5,7 +5,7 @@ test.describe.serial('booking enquiry flow', () => {
   let reference = '';
 
   test('validation errors appear for an empty form', async ({ page }) => {
-    await page.goto('/tours/sreemangal-tour');
+    await page.goto('/bn/tours/sreemangal-tour');
     await page.waitForTimeout(3000); // the form ignores submissions made faster than a human could type
     await page.locator('#enq-name').fill('');
     await page.getByRole('button', { name: 'এনকোয়ারি পাঠান' }).first().click();
@@ -13,7 +13,7 @@ test.describe.serial('booking enquiry flow', () => {
   });
 
   test('guest submits an enquiry and gets a reference number', async ({ page }) => {
-    await page.goto('/tours/sreemangal-tour');
+    await page.goto('/bn/tours/sreemangal-tour');
     await page.locator('#enq-name').fill('E2E Guest');
     await page.locator('#enq-phone').fill('01712345678');
     await page.locator('#enq-adults').fill('3');
@@ -49,7 +49,7 @@ test.describe.serial('booking enquiry flow', () => {
   });
 
   test('contact form stores a message the admin can read', async ({ page, browser }) => {
-    await page.goto('/contact');
+    await page.goto('/bn/contact');
     await page.locator('#contact-n').fill('E2E Visitor');
     await page.locator('#contact-e').fill('visitor@example.test');
     await page.locator('#contact-s').fill('Group tour question');

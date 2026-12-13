@@ -17,7 +17,7 @@ test('home river photos open in the lightbox and step with the arrow keys', asyn
 });
 
 test('package page uses the minimal view, opens photos, and lists inclusions once', async ({ page }) => {
-  await page.goto('/tours/sajek-trip-every-thursday');
+  await page.goto('/bn/tours/sajek-trip-every-thursday');
   await expect(page.locator('[data-package-view] h1')).toContainText('সাজেক');
   await expect(page.getByText('খাগড়াছড়িতে ফ্রেশ হওয়ার জন্য রুম সুবিধা')).toHaveCount(1);
   await page.locator('[data-cover-zoom]').click();

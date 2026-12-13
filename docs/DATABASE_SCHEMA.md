@@ -6,7 +6,7 @@ The app talks to MySQL with `mysql2/promise` and plain parameterized SQL in smal
 
 ## Conventions
 
-- **Bilingual columns:** `<field>_bn` and `<field>_en`. Bengali is the default; empty English falls back to Bengali with a "translation pending" note.
+- **Bilingual columns:** `<field>_bn` and `<field>_en`. English is the default site language; empty English falls back to Bengali with a "translation pending" note, so fill `_en` fields first.
 - **Publishing:** content tables have `status ENUM('draft','published','scheduled','archived')` and `publish_at`. Public queries show `published`, or `scheduled` once `publish_at <= NOW()`. No cron job is needed.
 - **SEO:** `seo_title_bn/en`, `seo_description_bn/en`, `og_image` on every public content type.
 - **Ordering:** `sort_order` (lower first), edited with up/down controls in the admin.

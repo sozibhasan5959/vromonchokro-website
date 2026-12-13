@@ -60,7 +60,7 @@ Open http://localhost:3000 for the site and http://localhost:3000/erp/setup to c
 ## Project layout
 
 ```
-src/app/[locale]/      public pages (bn default, /en/...)
+src/app/[locale]/      public pages (English default, Bengali at /bn/...)
 src/app/erp/         admin UI ((auth) login/setup, (panel) everything else)
 src/app/api/           public form endpoints and admin API
 src/components/        site/ and admin/ components

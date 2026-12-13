@@ -1,17 +1,17 @@
 export const locales = ['bn', 'en'] as const;
 export type Locale = (typeof locales)[number];
-export const defaultLocale: Locale = 'bn';
+export const defaultLocale: Locale = 'en';
 
 export function isLocale(v: string | undefined): v is Locale {
   return v === 'bn' || v === 'en';
 }
 
-/** Public URL for a path in a locale. Bengali is the default and has no prefix. */
+/** Public URL for a path in a locale. English is the default and has no prefix. */
 export function lp(locale: Locale, path: string): string {
   if (/^(https?:|mailto:|tel:|#)/.test(path)) return path;
   const p = path.startsWith('/') ? path : `/${path}`;
-  if (locale === 'bn') return p;
-  return p === '/' ? '/en' : `/en${p}`;
+  if (locale === 'en') return p;
+  return p === '/' ? '/bn' : `/bn${p}`;
 }
 
 /** Pick a localized column (`title_bn` / `title_en`), falling back to the other language when empty. */

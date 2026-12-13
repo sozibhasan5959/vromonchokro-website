@@ -138,7 +138,7 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
     }, reduced ? 0 : 1800);
   }
 
-  const box = 'relative flex min-w-0 items-center gap-3 rounded-lg border border-sand-200 bg-white px-3.5 py-2.5 transition-colors focus-within:border-forest-600 hover:border-sand-300';
+  const box = 'relative flex min-w-0 items-center gap-3 rounded-xl border border-sand-200 bg-white px-3.5 py-2.5 transition-colors focus-within:border-forest-600 hover:border-sand-300';
   const labelCls = 'block text-[0.7rem] font-semibold uppercase tracking-wide text-ink-500';
 
   return (
@@ -146,10 +146,10 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
       <form
         role="search"
         onSubmit={submit}
-        className={floating ? 'container-x relative z-10 pb-6 md:absolute md:inset-x-0 md:bottom-0 md:translate-y-1/2 md:pb-0' : ''}
+        className={floating ? 'relative z-10 mx-auto w-full max-w-[56rem] px-5' : ''}
       >
-        <div className="rounded-[var(--radius-card)] bg-white text-ink-900 shadow-[0_24px_60px_-24px_rgb(7_31_23/0.55)]">
-          <div role="tablist" aria-label={L.services} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-sand-200 px-3 pt-3 md:px-5">
+        <div className="rounded-2xl border border-white/60 bg-white text-left text-ink-900 shadow-[0_30px_70px_-30px_rgb(15_23_42/0.55)]">
+          <div role="tablist" aria-label={L.services} className="no-scrollbar mx-3 flex gap-1.5 overflow-x-auto border-b border-sand-200 py-3 md:mx-5 md:py-4">
             {TYPES.map((k) => {
               const Icon = ICONS[k];
               const on = k === type;
@@ -162,21 +162,18 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
                   aria-controls={`${uid}-panel`}
                   onClick={() => { setType(k); setPaxOpen(false); }}
                   className={cn(
-                    'relative flex shrink-0 items-center gap-2 rounded-t-md px-3.5 pb-3 pt-2 text-sm font-semibold transition-colors',
-                    on ? 'text-forest-900' : 'text-ink-500 hover:text-forest-800',
+                    'flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors',
+                    on ? 'bg-forest-700 text-white shadow-sm' : 'text-ink-700 hover:bg-sand-100',
                   )}
                 >
-                  <span className={cn('grid size-8 place-items-center rounded-full transition-colors', on ? 'bg-forest-800 text-white' : 'bg-sand-100 text-forest-700')}>
-                    <Icon aria-hidden className="size-4" />
-                  </span>
+                  <Icon aria-hidden className="size-4" />
                   {L.tabs[k]}
-                  <span aria-hidden className={cn('absolute inset-x-2 bottom-0 h-0.5 rounded-full transition-colors', on ? 'bg-ember-600' : 'bg-transparent')} />
                 </button>
               );
             })}
           </div>
 
-          <div id={`${uid}-panel`} role="tabpanel" className="p-3 md:p-4">
+          <div id={`${uid}-panel`} role="tabpanel" className="p-3 md:p-5">
             <div className={cn('grid gap-2.5 md:gap-3', type === 'air' ? 'md:grid-cols-[1fr_1fr_1fr_1fr_auto]' : 'md:grid-cols-[1.5fr_1fr_1fr_auto]')}>
               {type === 'air' ? (
                 <label htmlFor={`${id}-from`} className={box}>
@@ -219,7 +216,7 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
                   </div>
                 ) : null}
               </div>
-              <button type="submit" className="flex h-14 items-center justify-center gap-2 rounded-lg bg-ember-600 px-7 font-semibold text-white transition-colors hover:bg-ember-700 md:h-auto">
+              <button type="submit" className="flex h-14 items-center justify-center gap-2 rounded-xl bg-forest-700 px-7 font-bold text-white transition-colors hover:bg-forest-800 md:h-auto">
                 <Search aria-hidden className="size-5" />
                 {type === 'air' ? L.airBtn : L.search}
               </button>

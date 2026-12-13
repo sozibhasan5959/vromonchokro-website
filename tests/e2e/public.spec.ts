@@ -1,11 +1,11 @@
 import { expect, test } from './fixtures';
 
 test.describe('public site', () => {
-  test('home renders in Bengali with key sections and contact details', async ({ page }) => {
+  test('home renders in English with key sections and contact details', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto('/');
-    await expect(page.locator('html')).toHaveAttribute('lang', /^bn/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
     await expect(page.locator('footer')).toContainText('01888001280');
     await expect(page.locator('footer')).toContainText('info@vromonchokro.com');
@@ -13,11 +13,20 @@ test.describe('public site', () => {
     expect(errors).toEqual([]);
   });
 
-  test('language switch goes to English and back', async ({ page }) => {
+  test('language switch goes to Bengali and back', async ({ page }) => {
     await page.goto('/tours');
+    await page.getByRole('link', { name: 'বাংলা' }).first().click();
+    await expect(page).toHaveURL(/\/bn\/tours$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', /^bn/);
     await page.getByRole('link', { name: 'English' }).first().click();
-    await expect(page).toHaveURL(/\/en\/tours$/);
+    await expect(page).toHaveURL(/\/tours$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+
+  test('old /en URLs redirect to the root', async ({ request }) => {
+    const res = await request.get('/en/tours', { maxRedirects: 0 });
+    expect(res.status()).toBe(308);
+    expect(res.headers()['location']).toMatch(/\/tours$/);
   });
 
   test('main navigation reaches every listing page', async ({ page }) => {
@@ -40,7 +49,7 @@ test.describe('public site', () => {
 
   test('events page separates upcoming from past and never offers booking on past events', async ({ page }) => {
     await page.goto('/events');
-    await page.getByRole('link', { name: 'আন্তর্জাতিক', exact: true }).click();
+    await page.getByRole('link', { name: 'International', exact: true }).click();
     await expect(page).toHaveURL(/category=international/);
     const past = page.locator('main a[href^="/events/"]').first();
     const href = await past.getAttribute('href');
@@ -51,7 +60,7 @@ test.describe('public site', () => {
   test('search finds a destination and carries details to plan-trip', async ({ page }) => {
     await page.goto('/search?q=Sajek&pax=4');
     await expect(page.locator('main')).toContainText(/সাজেক|Sajek/);
-    await page.getByRole('link', { name: 'ট্যুর প্ল্যান করুন' }).last().click();
+    await page.getByRole('link', { name: 'Plan a trip' }).last().click();
     await expect(page).toHaveURL(/plan-trip\?q=Sajek&pax=4/);
   });
 
@@ -71,7 +80,8 @@ test.describe('public site', () => {
     await page.goto('/tours/sreemangal-tour');
     await expect(page).toHaveTitle(/.+/);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/tours\/sreemangal-tour$/);
-    await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute('href', /\/en\/tours\/sreemangal-tour$/);
+    await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute('href', /\/tours\/sreemangal-tour$/);
+    await expect(page.locator('link[rel="alternate"][hreflang="bn-BD"]')).toHaveAttribute('href', /\/bn\/tours\/sreemangal-tour$/);
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /.+/);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /.+/);
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();

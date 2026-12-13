@@ -2,7 +2,7 @@ import '@fontsource/hind-siliguri/400.css';
 import '@fontsource/hind-siliguri/500.css';
 import '@fontsource/hind-siliguri/600.css';
 import '@fontsource/hind-siliguri/700.css';
-import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/plus-jakarta-sans';
 import '../globals.css';
 import Script from 'next/script';
 import type { Metadata, Viewport } from 'next';
@@ -54,6 +54,7 @@ export default async function SiteLayout({ children, params }: { children: React
           items={toNav(menu.header, locale)}
           phone={b.phone_primary || ''}
           whatsapp={b.whatsapp || ''}
+          email={b.email || ''}
           brand={pick(b, 'name', locale)}
           announcement={ann}
           labels={{ menu: t.menu, close: t.close, planTrip: t.planTrip, call: t.call, whatsapp: t.whatsapp, language: t.language, languageCode: t.languageCode, skip: t.skip }}

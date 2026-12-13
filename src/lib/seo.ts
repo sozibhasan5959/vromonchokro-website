@@ -53,7 +53,7 @@ export async function buildMetadata(i: Input): Promise<Metadata> {
     metadataBase: new URL(base),
     alternates: {
       canonical,
-      languages: { 'bn-BD': `${base}${lp('bn', i.path)}`, en: `${base}${lp('en', i.path)}`, 'x-default': `${base}${lp('bn', i.path)}` },
+      languages: { 'bn-BD': `${base}${lp('bn', i.path)}`, en: `${base}${lp('en', i.path)}`, 'x-default': `${base}${lp('en', i.path)}` },
     },
     openGraph: {
       title,

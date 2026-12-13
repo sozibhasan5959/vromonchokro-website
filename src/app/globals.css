@@ -6,42 +6,44 @@
    the primary call to action and the occasional accent.
    ------------------------------------------------------------------ */
 @theme {
-  --color-forest-950: #071f17;
-  --color-forest-900: #0c3326;
-  --color-forest-800: #114433;
-  --color-forest-700: #185a44;
-  --color-forest-600: #217258;
-  --color-forest-200: #bcd8ca;
-  --color-forest-100: #dcebe3;
-  --color-forest-50: #eef5f1;
+  /* Brand green (buttons, links, accents). "forest-900/950" are the deep navy used for dark bands, footer and headings. */
+  --color-forest-950: #0b1426;
+  --color-forest-900: #111c33;
+  --color-forest-800: #07723f;
+  --color-forest-700: #088a4b;
+  --color-forest-600: #0f9d58;
+  --color-forest-200: #a7e3c4;
+  --color-forest-100: #d3f2e2;
+  --color-forest-50: #ecf9f2;
 
-  --color-ember-700: #b10f14;
-  --color-ember-600: #d7141a;
-  --color-ember-500: #e8262c;
-  --color-ember-50: #fdeeee;
+  /* Red is reserved for prices, deals and badges. */
+  --color-ember-700: #be123c;
+  --color-ember-600: #e11d48;
+  --color-ember-500: #f43f5e;
+  --color-ember-50: #fff1f2;
 
-  --color-river-800: #1d4f57;
-  --color-river-700: #245f69;
-  --color-river-600: #2e6e78;
-  --color-river-100: #d6e8ea;
-  --color-river-50: #ebf4f5;
+  --color-river-800: #111c33;
+  --color-river-700: #1b2a4a;
+  --color-river-600: #24365e;
+  --color-river-100: #d6dff0;
+  --color-river-50: #eef2f9;
 
-  --color-paper: #fbfaf7;
-  --color-sand-100: #f2eee6;
-  --color-sand-200: #e5ddcd;
-  --color-sand-300: #d3c7af;
+  --color-paper: #f8fafc;
+  --color-sand-100: #f1f5f9;
+  --color-sand-200: #e2e8f0;
+  --color-sand-300: #cbd5e1;
 
-  --color-ink-900: #16211c;
-  --color-ink-700: #37443e;
-  --color-ink-500: #5f6c66;
-  --color-ink-300: #a6b0ab;
-  --color-ink-100: #e6e9e7;
+  --color-ink-900: #0f172a;
+  --color-ink-700: #334155;
+  --color-ink-500: #64748b;
+  --color-ink-300: #94a3b8;
+  --color-ink-100: #e2e8f0;
 
-  --font-sans: "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Hind Siliguri", ui-sans-serif, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Hind Siliguri", ui-sans-serif, sans-serif;
 
-  --radius-card: 0.625rem;
-  --shadow-lift: 0 1px 2px rgb(12 51 38 / 0.06), 0 8px 24px -12px rgb(12 51 38 / 0.25);
+  --radius-card: 1rem;
+  --shadow-lift: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 30px -14px rgb(15 23 42 / 0.22);
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -54,22 +56,24 @@
     background: var(--color-paper);
     color: var(--color-ink-900);
     font-family: var(--font-sans);
-    font-size: 1.0625rem;
-    line-height: 1.7;
+    font-size: 1rem;
+    line-height: 1.65;
     text-rendering: optimizeLegibility;
   }
   /* Bengali needs a little more leading than Latin at heading sizes */
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    line-height: 1.2;
-    letter-spacing: -0.01em;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    font-weight: 800;
     text-wrap: balance;
   }
-  :lang(bn) h1, :lang(bn) h2, :lang(bn) h3 { line-height: 1.32; letter-spacing: 0; }
+  :lang(bn) h1, :lang(bn) h2, :lang(bn) h3 { line-height: 1.32; letter-spacing: 0; font-weight: 700; }
+  :lang(bn) body { font-family: "Hind Siliguri", "Plus Jakarta Sans Variable", ui-sans-serif, sans-serif; font-size: 1.0625rem; }
   p { text-wrap: pretty; }
   ::selection { background: var(--color-forest-200); color: var(--color-forest-950); }
   :focus-visible {
-    outline: 2px solid var(--color-ember-600);
+    outline: 2px solid var(--color-forest-600);
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -79,7 +83,7 @@
 @layer components {
   .container-x {
     width: 100%;
-    max-width: 82rem;
+    max-width: 76rem;
     margin-inline: auto;
     padding-inline: 1.25rem;
   }
@@ -166,7 +170,7 @@
 /* First-visit intro overlay (IntroLoader). Hides itself with CSS even if JavaScript never runs. */
 .vc-intro {
   position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
-  background: radial-gradient(120% 90% at 50% 40%, #0c3326 0%, #071f17 70%);
+  background: radial-gradient(120% 90% at 50% 40%, #111c33 0%, #0b1426 70%);
   animation: vcIntroOut .5s ease-in 2.5s forwards;
 }
 .vc-intro-seen .vc-intro { display: none; }

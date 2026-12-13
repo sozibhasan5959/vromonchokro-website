@@ -13,7 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entry = (path: string, lastModified?: string): MetadataRoute.Sitemap[number] => ({
     url: base + (path === '/' ? '' : path),
     lastModified: lastModified ? new Date(lastModified.replace(' ', 'T') + '+06:00') : undefined,
-    alternates: { languages: { 'bn-BD': base + (path === '/' ? '' : path), en: `${base}/en${path === '/' ? '' : path}` } },
+    alternates: { languages: { en: base + (path === '/' ? '' : path), 'bn-BD': `${base}/bn${path === '/' ? '' : path}` } },
   });
   return [
     ...STATIC.map((p) => entry(p)),

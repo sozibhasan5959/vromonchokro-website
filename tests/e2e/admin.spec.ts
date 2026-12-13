@@ -80,7 +80,7 @@ test.describe.serial('content management', () => {
     await page.goto(editUrl);
     await page.getByRole('button', { name: 'Publish' }).click();
     await expect(page.getByText('Saved').first()).toBeVisible();
-    await page.goto(`/tours/${slug}`);
+    await page.goto(`/bn/tours/${slug}`);
     await expect(page.locator('h1')).toHaveText('ই২ই পরীক্ষামূলক ট্যুর');
     await expect(page.locator('main')).toContainText('১২,৫০০');
 
@@ -90,7 +90,7 @@ test.describe.serial('content management', () => {
     await page.keyboard.type('Day one: river cruise.');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Saved').first()).toBeVisible();
-    await page.goto(`/tours/${slug}`);
+    await page.goto(`/bn/tours/${slug}`);
     await expect(page.locator('h1')).toHaveText('ই২ই সম্পাদিত ট্যুর');
     await expect(page.locator('main')).toContainText('Day one: river cruise.');
 
@@ -121,7 +121,7 @@ test.describe.serial('content management', () => {
     await page.keyboard.type('Packing list for Sajek.');
     await page.getByRole('button', { name: 'Publish' }).click();
     await page.waitForURL(/\/erp\/r\/blog\/\d+$/);
-    await page.goto(`/blog/${bslug}`);
+    await page.goto(`/bn/blog/${bslug}`);
     await expect(page.locator('h1')).toHaveText('ই২ই ব্লগ পোস্ট');
     await expect(page.locator('main')).toContainText('Packing list for Sajek.');
   });
@@ -158,7 +158,7 @@ test.describe.serial('content management', () => {
     await field.fill('ই২ই ঘোষণা পরীক্ষা');
     await page.getByRole('button', { name: /Save announcement/ }).click();
     await expect(page.getByText('Settings saved')).toBeVisible();
-    await page.goto('/');
+    await page.goto('/bn');
     await expect(page.getByText('ই২ই ঘোষণা পরীক্ষা')).toBeVisible();
     await page.goto('/erp/settings?tab=announcement');
     await page.locator('#s-announcement-text_bn').fill(original);

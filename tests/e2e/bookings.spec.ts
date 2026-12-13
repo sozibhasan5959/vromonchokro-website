@@ -20,21 +20,35 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await ctx.close();
   });
 
-  test('guest books from a tour page and lands on the thank-you page', async ({ page }) => {
+  test('guest books from a tour page in three steps and lands on the thank-you page', async ({ page }) => {
     await page.goto('/tours/sreemangal-tour');
-    await page.locator('#bk-name').fill('E2E Booker');
-    await page.locator('#bk-phone').fill('01712345678');
+    const form = page.getByTestId('booking-form');
     await page.locator('#bk-in').fill('2030-01-10');
     await page.locator('#bk-out').fill('2030-01-12');
-    await page.locator('#bk-adults').fill('2');
+    await form.getByRole('button', { name: 'Adults +' }).click();
+    await expect(page.locator('#bk-adults')).toHaveValue('3');
+    await form.getByRole('button', { name: 'Adults −' }).click();
+    await expect(page.locator('#bk-adults')).toHaveValue('2');
     await expect(page.getByTestId('booking-estimate')).toBeVisible();
+    await form.getByRole('button', { name: 'Continue' }).click();
+    // Step 2 validates before moving on.
+    await form.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.locator('#bk-name')).toHaveAttribute('aria-invalid', 'true');
+    await page.locator('#bk-name').fill('E2E Booker');
+    await page.locator('#bk-phone').fill('01712345678');
+    await form.getByRole('button', { name: 'Continue' }).click();
+    // Step 3: bKash is offered with its number; this guest pays later.
+    await expect(page.getByTestId('pay-box')).toContainText('01700000000');
+    await form.getByText('Pay later', { exact: true }).click();
+    await expect(page.getByTestId('pay-box')).toHaveCount(0);
     await page.waitForTimeout(2600);
-    await page.getByTestId('booking-form').getByRole('button', { name: 'Book now' }).click();
+    await form.getByRole('button', { name: 'Book now' }).click();
     await page.waitForURL(/\/booking\/[a-f0-9]{32}\?new=1/);
     await expect(page.getByTestId('thank-you')).toHaveText('Thank you, E2E!');
     invoice = (await page.getByTestId('invoice-no').textContent())!.trim();
     expect(invoice).toMatch(/^VC-\d{4}-\d{5}$/);
     await expect(page.getByTestId('booking-status')).toContainText('Pending');
+    await expect(page.getByTestId('payment-pending')).toHaveCount(0);
     bookingUrl = new URL(page.url()).pathname;
   });
 
@@ -62,15 +76,38 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await expect(page.getByText('No booking matches these details.')).toBeVisible();
   });
 
-  test('Bengali booking page shows the Bengali thank-you', async ({ page }) => {
+  test('Bengali guest books and submits the bKash TrxID in the same form', async ({ page }) => {
     await page.goto('/bn/book?item=tour:sreemangal-tour');
+    const form = page.getByTestId('booking-form');
+    await form.getByRole('button', { name: 'পরের ধাপ' }).click();
     await page.locator('#bk-name').fill('E2E বাংলা');
     await page.locator('#bk-phone').fill('01812345678');
+    await form.getByRole('button', { name: 'পরের ধাপ' }).click();
+    const box = page.getByTestId('pay-box');
+    await expect(box).toContainText('01700000000');
+    await page.locator('#bk-trx').fill('e2e bn 777');
+    await expect(page.locator('#bk-trx')).toHaveValue('E2EBN777');
     await page.waitForTimeout(2600);
-    await page.getByTestId('booking-form').getByRole('button', { name: 'বুক করুন' }).click();
+    await form.getByRole('button', { name: 'বুক করুন ও পেমেন্ট জমা দিন' }).click();
     await page.waitForURL(/\/bn\/booking\//);
     await expect(page.getByTestId('thank-you')).toContainText('ধন্যবাদ');
     await expect(page.getByTestId('booking-status')).toContainText('পেন্ডিং');
+    await expect(page.getByTestId('payment-pending')).toContainText('E2EBN777');
+  });
+
+  test('the same TrxID cannot be used for a second booking', async ({ page }) => {
+    await page.goto('/book?item=tour:sreemangal-tour');
+    const form = page.getByTestId('booking-form');
+    await form.getByRole('button', { name: 'Continue' }).click();
+    await page.locator('#bk-name').fill('E2E Duplicate');
+    await page.locator('#bk-phone').fill('01912345678');
+    await form.getByRole('button', { name: 'Continue' }).click();
+    await page.locator('#bk-trx').fill('E2EBN777');
+    await page.waitForTimeout(2600);
+    await form.getByRole('button', { name: 'Book and submit payment' }).click();
+    await expect(form.getByRole('alert')).toContainText('This transaction ID has already been submitted');
+    await expect(page.locator('#bk-trx')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page).toHaveURL(/\/book\?/);
   });
 
   test('staff search the invoice, confirm price and booking, verify the payment', async ({ browser }) => {

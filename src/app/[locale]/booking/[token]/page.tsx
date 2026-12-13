@@ -73,6 +73,16 @@ export default async function BookingPage({ params, searchParams }: Props) {
           <h1 className="font-display text-3xl font-bold text-forest-950">{t.yourInvoice} <span className="font-mono text-2xl text-ink-500" data-testid="invoice-no">{b.invoice_no}</span></h1>
         )}
 
+        {payments.filter((p) => p.status === 'pending').map((p) => (
+          <section key={p.id} role="status" className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5" data-testid="payment-pending">
+            <Clock3 aria-hidden className="mt-0.5 size-6 shrink-0 text-amber-700" />
+            <div>
+              <p className="font-bold text-ink-900">{t.paymentReceivedTitle}</p>
+              <p className="mt-1 text-ink-700">{t.paymentReceivedText.replace('{amount}', m(Number(p.amount))).replace('{method}', (methods.find((x) => x.code === p.method)?.title) || p.method).replace('{trx}', p.trx_id || '–')}</p>
+            </div>
+          </section>
+        ))}
+
         {/* Status tracker */}
         <section className="mt-6 rounded-2xl border border-sand-200 bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-3">

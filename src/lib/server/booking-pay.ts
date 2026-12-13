@@ -1,10 +1,11 @@
 import 'server-only';
 import type { Booking } from './bookings';
 
-export type BookingPaySettings = { advancePercent: number; beforeConfirm: boolean };
+export type BookingPaySettings = { advancePercent: number; beforeConfirm: boolean; atBooking: 'optional' | 'required' | 'off' };
 export function paySettings(s: Record<string, any> | undefined): BookingPaySettings {
   const pct = Number(s?.advance_percent);
-  return { advancePercent: Number.isFinite(pct) && pct > 0 && pct <= 100 ? pct : 30, beforeConfirm: !!s?.online_pay_before_confirm };
+  const at = s?.payment_at_booking;
+  return { advancePercent: Number.isFinite(pct) && pct > 0 && pct <= 100 ? pct : 30, beforeConfirm: !!s?.online_pay_before_confirm, atBooking: at === 'required' || at === 'off' ? at : 'optional' };
 }
 
 /** Amounts the customer may pay online right now. Empty when online payment is not allowed yet. */

@@ -18,6 +18,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     if (looksLikeBot(d)) return json({ ok: true });
     const m = await queryOne<{ code: string }>("SELECT code FROM payment_methods WHERE code = ? AND kind = 'manual' AND is_enabled = 1 AND code <> 'cash'", [d.method]);
     if (!m) return json({ error: 'formError', fields: { method: 'required' } }, 422);
+    const used = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM booking_payments WHERE method = ? AND trx_id = ? AND status IN ('pending','verified')", [m.code, cleanText(d.trx_id, 80)]);
+    if (Number(used?.n)) return json({ error: 'trxUsed', fields: { trx_id: 'trxUsed' } }, 409);
     const pending = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM booking_payments WHERE booking_id = ? AND status = 'pending'", [b.id]);
     if (Number(pending?.n) >= 5) throw new HttpError(429, 'tooMany');
     await execute(

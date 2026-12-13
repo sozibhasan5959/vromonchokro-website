@@ -77,7 +77,7 @@ export function PaymentPanel({ token, t, invoiceNo, online, amounts, manual, due
               <summary className="cursor-pointer font-semibold text-forest-900">{t.iHavePaid}</summary>
               <form noValidate className="relative mt-4 grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void submit(e.currentTarget, { method }); }}>
                 <Honeypot />
-                {state.status === 'error' ? <p role="alert" className="text-sm text-ember-700 sm:col-span-2">{state.error === 'tooMany' ? t.tooMany : state.error === 'formError' ? t.formError : t.serverError}</p> : null}
+                {state.status === 'error' ? <p role="alert" className="text-sm text-ember-700 sm:col-span-2">{state.error === 'tooMany' ? t.tooMany : state.error === 'trxUsed' ? t.trxUsed : state.error === 'formError' ? t.formError : t.serverError}</p> : null}
                 <Field label={t.paymentMethod} htmlFor="pm-method" error={fe('method')}>
                   <select id="pm-method" value={method} onChange={(e) => setMethod(e.target.value)} className={inputCls(fe('method'))}>
                     {payable.map((m) => <option key={m.code} value={m.code}>{m.title}</option>)}

@@ -57,7 +57,9 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: 'default_description_en', label: 'Default description (English)', type: 'textarea', half: true },
       { key: 'og_image', label: 'Default social share image', type: 'image' },
       { key: 'google_analytics_id', label: 'Google Analytics 4 ID', type: 'pattern', pattern: '^G-[A-Z0-9]{4,20}$', half: true, help: 'Format G-XXXXXXX. Leave empty to disable.' },
-      { key: 'google_site_verification', label: 'Search Console verification code', type: 'pattern', pattern: '^[A-Za-z0-9_-]{10,100}$', half: true, help: 'Only the content="…" value of the HTML tag method.' },
+      { key: 'google_site_verification', label: 'Search Console verification code', type: 'pattern', pattern: '^[A-Za-z0-9_-]{10,100}$', half: true, help: 'Only the content="…" value of the HTML tag method. Or upload the HTML file in SEO & go-live.' },
+      { key: 'bing_site_verification', label: 'Bing Webmaster verification code', type: 'pattern', pattern: '^[A-Za-z0-9]{10,64}$', half: true, help: 'Only the content="…" value of the msvalidate.01 tag.' },
+      { key: 'facebook_domain_verification', label: 'Facebook domain verification code', type: 'pattern', pattern: '^[a-z0-9]{10,64}$', half: true, help: 'Meta Business Suite > Brand safety > Domains > Meta-tag method: only the content value.' },
       { key: 'facebook_pixel_id', label: 'Facebook Pixel ID', type: 'pattern', pattern: '^[0-9]{6,20}$', half: true, help: 'Stored for later. Not loaded yet (needs a cookie notice).' },
       { key: 'robots_noindex', label: 'Hide the whole site from search engines (staging only)', type: 'checkbox' },
     ],
@@ -98,6 +100,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
   {
     key: 'booking', label: 'Booking & payments', description: 'How website bookings and online payments behave.',
     fields: [
+      { key: 'payment_at_booking', label: 'Payment step in the booking form', type: 'select', half: true, options: [{ v: 'optional', l: 'Optional: customer can pay now (bKash/Nagad…) or later' }, { v: 'required', l: 'Required: advance payment needed to book' }, { v: 'off', l: 'Off: no payment step, pay after confirmation' }], help: 'Needs at least one manual method (bKash, Nagad, Rocket or bank) turned on in Payment methods.' },
       { key: 'advance_percent', label: 'Advance payment (% of total)', type: 'pattern', pattern: '^(100|[1-9]?[0-9])$', half: true, help: 'Customers can pay this part online first, e.g. 30. They can always pay the full amount.' },
       { key: 'online_pay_before_confirm', label: 'Allow online payment before staff confirm the booking (only when the price is already confirmed)', type: 'checkbox' },
     ],

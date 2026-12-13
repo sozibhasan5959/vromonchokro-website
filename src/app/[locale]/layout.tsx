@@ -27,7 +27,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const meta = await buildMetadata({ locale, path: '/', pageKey: 'home' });
   return {
     ...meta,
-    verification: s.seo?.google_site_verification ? { google: s.seo.google_site_verification } : undefined,
+    verification: {
+      google: s.seo?.google_site_verification || undefined,
+      other: {
+        ...(s.seo?.bing_site_verification ? { 'msvalidate.01': s.seo.bing_site_verification } : {}),
+        ...(s.seo?.facebook_domain_verification ? { 'facebook-domain-verification': s.seo.facebook_domain_verification } : {}),
+      },
+    },
     icons: { icon: '/icon.png', apple: '/apple-icon.png' },
   };
 }

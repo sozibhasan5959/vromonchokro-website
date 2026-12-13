@@ -5,6 +5,8 @@ import { EnquiryToggle } from './EnquiryToggle';
 import { formatMoney, type Locale } from '@/lib/i18n';
 import type { Dict } from '@/lib/dictionary';
 import { publicMethods } from '@/lib/server/payments';
+import { paySettings } from '@/lib/server/booking-pay';
+import { getSettings } from '@/lib/repos/content';
 
 type Props = {
   locale: Locale; t: Dict; price?: unknown; currency?: string; priceNote?: string; priceLabel?: string;
@@ -20,7 +22,8 @@ export async function BookingAside({ locale, t, price, currency = 'BDT', priceNo
   const money = formatMoney(price as number, currency, locale);
   const wa = `https://wa.me/${whatsapp}?text=${encodeURIComponent(itemTitle)}`;
   const bookable = itemType !== 'visa';
-  const methods = bookable && !closed ? (await publicMethods(locale)).map((m) => ({ code: m.code, title: m.title })) : [];
+  const methods = bookable && !closed ? await publicMethods(locale) : [];
+  const ps = paySettings((await getSettings()).booking);
   const n = Number(price);
   const enquiry = <EnquiryForm locale={locale} t={t} kind={kind} itemType={itemType} itemSlug={itemSlug} itemTitle={itemTitle} whatsapp={whatsapp} showTravelDetails={showTravelDetails} />;
   return (
@@ -39,7 +42,7 @@ export async function BookingAside({ locale, t, price, currency = 'BDT', priceNo
           ) : bookable ? (
             <>
               <h2 className="mb-4 text-xl font-bold text-forest-950">{t.bookNow}</h2>
-              <BookingForm locale={locale} t={t} methods={methods}
+              <BookingForm locale={locale} t={t} methods={methods} payMode={ps.atBooking} advancePercent={ps.advancePercent}
                 fixed={{ key: `${itemType}:${itemSlug}`, type: itemType, title: itemTitle, price: Number.isFinite(n) && n > 0 ? n : null, currency }} />
               <EnquiryToggle label={t.bookingEnquiry} title={t.haveQuestion} text={t.haveQuestionText}>{enquiry}</EnquiryToggle>
             </>

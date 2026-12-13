@@ -44,7 +44,7 @@ test.describe('public site', () => {
     const href = await cards.first().getAttribute('href');
     await page.goto(href!);
     await expect(page.locator('h1')).toBeVisible();
-    await expect(page.locator('form').filter({ has: page.locator('input[name="phone"]') }).first()).toBeVisible();
+    await expect(page.getByTestId('booking-form')).toBeVisible();
   });
 
   test('events page separates upcoming from past and never offers booking on past events', async ({ page }) => {
@@ -55,6 +55,7 @@ test.describe('public site', () => {
     const href = await past.getAttribute('href');
     await page.goto(href!);
     await expect(page.locator('input[name="phone"]')).toHaveCount(0);
+    await expect(page.getByTestId('booking-form')).toHaveCount(0);
   });
 
   test('search finds a destination and carries details to plan-trip', async ({ page }) => {

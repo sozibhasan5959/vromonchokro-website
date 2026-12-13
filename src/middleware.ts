@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { VERIFY_FILE_RE } from './lib/site-verification';
 
 // English is the default locale and lives at the root ("/tours"); Bengali lives under "/bn".
 // Internally every public page is served from app/[locale], so unprefixed paths are rewritten to /en/...
@@ -6,6 +7,13 @@ const BYPASS = /^\/(erp|api|uploads|seed|brand|_next|sitemap\.xml|robots\.txt|ic
 
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+  // Search engine ownership files (uploaded in ERP > SEO & go-live) live at the site root.
+  const file = pathname.slice(1);
+  if (VERIFY_FILE_RE.test(file)) {
+    const url = req.nextUrl.clone();
+    url.pathname = `/api/site-verification/${file}`;
+    return NextResponse.rewrite(url);
+  }
   if (BYPASS.test(pathname) || /\.[a-z0-9]{2,5}$/i.test(pathname)) return NextResponse.next();
 
   if (pathname === '/bn' || pathname.startsWith('/bn/')) {

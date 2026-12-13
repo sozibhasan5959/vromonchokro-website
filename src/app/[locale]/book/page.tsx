@@ -6,6 +6,7 @@ import { isLocale, lp } from '@/lib/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { listBookables } from '@/lib/server/bookings';
 import { publicMethods } from '@/lib/server/payments';
+import { paySettings } from '@/lib/server/booking-pay';
 import { BookingForm } from '@/components/site/BookingForm';
 
 export const dynamic = 'force-dynamic';
@@ -32,7 +33,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
           <p className="inline-flex items-center gap-2 rounded-full bg-ember-50 px-3 py-1 text-sm font-semibold text-ember-700"><CalendarCheck2 aria-hidden className="size-4" />{t.bookNow}</p>
           <h1 className="mb-6 mt-3 font-display text-3xl font-bold text-forest-950">{locale === 'en' ? 'Book your trip' : 'আপনার ট্যুর বুক করুন'}</h1>
           <BookingForm locale={locale} t={t} options={options.map((o) => ({ key: o.key, type: o.type, title: o.title, price: o.price, currency: o.currency }))}
-            methods={methods.map((m) => ({ code: m.code, title: m.title }))}
+            methods={methods} payMode={paySettings(settings.booking).atBooking} advancePercent={paySettings(settings.booking).advancePercent}
             defaults={{ item: firstParam(sp.item), date: firstParam(sp.date), adults: firstParam(sp.pax) }} />
         </section>
         <aside className="space-y-4">

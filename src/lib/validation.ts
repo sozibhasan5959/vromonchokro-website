@@ -87,8 +87,16 @@ export const bookingSchema = z.object({
   preferred_payment: z.string().trim().max(30).optional(),
   message: z.string().trim().max(3000).optional(),
   locale: z.enum(['bn', 'en']).default('en'),
+  pay_method: z.string().trim().max(30).optional(),
+  pay_amount: z.union([z.literal(''), z.coerce.number().positive().max(10_000_000)]).optional(),
+  trx_id: z.string().trim().max(80).optional(),
+  sender: z.string().trim().max(60).optional(),
   ...antiSpam,
 }).superRefine((d, ctx) => {
+  if (d.pay_method) {
+    if (!d.pay_amount) ctx.addIssue({ code: 'custom', path: ['pay_amount'], message: 'required' });
+    if (!d.trx_id || d.trx_id.length < 4) ctx.addIssue({ code: 'custom', path: ['trx_id'], message: 'required' });
+  }
   if (!d.item && !d.destination) ctx.addIssue({ code: 'custom', path: ['item'], message: 'required' });
   if (d.check_in && d.check_out && d.check_out < d.check_in) ctx.addIssue({ code: 'custom', path: ['check_out'], message: 'checkOutBeforeIn' });
 });

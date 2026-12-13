@@ -308,6 +308,7 @@ export const RESOURCES: Resource[] = [
     list: [{ col: 'label_bn', label: 'Label' }, { col: 'url', label: 'Link' }, { col: 'location', label: 'Location' }, { col: 'is_visible', label: 'Visible', kind: 'bool' }],
     fields: [
       { name: 'label', label: 'Label', type: 'text', i18n: true, required: true, max: 120 },
+      { name: 'badge', label: 'Small badge next to the label', type: 'text', i18n: true, max: 20, help: 'Optional, e.g. DEALS or NEW. Leave empty for none.' },
       { name: 'url', label: 'Link', type: 'url', required: true, max: 500, help: 'Site path like /tours (the language prefix is added automatically) or a full URL' },
       { name: 'location', label: 'Location', type: 'select', group: 'side', default: 'header', options: [{ value: 'header', label: 'Header' }, { value: 'footer_explore', label: 'Footer: Explore' }, { value: 'footer_company', label: 'Footer: Company' }, { value: 'footer_legal', label: 'Footer: Legal' }] },
       { name: 'parent_id', label: 'Parent (header dropdowns)', type: 'relation', group: 'side', relation: { table: 'menu_items', label: 'label_en', where: "location = 'header' AND parent_id IS NULL" } },

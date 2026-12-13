@@ -61,3 +61,9 @@ ERP > Homepage > **Reviews & testimonials**: set Source (Google or Facebook) and
 ## 8. Logo intro
 
 ERP > Settings > **Logo intro**: every page load or refresh (default), once per visit, or never. Moving between pages inside the site never replays it.
+
+## 9. Header menu (BookingPaper order)
+
+Import `database/migrations/007_header_menu.sql` after 006. It rebuilds the header menu once as Home, Destinations, Packages (dropdown: all, domestic, international, off-beat, group events), Ships, Resorts, Visa, Offers (with a DEALS badge), Gallery, About, Contact, and adds a "badge" field to menu items. Blog stays in the footer. Re-running it does not touch a menu you have since edited. The top bar now has an Admin Portal link, and the header button is "Book a Trip" (opens /book) with "My booking" (booking tracker) beside it on wide screens. The full menu shows on screens 1280px and wider; smaller screens use the menu button.
+
+The new `/gallery` page shows every published item from ERP > Gallery & reels: videos and reels first, then photos (click to zoom), with album filters when there is more than one album.

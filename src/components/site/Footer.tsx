@@ -16,7 +16,7 @@ export function Footer({ locale, t, menu, business, social, footer }: Props) {
         <ul className="mt-4 space-y-2.5">
           {menu[key].map((m) => (
             <li key={m.id}>
-              <Link prefetch={false} href={lp(locale, m.url)} className="text-white/80 hover:text-white">{pick(m, 'label', locale)}</Link>
+              <Link prefetch={false} href={lp(locale, m.url)} className="inline-flex items-center gap-2 text-white/80 hover:text-white">{pick(m, 'badge', locale) ? <span className="rounded bg-ember-600 px-1.5 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider text-white">{pick(m, 'badge', locale)}</span> : null}{pick(m, 'label', locale)}</Link>
             </li>
           ))}
         </ul>

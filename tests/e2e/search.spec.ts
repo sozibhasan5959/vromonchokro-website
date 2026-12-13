@@ -14,8 +14,8 @@ base('brand intro plays on every full page load, never on in-site navigation, an
   await expect(intro.locator('.vc-walk-gloss')).toHaveCount(1);
   await expect(intro).toBeHidden({ timeout: 5000 });
   // Moving inside the site does not replay it.
-  await page.locator('header').getByRole('link', { name: 'ব্লগ' }).first().click();
-  await expect(page).toHaveURL(/\/bn\/blog/);
+  await page.locator('header').getByRole('link', { name: 'গ্যালারি' }).first().click();
+  await expect(page).toHaveURL(/\/bn\/gallery/);
   await expect(intro).toBeHidden();
 });
 

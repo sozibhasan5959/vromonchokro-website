@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 function toNav(items: Row[] | undefined, locale: Locale): NavItem[] {
-  return (items || []).map((m) => ({ id: m.id, label: pick(m, 'label', locale), url: m.url, newTab: !!m.open_new_tab, children: toNav(m.children, locale) }));
+  return (items || []).map((m) => ({ id: m.id, label: pick(m, 'label', locale), badge: pick(m, 'badge', locale) || undefined, url: m.url, newTab: !!m.open_new_tab, children: toNav(m.children, locale) }));
 }
 
 export default async function SiteLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
@@ -63,7 +63,7 @@ export default async function SiteLayout({ children, params }: { children: React
           email={b.email || ''}
           brand={pick(b, 'name', locale)}
           announcement={ann}
-          labels={{ menu: t.menu, close: t.close, planTrip: t.planTrip, call: t.call, whatsapp: t.whatsapp, language: t.language, languageCode: t.languageCode, skip: t.skip }}
+          labels={{ menu: t.menu, close: t.close, planTrip: t.bookATrip, track: t.myBooking, admin: t.adminPortal, call: t.call, whatsapp: t.whatsapp, language: t.language, languageCode: t.languageCode, skip: t.skip }}
         />
         <main id="main">{children}</main>
         <Footer locale={locale} t={t} menu={menu} business={b} social={s.social || {}} footer={s.footer || {}} />

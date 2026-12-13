@@ -26,7 +26,7 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
 
   test('header links to the offers page, which shows the code and books with it', async ({ page }) => {
     await page.goto('/');
-    await page.locator('header').getByRole('link', { name: 'Offers', exact: true }).first().click();
+    await page.locator('header').getByRole('link', { name: /^Offers/ }).first().click();
     await page.waitForURL(/\/offers$/);
     const card = page.locator('[data-testid="offer-card"], [data-testid="offer-campaign"]').filter({ hasText: CODE });
     await expect(card).toBeVisible();
@@ -183,4 +183,20 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
     await expect(page.locator('nav').getByRole('link', { name: 'Guest memories' })).toBeVisible();
     await ctx.close();
   });
+});
+
+test('header menu follows the BookingPaper order with a DEALS badge, gallery and Book a Trip', async ({ page }) => {
+  await page.goto('/destinations');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const labels = (await nav.locator(':scope > ul > li').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
+  expect(labels).toEqual(['Home', 'Destinations', 'Packages', 'Ships', 'Resorts', 'Visa', 'Offers DEALS', 'Gallery', 'About', 'Contact']);
+  await expect(nav.getByRole('link', { name: 'Destinations' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('header').getByRole('link', { name: 'Book a Trip' })).toHaveAttribute('href', '/book');
+  await expect(page.getByRole('link', { name: 'Admin Portal' })).toHaveAttribute('href', '/erp/login');
+
+  await nav.getByRole('link', { name: 'Gallery' }).click();
+  await page.waitForURL(/\/gallery$/);
+  await expect(page.getByTestId('gallery-photos').locator('[data-zoom]').first()).toBeVisible();
+  await page.getByTestId('gallery-photos').locator('[data-zoom]').first().click();
+  await expect(page.locator('dialog[data-lightbox][open]')).toBeVisible();
 });

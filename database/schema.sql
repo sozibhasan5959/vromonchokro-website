@@ -431,6 +431,8 @@ CREATE TABLE IF NOT EXISTS menu_items (
   parent_id INT UNSIGNED NULL,
   label_bn VARCHAR(120) NOT NULL,
   label_en VARCHAR(120) NULL,
+  badge_bn VARCHAR(20) NULL,
+  badge_en VARCHAR(20) NULL,
   url VARCHAR(500) NOT NULL,
   sort_order INT NOT NULL DEFAULT 0,
   is_visible TINYINT(1) NOT NULL DEFAULT 1,

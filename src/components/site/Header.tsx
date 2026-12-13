@@ -4,11 +4,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Menu, Phone, X, MessageCircle, Mail, Globe } from 'lucide-react';
+import { ChevronDown, Menu, Phone, X, MessageCircle, Mail, Globe, ShieldCheck, UserRound } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { lp, type Locale } from '@/lib/i18n';
 
-export type NavItem = { id: number; label: string; url: string; newTab?: boolean; children: NavItem[] };
+export type NavItem = { id: number; label: string; badge?: string; url: string; newTab?: boolean; children: NavItem[] };
 
 type Props = {
   locale: Locale;
@@ -18,12 +18,17 @@ type Props = {
   email?: string;
   brand: string;
   announcement?: { text: string; url?: string } | null;
-  labels: { menu: string; close: string; planTrip: string; call: string; whatsapp: string; language: string; languageCode: string; skip: string };
+  labels: { menu: string; close: string; planTrip: string; track: string; admin: string; call: string; whatsapp: string; language: string; languageCode: string; skip: string };
 };
 
 function switchLocalePath(pathname: string, to: Locale): string {
   const neutral = pathname === '/bn' ? '/' : pathname.startsWith('/bn/') ? pathname.slice(3) : pathname;
   return lp(to, neutral);
+}
+
+function Badge({ text }: { text?: string }) {
+  if (!text) return null;
+  return <span className="ml-1.5 rounded bg-ember-600 px-1.5 py-[3px] text-[0.58rem] font-bold uppercase leading-none tracking-wider text-white">{text}</span>;
 }
 
 export function Header({ locale, items, phone, whatsapp, email, brand, announcement, labels }: Props) {
@@ -83,6 +88,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
           <div className="flex shrink-0 items-center gap-4">
             {phone ? <a href={`tel:${phone}`} className="hidden items-center gap-1.5 font-semibold text-white hover:text-forest-200 md:flex"><Phone aria-hidden className="size-3.5 text-forest-200" />{phone}</a> : null}
             {email ? <a href={`mailto:${email}`} className="hidden items-center gap-1.5 hover:text-white lg:flex"><Mail aria-hidden className="size-3.5 text-forest-200" />{email}</a> : null}
+            <a href="/erp/login" rel="nofollow" className="hidden items-center gap-1.5 border-l border-white/15 pl-4 font-medium hover:text-white lg:flex"><ShieldCheck aria-hidden className="size-3.5 text-forest-200" />{labels.admin}</a>
             <Link href={switchLocalePath(pathname, other)} hrefLang={other} lang={other} className="flex items-center gap-1.5 font-medium hover:text-white" prefetch={false}>
               <Globe aria-hidden className="size-3.5 text-forest-200" />{labels.language}
             </Link>
@@ -96,7 +102,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
             <Image src="/brand/logo-white.png" alt={brand} width={180} height={76} priority className="h-9 w-auto lg:h-10" />
           </Link>
 
-          <nav aria-label="Main" className="ml-auto hidden lg:block">
+          <nav aria-label="Main" className="mx-auto hidden xl:block">
             <ul className="flex items-center">
               {items.map((item) => (
                 <li key={item.id} className="group relative">
@@ -106,9 +112,9 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
                         type="button"
                         aria-expanded={openSub === item.id}
                         onClick={() => setOpenSub(openSub === item.id ? null : item.id)}
-                        className={cn('flex items-center gap-1 px-3 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-800', item.children.some((c) => isActive(c.url)) && 'text-forest-800')}
+                        className={cn('flex items-center gap-1 whitespace-nowrap px-2.5 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-800 2xl:px-3.5', (isActive(item.url) || item.children.some((c) => isActive(c.url))) && 'text-forest-800')}
                       >
-                        {item.label}
+                        {item.label}<Badge text={item.badge} />
                         <ChevronDown aria-hidden className="size-4 transition-transform group-hover:rotate-180" />
                       </button>
                       <ul
@@ -131,9 +137,10 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
                     <Link
                       href={lp(locale, item.url)}
                       aria-current={isActive(item.url) ? 'page' : undefined}
-                      className={cn('relative block px-3 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-800', isActive(item.url) && 'text-forest-800 after:absolute after:inset-x-3 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-ember-600')}
+                      target={item.newTab ? '_blank' : undefined}
+                      className={cn('relative flex items-center whitespace-nowrap px-2.5 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-800 2xl:px-3.5', isActive(item.url) && 'text-forest-800 after:absolute after:inset-x-2.5 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-forest-700 2xl:after:inset-x-3.5')}
                     >
-                      {item.label}
+                      {item.label}<Badge text={item.badge} />
                     </Link>
                   )}
                 </li>
@@ -141,8 +148,11 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
             </ul>
           </nav>
 
-          <div className="ml-auto flex items-center gap-2 lg:ml-3">
-            <Link prefetch={false} href={lp(locale, '/plan-trip')} className="hidden rounded-lg bg-ember-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-ember-700 sm:block">
+          <div className="ml-auto flex items-center gap-2 xl:ml-0">
+            <Link prefetch={false} href={lp(locale, '/booking/track')} className="hidden items-center gap-1.5 whitespace-nowrap px-2 py-2 text-[0.92rem] font-medium text-ink-700 hover:text-forest-800 2xl:flex">
+              <UserRound aria-hidden className="size-4" />{labels.track}
+            </Link>
+            <Link prefetch={false} href={lp(locale, '/book')} className="hidden whitespace-nowrap rounded-lg bg-ember-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-ember-700 sm:block">
               {labels.planTrip}
             </Link>
             <button
@@ -151,7 +161,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
               onClick={() => { setPanelTop(Math.round(headerRef.current?.getBoundingClientRect().bottom ?? 104)); setOpen(!open); }}
               aria-expanded={open}
               aria-controls="mobile-nav"
-              className="grid size-11 place-items-center rounded-lg text-ink-900 hover:bg-sand-100 lg:hidden"
+              className="grid size-11 place-items-center rounded-lg text-ink-900 hover:bg-sand-100 xl:hidden"
             >
               {open ? <X aria-hidden className="size-6" /> : <Menu aria-hidden className="size-6" />}
               <span className="sr-only">{open ? labels.close : labels.menu}</span>
@@ -160,7 +170,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
         </div>
 
         {/* Mobile navigation */}
-        <div id="mobile-nav" hidden={!open} style={{ top: panelTop }} className="fixed inset-x-0 bottom-0 overflow-y-auto bg-white lg:hidden">
+        <div id="mobile-nav" hidden={!open} style={{ top: panelTop }} className="fixed inset-x-0 bottom-0 overflow-y-auto bg-white xl:hidden">
           <nav aria-label="Mobile" className="container-x py-4">
             <ul className="divide-y divide-sand-200">
               {items.map((item) => (
@@ -168,7 +178,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
                   {item.children.length ? (
                     <details className="group">
                       <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-lg font-semibold text-ink-900">
-                        {item.label}
+                        <span className="flex items-center">{item.label}<Badge text={item.badge} /></span>
                         <ChevronDown aria-hidden className="size-5 transition-transform group-open:rotate-180" />
                       </summary>
                       <ul className="pb-3 pl-4">
@@ -180,15 +190,16 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
                       </ul>
                     </details>
                   ) : (
-                    <Link prefetch={false} href={lp(locale, item.url)} aria-current={isActive(item.url) ? 'page' : undefined} className={cn('block py-4 text-lg font-semibold text-ink-900', isActive(item.url) && 'text-forest-800')}>
-                      {item.label}
+                    <Link prefetch={false} href={lp(locale, item.url)} aria-current={isActive(item.url) ? 'page' : undefined} className={cn('flex items-center py-4 text-lg font-semibold text-ink-900', isActive(item.url) && 'text-forest-800')}>
+                      {item.label}<Badge text={item.badge} />
                     </Link>
                   )}
                 </li>
               ))}
             </ul>
             <div className="mt-6 grid gap-3">
-              <Link prefetch={false} href={lp(locale, '/plan-trip')} className="rounded-lg bg-ember-600 px-4 py-3 text-center font-semibold text-white">{labels.planTrip}</Link>
+              <Link prefetch={false} href={lp(locale, '/book')} className="rounded-lg bg-ember-600 px-4 py-3 text-center font-semibold text-white">{labels.planTrip}</Link>
+              <Link prefetch={false} href={lp(locale, '/booking/track')} className="flex items-center justify-center gap-2 rounded-xl border border-sand-200 py-3 font-semibold text-ink-900"><UserRound aria-hidden className="size-4" />{labels.track}</Link>
               <div className="grid grid-cols-2 gap-3">
                 <a href={`tel:${phone}`} className="flex items-center justify-center gap-2 rounded-xl border border-sand-200 py-3 font-semibold text-ink-900"><Phone aria-hidden className="size-4" />{labels.call}</a>
                 <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl border border-sand-200 py-3 font-semibold text-ink-900"><MessageCircle aria-hidden className="size-4" />{labels.whatsapp}</a>

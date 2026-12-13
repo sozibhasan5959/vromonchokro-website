@@ -4,7 +4,7 @@ import { siteUrl } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
-const STATIC = ['/', '/tours', '/domestic-tours', '/international-tours', '/offbeat-tours', '/events', '/visa', '/resorts', '/houseboats', '/blog', '/destinations', '/about', '/contact', '/faq', '/plan-trip', '/privacy-policy', '/terms', '/book', '/offers', '/memories'];
+const STATIC = ['/', '/tours', '/domestic-tours', '/international-tours', '/offbeat-tours', '/events', '/visa', '/resorts', '/houseboats', '/blog', '/destinations', '/about', '/contact', '/faq', '/plan-trip', '/privacy-policy', '/terms', '/book', '/offers', '/memories', '/gallery'];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const s = await getSettings();

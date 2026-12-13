@@ -18,7 +18,7 @@ for (const width of WIDTHS) {
 
     test('navigation is usable', async ({ page }) => {
       await page.goto('/bn');
-      if (width < 1024) {
+      if (width < 1280) { // the full menu shows from 1280px (xl)
         const btn = page.getByRole('button', { name: 'মেনু' });
         await btn.click();
         await expect(page.getByRole('navigation', { name: 'Mobile' })).toBeVisible();

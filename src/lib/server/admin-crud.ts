@@ -106,6 +106,10 @@ function coerce(f: Field, col: string, raw: unknown, errors: Record<string, stri
       const v = String(raw).trim();
       return v.length <= (f.max ?? 500) && isPathOrUrl(v) ? v : fail('Use a path starting with / or a full http(s) URL');
     }
+    case 'video': {
+      const v = String(raw).trim();
+      return v.length <= (f.max ?? 500) && (/^\/uploads\/[^\s<>"']+$/.test(v) || /^https:\/\/[^\s<>"']+$/.test(v)) ? v : fail('Pick a video from the library or paste an https:// link');
+    }
     case 'image': {
       const v = String(raw).trim();
       return isImageRef(v) ? v : fail('Pick an image from the media library or paste an https URL');
@@ -140,6 +144,17 @@ export function validate(r: Resource, input: Row) {
   }
   if (data.status === 'scheduled' && !data.publish_at && !('publish_at' in errors)) errors.publish_at = 'Set a publish time for scheduled content';
   if (data.end_at && data.start_at && data.end_at < data.start_at) errors.end_at = 'End must be after start';
+  if (r.table === 'offers') {
+    if (typeof data.promo_code === 'string') {
+      data.promo_code = data.promo_code.toUpperCase().replace(/\s+/g, '');
+      if (!/^[A-Z0-9-]{3,40}$/.test(data.promo_code)) errors.promo_code = '3-40 capital letters, numbers or hyphens';
+    }
+    if (data.discount_type === 'percent' && Number(data.discount_value) > 100) errors.discount_value = 'At most 100%';
+    if (data.discount_type && data.discount_type !== 'none' && !(Number(data.discount_value) > 0)) errors.discount_value = 'Enter the discount';
+    if (data.valid_from && data.valid_until && data.valid_until < data.valid_from) errors.valid_until = 'Must be on or after the start date';
+    if (data.usage_limit !== undefined && data.usage_limit !== null && data.usage_limit < 1) errors.usage_limit = 'At least 1, or leave empty';
+  }
+  if (r.table === 'expenses' && typeof data.invoice_no === 'string') data.invoice_no = data.invoice_no.toUpperCase();
   if (data.rating !== undefined && data.rating !== null && (data.rating < 1 || data.rating > 5)) errors.rating = '1 to 5';
   return { data, errors };
 }
@@ -163,7 +178,7 @@ async function withAudit(r: Resource, data: Row, userId: number, isCreate: boole
 function dupMessage(err: any): HttpError | null {
   if (err?.code === 'ER_DUP_ENTRY') {
     const key = /for key '(?:[^.]+\.)?([^']+)'/.exec(err.sqlMessage || '')?.[1] || '';
-    const field = key.includes('slug') ? 'slug' : key.includes('page_key') ? 'page_key' : key.includes('from_path') ? 'from_path' : key;
+    const field = key.includes('code') ? 'promo_code' : key.includes('slug') ? 'slug' : key.includes('page_key') ? 'page_key' : key.includes('from_path') ? 'from_path' : key;
     return new HttpError(409, 'This value is already used', { [field]: 'Already used by another item' });
   }
   return null;

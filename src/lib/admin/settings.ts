@@ -106,6 +106,24 @@ export const SETTING_GROUPS: SettingGroup[] = [
     ],
   },
   {
+    key: 'media', label: 'Media & Cloudinary', description: 'Where uploaded photos and videos are stored. With Cloudinary on, files go from your browser straight to Cloudinary: no disk space, bandwidth or CPU used on this hosting, and images are resized on Cloudinary\'s CDN.',
+    fields: [
+      { key: 'cloudinary_cloud_name', label: 'Cloudinary cloud name', type: 'pattern', pattern: '^[A-Za-z0-9_-]{2,60}$', half: true, help: 'Cloudinary Console > Dashboard > "Cloud name".' },
+      { key: 'cloudinary_upload_preset', label: 'Unsigned upload preset', type: 'pattern', pattern: '^[A-Za-z0-9_-]{2,80}$', half: true, help: 'Settings > Upload > Upload presets > Add: Signing mode "Unsigned", folder e.g. vromonchokro. Copy its name here. Never paste the API secret.' },
+      { key: 'use_cloudinary', label: 'Upload new ERP files to Cloudinary', type: 'checkbox' },
+      { key: 'video_max_mb', label: 'Largest video upload (MB)', type: 'pattern', pattern: '^([5-9]|[1-9][0-9]|[12][0-9]{2}|300)$', half: true, help: 'Default 100. Cloudinary free plan allows up to 100 MB per video; paid plans more. Without Cloudinary, the hosting may also limit request size.' },
+      { key: 'memories_enabled', label: 'Let guests submit memories (photos, videos, post links) on /memories', type: 'checkbox' },
+      { key: 'memories_max_photos', label: 'Photos per guest memory', type: 'pattern', pattern: '^([1-9]|1[0-2])$', half: true, help: '1 to 12. Photos are resized to WebP on this server.' },
+      { key: 'memories_video_mb', label: 'Guest video size limit (MB)', type: 'pattern', pattern: '^(0|[1-9]|[1-9][0-9]|100)$', half: true, help: '0 turns off guest video uploads (links still work). Default 50.' },
+    ],
+  },
+  {
+    key: 'appearance', label: 'Logo intro', description: 'The animated logo (hiker walking over the hills, light sweep and birds) shown while a page opens.',
+    fields: [
+      { key: 'intro_mode', label: 'When to show it', type: 'select', half: true, options: [{ v: 'every_load', l: 'Every time a page is opened or refreshed' }, { v: 'session', l: 'Once per visit (first page only)' }, { v: 'off', l: 'Never' }], help: 'Moving between pages inside the site never replays it, so browsing stays fast.' },
+    ],
+  },
+  {
     key: 'stats', label: 'Trust numbers', description: 'Numbers shown on the homepage and About page. Use only figures you can stand behind.',
     list: [{ key: 'value', label: 'Number' }, { key: 'label_bn', label: 'Label (বাংলা)' }, { key: 'label_en', label: 'Label (English)' }],
   },

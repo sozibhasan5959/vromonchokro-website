@@ -11,10 +11,16 @@ import { FaqList, JsonLd } from '@/components/site/misc';
 import { NewsletterForm } from '@/components/site/NewsletterForm';
 import { LightboxScope } from '@/components/site/Lightbox';
 import { Img } from '@/components/site/Img';
+import { OfferCampaign, OfferCard } from '@/components/site/Offers';
+import { MemoryCard } from '@/components/site/Memories';
+import { ReelTile, VideoPlayer } from '@/components/site/VideoPlayer';
+import { ShareBar } from '@/components/site/ShareBar';
+import { parseVideo } from '@/lib/video';
+import { dhakaToday } from '@/lib/dates';
 import { cn } from '@/lib/cn';
 import {
   getHomeSections, getHeroSlides, listDestinations, listEvents, listFaqs, listGallery, listPosts, listProperties,
-  listTestimonials, listTours, listVisas, type Row,
+  listTestimonials, listTours, listVisas, listOffers, listMemories, type Row,
 } from '@/lib/repos/content';
 import { ctx } from '@/lib/page';
 import { digits, lp, pick, type Locale } from '@/lib/i18n';
@@ -293,7 +299,7 @@ function WhyUs({ s, locale, settings }: P & { settings: Row }) {
   );
 }
 
-async function Reels({ s, locale }: P) {
+async function Reels({ s, locale, t }: P) {
   const [reels, photos] = await Promise.all([listGallery('reel', s.max_items), listGallery('photo', s.max_items)]);
   const items = reels.length ? reels : photos.slice(5);
   if (!items.length) return null;
@@ -304,23 +310,107 @@ async function Reels({ s, locale }: P) {
       </div>
       <LightboxScope>
       <ul className="scroll-rail container-x auto-cols-[58%] gap-3 sm:auto-cols-[30%] lg:auto-cols-[calc((100%-4.5rem)/6)]">
-        {items.map((g) => (
-          <li key={g.id} className="relative">
-            {g.video_url ? (
-              <a href={g.video_url} target="_blank" rel="noopener noreferrer" className="group block">
-                <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-xl" />
-                <span className="absolute inset-x-3 bottom-3 text-sm font-medium">{pick(g, 'title', locale)}</span>
-              </a>
-            ) : (
-              <button type="button" data-zoom={g.image} data-zoom-alt={pick(g, 'title', locale)} aria-label={pick(g, 'title', locale) || 'Photo'} className="group block w-full cursor-zoom-in overflow-hidden rounded-md">
-                <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-md" imgClassName="transition-transform duration-700 group-hover:scale-105" />
-              </button>
-            )}
-          </li>
-        ))}
+        {items.map((g) => {
+          const v = parseVideo(g.video_url);
+          return (
+            <li key={g.id} className="relative">
+              {v ? (
+                <ReelTile video={v} poster={g.image} title={pick(g, 'title', locale)} closeLabel={t.close} openLabel={t.openOn} />
+              ) : g.video_url ? (
+                <a href={g.video_url} target="_blank" rel="noopener noreferrer" className="group block">
+                  <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-xl" />
+                  <span className="absolute inset-x-3 bottom-3 text-sm font-medium">{pick(g, 'title', locale)}</span>
+                </a>
+              ) : (
+                <button type="button" data-zoom={g.image} data-zoom-alt={pick(g, 'title', locale)} aria-label={pick(g, 'title', locale) || 'Photo'} className="group block w-full cursor-zoom-in overflow-hidden rounded-md">
+                  <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-md" imgClassName="transition-transform duration-700 group-hover:scale-105" />
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
       </LightboxScope>
     </section>
+  );
+}
+
+function FeaturedVideo({ s, locale, t, base }: P & { base: string }) {
+  const v = parseVideo(s.media_url);
+  if (!v) return null;
+  const title = pick(s, 'heading', locale);
+  return (
+    <section id="featured-video" data-testid="featured-video" className="relative isolate overflow-hidden bg-forest-950 py-16 text-white md:py-24">
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(60%_80%_at_15%_0%,rgba(29,90,68,.55),transparent_70%),radial-gradient(50%_70%_at_100%_100%,rgba(196,30,36,.25),transparent_70%)]" />
+      <div className="container-x">
+        <div className="mb-8 flex flex-col gap-5 md:mb-10 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-ember-500">{t.watchVideo}</p>
+            <h2 className="mt-2 font-display text-3xl font-bold leading-tight md:text-5xl">{title}</h2>
+            {pick(s, 'subheading', locale) ? <p className="mt-3 text-lg text-white/70">{pick(s, 'subheading', locale)}</p> : null}
+          </div>
+          <ShareBar url={`${base}${lp(locale, '/')}#featured-video`} title={title} labels={{ share: t.share, shareOn: t.shareOn, copyLink: t.copyLink, linkCopied: t.linkCopied }} />
+        </div>
+        <VideoPlayer video={v} poster={s.image} title={title} playLabel={t.watchVideo} className={cn('rounded-3xl shadow-[0_30px_80px_-20px_rgba(0,0,0,.7)] ring-1 ring-white/10', v.vertical ? 'mx-auto aspect-[9/16] max-h-[80vh]' : 'aspect-video')} />
+        {pick(s, 'button_label', locale) && s.button_url ? (
+          <div className="mt-8 text-center"><Link href={/^https?:/.test(s.button_url) ? s.button_url : lp(locale, s.button_url)} className="inline-flex items-center gap-2 rounded-md bg-ember-600 px-6 py-3 font-semibold text-white hover:bg-ember-700">{pick(s, 'button_label', locale)}<ArrowRight aria-hidden className="size-4" /></Link></div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+async function OffersBlock({ s, locale, t }: P) {
+  const today = dhakaToday();
+  const offers = await listOffers(today, Math.max(1, s.max_items || 3) + 1);
+  if (!offers.length) return null;
+  const campaign = offers.find((o) => o.is_featured);
+  const cards = offers.filter((o) => o !== campaign).slice(0, Math.max(1, s.max_items || 3));
+  return (
+    <section className="py-16 md:py-24" data-testid="home-offers">
+      <div className="container-x">
+        <SectionHead {...head(s, locale)} kicker={t.offers} />
+        <div className="space-y-8">
+          {campaign ? <OfferCampaign o={campaign} locale={locale} t={t} today={today} /> : null}
+          {cards.length ? <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{cards.map((o) => <li key={o.id} className="flex"><OfferCard o={o} locale={locale} t={t} today={today} /></li>)}</ul> : null}
+        </div>
+        <div className="mt-8 text-center"><Link href={lp(locale, '/offers')} className="inline-flex items-center gap-2 font-semibold text-forest-800 hover:underline">{t.allOffers}<ArrowRight aria-hidden className="size-4" /></Link></div>
+      </div>
+    </section>
+  );
+}
+
+async function MemoriesBlock({ s, locale, t }: P) {
+  const items = await listMemories(Math.max(4, s.max_items || 8));
+  return (
+    <section className="bg-sand-100/60 py-16 md:py-24" data-testid="home-memories">
+      <div className="container-x">
+        <SectionHead {...head(s, locale)} kicker={locale === 'bn' ? 'অতিথিদের চোখে' : 'Through our guests’ eyes'} />
+        {items.length ? (
+          <LightboxScope>
+            <ul className="scroll-rail auto-cols-[78%] gap-4 sm:auto-cols-[42%] lg:auto-cols-[calc((100%-3rem)/4)]">
+              {items.map((m) => <li key={m.id}><MemoryCard m={m} locale={locale} t={t} compact /></li>)}
+            </ul>
+          </LightboxScope>
+        ) : <p className="text-ink-500">{t.noMemories}</p>}
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link href={lp(locale, '/memories#share')} className="inline-flex items-center gap-2 rounded-md bg-ember-600 px-5 py-3 font-semibold text-white hover:bg-ember-700">{t.shareMemory}</Link>
+          {items.length ? <Link href={lp(locale, '/memories')} className="inline-flex items-center gap-2 rounded-md border border-forest-800 px-5 py-3 font-semibold text-forest-900 hover:bg-forest-50">{t.viewAll}<ArrowRight aria-hidden className="size-4" /></Link> : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** "Read on Google / Facebook" link for reviews copied from a public profile (set in the ERP). */
+function ReviewSource({ r, t }: { r: { source?: unknown; source_url?: unknown }; t: P['t'] }) {
+  const url = typeof r.source_url === 'string' && /^https:\/\//.test(r.source_url) ? r.source_url : '';
+  if (!url) return null;
+  const name = r.source === 'google' ? 'Google' : r.source === 'facebook' ? 'Facebook' : (() => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'link'; } })();
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-forest-800 underline-offset-4 hover:underline">
+      {t.readReview.replace('{name}', name)}<span aria-hidden>↗</span>
+    </a>
   );
 }
 
@@ -337,12 +427,14 @@ async function Testimonials({ s, locale, t }: P) {
             <Quote aria-hidden className="size-12 text-ember-500" />
             <blockquote className="mt-4 text-2xl font-medium leading-relaxed text-forest-950 md:text-[2rem]">{pick(lead, 'quote', locale)}</blockquote>
             <figcaption className="mt-6 text-ink-500">— {lead.name || t.guest}{lead.tour_label ? `, ${lead.tour_label}` : ''}</figcaption>
+            <ReviewSource r={lead} t={t} />
           </figure>
           <div className="space-y-8 border-sand-200 lg:border-l lg:pl-10">
             {rest.map((r) => (
               <figure key={r.id}>
                 <blockquote className="text-lg text-ink-700">{pick(r, 'quote', locale)}</blockquote>
                 <figcaption className="mt-2 text-sm text-ink-500">— {r.name || t.guest}{r.tour_label ? `, ${r.tour_label}` : ''}</figcaption>
+                <ReviewSource r={r} t={t} />
               </figure>
             ))}
           </div>
@@ -421,6 +513,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       case 'visa': return <Visa key={s.id} {...p} phone={b.phone_primary || ''} />;
       case 'why_us': return <WhyUs key={s.id} {...p} settings={settings} />;
       case 'reels': return <Reels key={s.id} {...p} />;
+      case 'featured_video': return <FeaturedVideo key={s.id} {...p} base={base} />;
+      case 'offers': return <OffersBlock key={s.id} {...p} />;
+      case 'memories': return <MemoriesBlock key={s.id} {...p} />;
       case 'testimonials': return <Testimonials key={s.id} {...p} />;
       case 'blog': return <Blog key={s.id} {...p} />;
       case 'faq': return <Faq key={s.id} {...p} />;
@@ -443,7 +538,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       ) : null}
       <ServiceStrip locale={locale} />
       {/* Packages lead, as on the reference design; the rest follow the order set in the ERP. */}
-      {[...visible.filter((s) => s.section_key === 'domestic_tours'), ...visible.filter((s) => s.section_key !== 'hero' && s.section_key !== 'domestic_tours')].map(render)}
+      {[...visible.filter((s) => s.section_key === 'featured_video'), ...visible.filter((s) => s.section_key === 'domestic_tours'), ...visible.filter((s) => !['hero', 'domestic_tours', 'featured_video'].includes(s.section_key))].map(render)}
       <JsonLd
         data={{
           '@context': 'https://schema.org',

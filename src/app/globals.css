@@ -151,7 +151,38 @@
 @keyframes vcFadeIn { to { opacity: 1; } }
 @keyframes vcFadeOut { to { opacity: 0; } }
 
+/* Intro extras: gloss sweep over the logo, a soft glow trailing the hiker, and birds. */
+.vc-walk-gloss {
+  position: absolute; left: 0; top: 6px; width: 180px; height: 76px; pointer-events: none;
+  -webkit-mask: url(/brand/logo-white.png) 0 0 / 180px 76px no-repeat; mask: url(/brand/logo-white.png) 0 0 / 180px 76px no-repeat;
+  background: linear-gradient(105deg, transparent 0 34%, rgba(255, 200, 110, .55) 41%, rgba(255, 222, 150, 1) 47%, #fff7e0 50%, rgba(255, 205, 120, 1) 53%, rgba(255, 190, 100, .5) 59%, transparent 66% 100%);
+  filter: drop-shadow(0 0 2px rgba(255, 215, 140, .9));
+  background-size: 300% 100%; background-position: 120% 0; opacity: 0;
+  animation: vcGloss 1.5s cubic-bezier(.45, .05, .35, 1) .45s forwards, vcGloss2 .9s ease-in-out 2s forwards;
+}
+.vc-walk-glow {
+  position: absolute; left: 0; top: 0; width: 60px; height: 60px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 230, 170, .35), rgba(255, 230, 170, 0) 70%);
+  offset-path: path('M-30 51 L24 51 Q40 36 47 32 Q52 36 57 40 Q70 35 84 36 Q93 33 101 32 Q106 36 110 40 Q117 44 123 47 L132 51 L215 51');
+  offset-anchor: 50% 70%; offset-rotate: 0deg; mix-blend-mode: screen;
+  animation: vcWalkIn 1.9s cubic-bezier(.4, 0, .5, 1) forwards, vcFadeOut .5s ease-out 1.8s forwards;
+}
+@keyframes vcGloss { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 1; background-position: -20% 0; } }
+@keyframes vcGloss2 { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 0; background-position: -20% 0; } }
+.vc-birds { position: absolute; left: 0; top: 0; width: 180px; height: 82px; overflow: visible; pointer-events: none; }
+.vc-bird { opacity: 0; transform: translate(calc(var(--bx) - 30px), var(--by)) scale(var(--bs)); animation: vcFly 2.3s cubic-bezier(.3, 0, .6, 1) forwards; }
+.vc-wing { transform-box: fill-box; transform-origin: 50% 100%; animation: vcFlap .36s ease-in-out infinite alternate; }
+@keyframes vcFly {
+  0% { opacity: 0; transform: translate(calc(var(--bx) - 30px), calc(var(--by) + 6px)) scale(var(--bs)); }
+  12% { opacity: .95; }
+  50% { transform: translate(calc(var(--bx) + 85px), calc(var(--by) - 3px)) scale(var(--bs)); }
+  85% { opacity: .9; }
+  100% { opacity: 0; transform: translate(calc(var(--bx) + 215px), calc(var(--by) - 9px)) scale(var(--bs)); }
+}
+@keyframes vcFlap { from { transform: scaleY(1.15); } to { transform: scaleY(.2) translateY(1px); } }
+
 @supports not (offset-path: path('M0 0')) {
+  .vc-walk-glow { display: none; }
   .vc-walker { top: 21px; animation: vcWalkX 3.4s linear infinite; }
   .vc-walk-intro .vc-walker { animation: vcWalkXIn 1.9s ease-in-out forwards, vcFadeOut .35s ease-out 1.85s forwards; }
   @keyframes vcWalkX { from { transform: translateX(-40px); } to { transform: translateX(200px); } }
@@ -159,7 +190,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vc-walker { display: none; }
+  .vc-walker, .vc-birds, .vc-walk-gloss, .vc-walk-glow { display: none; }
   .vc-walk-full { opacity: 1 !important; animation: none !important; }
   .vc-walk-fill { opacity: 0; }
 }

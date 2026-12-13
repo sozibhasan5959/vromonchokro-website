@@ -13,6 +13,11 @@ export default async function globalTeardown() {
   await conn.execute("DELETE FROM bookings WHERE name LIKE 'E2E %'");
   await conn.execute(`UPDATE payment_methods SET is_enabled = 0, config_json = '{"account_no":"","account_type":"Personal"}' WHERE code = 'bkash' AND config_json LIKE '%01700000000%'`);
   await conn.execute("UPDATE users SET is_active = 0, pin_hash = NULL WHERE name LIKE 'E2E Staff %'");
+  // Round 3 tables (migration 006); ignore if not imported.
+  await conn.execute("DELETE FROM offers WHERE promo_code LIKE 'E2E-%'").catch(() => {});
+  await conn.execute("DELETE FROM memories WHERE name LIKE 'E2E %'").catch(() => {});
+  await conn.execute("DELETE FROM expenses WHERE title LIKE 'E2E %'").catch(() => {});
+  await conn.execute("UPDATE home_sections SET media_url = NULL WHERE section_key = 'featured_video' AND media_url LIKE '%aqz-KE-bpKQ%'").catch(() => {});
   await conn.execute("DELETE s FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.name LIKE 'E2E Staff %'");
   await conn.end();
 }

@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Inbox, Mail, Users2, Map, CalendarDays, MapPin, Stamp, Hotel, Ship, Newspaper, Tags, FileText,
   LayoutTemplate, GalleryHorizontal, MessageSquareQuote, HelpCircle, Images, FolderOpen, Menu as MenuIcon, Settings,
-  Search, Rocket, ArrowRightLeft, UserCog, History, DatabaseBackup, KeyRound, LogOut, X, ExternalLink, CalendarCheck, CalendarPlus, Wallet, CreditCard, Type,
+  Search, Rocket, ArrowRightLeft, UserCog, History, DatabaseBackup, KeyRound, LogOut, X, ExternalLink, CalendarCheck, CalendarPlus, Wallet, CreditCard, Type, TicketPercent, Heart, Receipt, Contact,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useAdmin } from './AdminProvider';
@@ -19,6 +19,7 @@ const ICONS = {
   visas: Stamp, resorts: Hotel, houseboats: Ship, blog: Newspaper, 'blog-categories': Tags, pages: FileText, 'home-sections': LayoutTemplate,
   'hero-slides': GalleryHorizontal, testimonials: MessageSquareQuote, faqs: HelpCircle, gallery: Images, media: FolderOpen, menu: MenuIcon,
   settings: Settings, 'page-seo': Search, seo: Rocket, bookings: CalendarCheck, 'new-booking': CalendarPlus, payments: Wallet, 'payment-settings': CreditCard, 'site-text': Type, redirects: ArrowRightLeft, users: UserCog, logs: History, backup: DatabaseBackup, account: KeyRound,
+  offers: TicketPercent, memories: Heart, expenses: Receipt, customers: Contact,
 } as const;
 export type IconKey = keyof typeof ICONS;
 

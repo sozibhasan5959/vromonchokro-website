@@ -34,6 +34,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       (SELECT COUNT(*) FROM booking_payments WHERE status = 'pending') AS pay_pending,
       (SELECT COALESCE(SUM(amount), 0) FROM booking_payments WHERE status = 'verified' AND confirmed_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS collected,
       (SELECT COALESCE(SUM(total - paid_amount), 0) FROM bookings WHERE status IN ('confirmed','completed') AND total > paid_amount) AS due`).catch(() => [null]) : [null];
+  // Expenses ledger (migration 006): month totals for staff who handle money.
+  const [ex] = showBookings && can.verifyPayments(me.role)
+    ? await query<{ spent: string; n: number }>("SELECT COALESCE(SUM(amount), 0) AS spent, COUNT(*) AS n FROM expenses WHERE spent_on >= DATE_FORMAT(NOW(), '%Y-%m-01')").catch(() => [null])
+    : [null];
   const latestBookings = showBookings ? await query<Record<string, any>>('SELECT id, invoice_no, name, phone, item_title, destination, status, payment_status, check_in FROM bookings ORDER BY id DESC LIMIT 6').catch(() => []) : [];
   const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
   const stats = [
@@ -70,6 +74,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <Link key={l} href={h} className="rounded-lg bg-sand-100/70 p-3 hover:bg-sand-100"><p className="font-display text-2xl font-bold text-forest-900">{v}</p><p className="text-xs text-ink-500">{l}</p></Link>
             ))}
           </div>
+          {ex ? (
+            <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3" data-testid="finance-strip">
+              <Link href="/erp/r/expenses" className="rounded-lg border border-ink-100 p-3 hover:bg-sand-100/60"><p className="font-display text-xl font-bold text-ember-700">{tk(ex.spent)}</p><p className="text-xs text-ink-500">Expenses this month ({ex.n})</p></Link>
+              <div className="rounded-lg border border-ink-100 p-3"><p className={`font-display text-xl font-bold ${Number(bk.collected) - Number(ex.spent) < 0 ? 'text-ember-700' : 'text-forest-900'}`}>{tk(Number(bk.collected) - Number(ex.spent))}</p><p className="text-xs text-ink-500">Collected minus expenses</p></div>
+              <Link href="/erp/r/expenses/new" className="col-span-2 grid place-items-center rounded-lg border border-dashed border-ink-200 p-3 text-sm font-semibold text-forest-800 hover:bg-sand-100/60 md:col-span-1">+ Record an expense</Link>
+            </div>
+          ) : null}
           {latestBookings.length ? (
             <div className="-mx-5 mt-4 overflow-x-auto border-t border-ink-100">
               <table className="w-full min-w-[600px] text-sm"><tbody>

@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import { CImage } from './CImage';
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/cn';
 
@@ -39,7 +39,7 @@ export function HeroSlider({ slides, heading, sub, badge, children }: { slides: 
       <div className="absolute inset-0 -z-20 overflow-hidden">
         {slides.map((s, n) => (
           <div key={s.id} aria-hidden={n !== i} className={cn('absolute inset-0 transition-opacity duration-[1400ms] ease-out', n === i ? 'opacity-100' : 'opacity-0')}>
-            <Image
+            <CImage
               src={s.image}
               alt={n === i ? s.title : ''}
               fill

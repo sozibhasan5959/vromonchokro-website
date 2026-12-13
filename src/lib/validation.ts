@@ -91,6 +91,7 @@ export const bookingSchema = z.object({
   pay_amount: z.union([z.literal(''), z.coerce.number().positive().max(10_000_000)]).optional(),
   trx_id: z.string().trim().max(80).optional(),
   sender: z.string().trim().max(60).optional(),
+  promo_code: z.string().trim().max(40).optional(),
   ...antiSpam,
 }).superRefine((d, ctx) => {
   if (d.pay_method) {

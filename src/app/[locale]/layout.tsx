@@ -54,7 +54,7 @@ export default async function SiteLayout({ children, params }: { children: React
   return (
     <html lang={locale === 'bn' ? 'bn-BD' : 'en'} suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
-        <IntroLoader label={pick(b, 'name', locale)} />
+        <IntroLoader label={pick(b, 'name', locale)} mode={s.appearance?.intro_mode} />
         <Header
           locale={locale}
           items={toNav(menu.header, locale)}

@@ -18,7 +18,7 @@ export const getSettings = cached(async () => {
   for (const r of rows) out[r.setting_key] = parseJson(r.setting_value, {});
   return out as {
     business: Row; social: Row; seo: Row; stats: { value: string; label_bn: string; label_en: string }[];
-    announcement: Row; footer: Row; integrations: Row; invoice?: Row; booking?: Row; ui_text?: { bn?: Record<string, string>; en?: Record<string, string> };
+    announcement: Row; footer: Row; integrations: Row; invoice?: Row; booking?: Row; media?: Row; appearance?: Row; ui_text?: { bn?: Record<string, string>; en?: Record<string, string> };
   };
 }, 'settings');
 
@@ -214,3 +214,25 @@ export const sitemapEntries = cached(async () => {
   ]);
   return { tours, events, visas, props, posts, dests };
 }, 'sitemap');
+
+// ---------------------------------------------------------------- offers & memories
+/** Live offers: published, started and not ended (Bangladesh date passed in so the cache key changes daily). */
+export const listOffers = cached(
+  async (today: string, limit?: number) =>
+    query<Row>(
+      `SELECT * FROM offers WHERE ${PUBLISHED} AND (valid_from IS NULL OR valid_from <= ?) AND (valid_until IS NULL OR valid_until >= ?)
+         AND (usage_limit IS NULL OR used_count < usage_limit)
+       ORDER BY is_featured DESC, sort_order, id DESC${limit ? ` LIMIT ${Math.min(50, Math.floor(limit))}` : ''}`,
+      [today, today],
+    ).catch(() => [] as Row[]),
+  'offers',
+);
+
+export const listMemories = cached(
+  async (limit: number = 60) =>
+    query<Row>(
+      `SELECT id, name, location, trip, story, media_json, social_url, is_featured, created_at FROM memories
+        WHERE status = 'approved' ORDER BY is_featured DESC, sort_order, id DESC LIMIT ${Math.min(200, Math.max(1, Math.floor(Number(limit) || 60)))}`,
+    ).catch(() => [] as Row[]),
+  'memories',
+);

@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import { CImage } from './CImage';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 
@@ -42,7 +42,7 @@ export function LightboxDialog({ shots, index, onIndex }: { shots: Shot[]; index
       {shot ? (
         <div className="relative flex h-full items-center justify-center p-4 md:p-12" onClick={(e) => { if (e.target === e.currentTarget) onIndex(null); }}>
           <div className="relative h-full w-full">
-            <Image src={shot.src} alt={shot.alt} fill sizes="100vw" className="object-contain" />
+            <CImage src={shot.src} alt={shot.alt} fill sizes="100vw" className="object-contain" />
           </div>
           <button type="button" onClick={() => onIndex(null)} className="absolute right-4 top-4 grid size-11 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20"><X aria-hidden /><span className="sr-only">Close</span></button>
           {count > 1 ? (

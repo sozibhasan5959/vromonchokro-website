@@ -1,15 +1,17 @@
 import { LogoWalker } from './LogoWalker';
 
 /**
- * Brand intro shown once per browser session on the first page a visitor opens.
+ * Brand intro shown while a page loads: on every full page load / refresh (default), once per visit,
+ * or never (Settings > Logo intro). Moving between pages inside the site never replays it.
  * The page underneath is already server-rendered, so this never delays content or SEO:
  * it is an overlay that fades out after ~2.5s via CSS alone (no JS needed), can be
  * skipped with a click or Escape, and is skipped entirely for reduced-motion users.
  * The inline script runs before paint and hides it on later page views.
  */
-const SCRIPT = `(function(){var d=document.documentElement;try{if(sessionStorage.getItem('vc-intro')){d.classList.add('vc-intro-seen');return}sessionStorage.setItem('vc-intro','1')}catch(e){}var el=document.getElementById('vc-intro');if(!el)return;function done(){d.classList.add('vc-intro-seen');removeEventListener('keydown',k)}function k(e){if(e.key==='Escape')done()}el.addEventListener('click',done);addEventListener('keydown',k);setTimeout(done,3100)})();`;
+const script = (mode: string) => `(function(){var d=document.documentElement;try{if(sessionStorage.getItem('vc-intro-off')||(${mode === 'session' ? 'true' : 'false'}&&sessionStorage.getItem('vc-intro'))){d.classList.add('vc-intro-seen');return}sessionStorage.setItem('vc-intro','1')}catch(e){}var el=document.getElementById('vc-intro');if(!el)return;function done(){d.classList.add('vc-intro-seen');removeEventListener('keydown',k)}function k(e){if(e.key==='Escape')done()}el.addEventListener('click',done);addEventListener('keydown',k);setTimeout(done,3100)})();`;
 
-export function IntroLoader({ label }: { label: string }) {
+export function IntroLoader({ label, mode = 'every_load' }: { label: string; mode?: string }) {
+  if (mode === 'off') return null;
   return (
     <>
       <div id="vc-intro" className="vc-intro" aria-hidden="true">
@@ -21,7 +23,7 @@ export function IntroLoader({ label }: { label: string }) {
           <p className="sr-only">{label}</p>
         </div>
       </div>
-      <script dangerouslySetInnerHTML={{ __html: SCRIPT }} />
+      <script dangerouslySetInnerHTML={{ __html: script(mode) }} />
     </>
   );
 }

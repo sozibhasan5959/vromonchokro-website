@@ -58,9 +58,11 @@ const USAGE: [string, string[]][] = [
   ['destinations', ['cover_image', 'og_image']],
   ['blog_posts', ['cover_image', 'og_image', 'content_bn', 'content_en']],
   ['hero_slides', ['image']],
-  ['gallery_items', ['image']],
+  ['gallery_items', ['image', 'video_url']],
+  ['offers', ['image']],
+  ['memories', ['media_json']],
   ['testimonials', ['photo']],
-  ['home_sections', ['image']],
+  ['home_sections', ['image', 'media_url']],
   ['pages', ['content_bn', 'content_en']],
   ['settings', ['setting_value']],
 ];
@@ -68,7 +70,7 @@ const USAGE: [string, string[]][] = [
 export async function findUsage(publicPath: string) {
   const hits: string[] = [];
   for (const [table, cols] of USAGE) {
-    const rows = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE ${cols.map((c) => `${c} LIKE ?`).join(' OR ')}`, cols.map(() => `%${publicPath}%`));
+    const rows = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE ${cols.map((c) => `${c} LIKE ?`).join(' OR ')}`, cols.map(() => `%${publicPath}%`)).catch(() => [{ n: 0 }]);
     if (Number(rows[0].n)) hits.push(`${table} (${rows[0].n})`);
   }
   return hits;

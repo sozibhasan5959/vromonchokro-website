@@ -3,7 +3,7 @@
 
 export type FieldType =
   | 'text' | 'textarea' | 'richtext' | 'number' | 'money' | 'select' | 'checkbox'
-  | 'datetime' | 'date' | 'image' | 'gallery' | 'slug' | 'lines' | 'repeater' | 'relation' | 'url';
+  | 'datetime' | 'date' | 'image' | 'gallery' | 'slug' | 'lines' | 'repeater' | 'relation' | 'url' | 'video';
 
 export type Field = {
   name: string;            // column name; for i18n fields the base name (columns name_bn / name_en)
@@ -32,7 +32,7 @@ export type Resource = {
   sortable?: boolean;      // has sort_order with drag/up-down reorder
   hasStatus?: boolean;
   publicPath?: (row: Record<string, any>) => string | null;
-  perm?: 'manageContent' | 'manageSettings';
+  perm?: 'manageContent' | 'manageSettings' | 'verifyPayments';
   filters?: { col: string; label: string; options: { value: string; label: string }[] }[];
   canCreate?: boolean;
   canDelete?: boolean;
@@ -57,6 +57,11 @@ const SEO: Field[] = [
 ];
 const CURRENCY: Field = { name: 'currency', label: 'Currency', type: 'select', group: 'side', default: 'BDT', options: [{ value: 'BDT', label: 'BDT (৳)' }, { value: 'USD', label: 'USD ($)' }] };
 const DEST: Field = { name: 'destination_id', label: 'Destination', type: 'relation', group: 'side', relation: { table: 'destinations', label: 'name_en' } };
+const EXPENSE_CATEGORIES = [
+  { value: 'supplier', label: 'Supplier / operator' }, { value: 'hotel', label: 'Hotel / resort' }, { value: 'transport', label: 'Transport / ship' },
+  { value: 'food', label: 'Food' }, { value: 'guide', label: 'Guide' }, { value: 'visa', label: 'Visa / embassy' }, { value: 'marketing', label: 'Marketing / ads' },
+  { value: 'salary', label: 'Salary' }, { value: 'office', label: 'Office / rent / bills' }, { value: 'refund', label: 'Refund to customer' }, { value: 'other', label: 'Other' },
+];
 const STATUS_FILTER = { col: 'status', label: 'Status', options: STATUS.options! };
 const LIST_STATUS = { col: 'status', label: 'Status', kind: 'status' as const };
 
@@ -173,6 +178,46 @@ export const RESOURCES: Resource[] = [
     ],
   })),
   {
+    key: 'offers', table: 'offers', label: 'Offers & promo codes', singular: 'Offer', orderBy: 'is_featured DESC, sort_order, id DESC', sortable: true, hasStatus: true,
+    publicPath: () => '/offers', search: ['title_bn', 'title_en', 'promo_code'], filters: [STATUS_FILTER],
+    list: [{ col: 'image', label: '', kind: 'image' }, { col: 'title_bn', label: 'Offer' }, { col: 'promo_code', label: 'Code' }, { col: 'valid_until', label: 'Valid until', kind: 'date' }, { col: 'used_count', label: 'Used' }, { col: 'is_featured', label: 'Campaign', kind: 'bool' }, LIST_STATUS],
+    fields: [
+      { name: 'title', label: 'Offer title', type: 'text', i18n: true, required: true, max: 255, help: 'e.g. Tourism fair: 20% off all Sundarban cruises' },
+      { name: 'subtitle', label: 'One-line summary', type: 'text', i18n: true, max: 500 },
+      { name: 'details', label: 'Details and conditions', type: 'textarea', i18n: true },
+      { name: 'badge', label: 'Badge on the card', type: 'text', i18n: true, max: 60, help: 'Short, e.g. 20% OFF or ৳2,000 ছাড়' },
+      { name: 'link_url', label: 'Button link', type: 'url', max: 500, help: 'Where "View offer" goes, e.g. /tours/sundarban-tour. Empty = booking page with the code filled in.' },
+      { name: 'image', label: 'Image', type: 'image', group: 'side' },
+      { name: 'promo_code', label: 'Promo code', type: 'text', max: 40, group: 'side', help: 'Capital letters, numbers and hyphens, e.g. FAIR20. Leave empty for an offer without a code.' },
+      { name: 'discount_type', label: 'Discount', type: 'select', group: 'side', default: 'none', options: [{ value: 'none', label: 'No automatic discount' }, { value: 'percent', label: 'Percent (%)' }, { value: 'fixed', label: 'Fixed amount (৳)' }], help: 'Applied to the booking estimate when the customer enters the code. Staff can still change the final price.' },
+      { name: 'discount_value', label: 'Discount value', type: 'money', group: 'side', default: 0 },
+      { name: 'max_discount', label: 'Maximum discount (৳)', type: 'money', group: 'side', help: 'Optional cap for percent discounts' },
+      { name: 'min_amount', label: 'Minimum booking amount (৳)', type: 'money', group: 'side' },
+      { name: 'applies_to', label: 'Applies to', type: 'select', group: 'side', default: 'all', options: [{ value: 'all', label: 'Everything' }, { value: 'tour', label: 'Tour packages' }, { value: 'event', label: 'Events' }, { value: 'property', label: 'Resorts & houseboats' }, { value: 'visa', label: 'Visa services' }] },
+      { name: 'valid_from', label: 'Starts on', type: 'date', group: 'side' },
+      { name: 'valid_until', label: 'Ends on', type: 'date', group: 'side', help: 'The offer hides itself after this day.' },
+      { name: 'usage_limit', label: 'Usage limit', type: 'number', group: 'side', help: 'Optional. The code stops working after this many bookings.' },
+      { name: 'is_featured', label: 'Campaign banner (big banner on Offers page and homepage)', type: 'checkbox', group: 'side' },
+      STATUS, PUBLISH_AT, SORT,
+    ],
+  },
+  {
+    key: 'expenses', table: 'expenses', label: 'Expenses', singular: 'Expense', orderBy: 'spent_on DESC, id DESC', perm: 'verifyPayments', search: ['title', 'paid_to', 'reference', 'invoice_no'],
+    filters: [{ col: 'category', label: 'Category', options: EXPENSE_CATEGORIES }],
+    list: [{ col: 'spent_on', label: 'Date', kind: 'date' }, { col: 'title', label: 'Expense' }, { col: 'category', label: 'Category' }, { col: 'paid_to', label: 'Paid to' }, { col: 'invoice_no', label: 'Booking' }, { col: 'amount', label: 'Amount', kind: 'money' }],
+    fields: [
+      { name: 'title', label: 'What was paid for', type: 'text', required: true, max: 255, help: 'e.g. Cruise ship advance for 10 Feb group' },
+      { name: 'amount', label: 'Amount (৳)', type: 'money', required: true },
+      { name: 'paid_to', label: 'Paid to', type: 'text', max: 160 },
+      { name: 'notes', label: 'Notes', type: 'textarea' },
+      { name: 'spent_on', label: 'Date', type: 'date', required: true, group: 'side' },
+      { name: 'category', label: 'Category', type: 'select', group: 'side', default: 'other', options: EXPENSE_CATEGORIES },
+      { name: 'method', label: 'Paid by', type: 'select', group: 'side', default: 'cash', options: [{ value: 'cash', label: 'Cash' }, { value: 'bkash', label: 'bKash' }, { value: 'nagad', label: 'Nagad' }, { value: 'rocket', label: 'Rocket' }, { value: 'bank', label: 'Bank' }, { value: 'card', label: 'Card' }, { value: 'other', label: 'Other' }] },
+      { name: 'reference', label: 'Receipt / reference no.', type: 'text', max: 120, group: 'side' },
+      { name: 'invoice_no', label: 'Booking invoice (optional)', type: 'text', max: 24, group: 'side', help: 'e.g. VC-2612-00012, to see profit per booking' },
+    ],
+  },
+  {
     key: 'blog', table: 'blog_posts', label: 'Blog posts', singular: 'Blog post', orderBy: 'COALESCE(published_at, created_at) DESC', hasStatus: true,
     publicPath: (r) => `/blog/${r.slug}`, search: ['title_bn', 'title_en', 'slug', 'tags'], filters: [STATUS_FILTER],
     list: [{ col: 'cover_image', label: '', kind: 'image' }, { col: 'title_bn', label: 'Title' }, LIST_STATUS, { col: 'published_at', label: 'Published', kind: 'date' }],
@@ -194,14 +239,16 @@ export const RESOURCES: Resource[] = [
     fields: [{ name: 'name', label: 'Name', type: 'text', i18n: true, required: true, max: 160 }, { name: 'slug', label: 'URL slug', type: 'slug', required: true }, SORT],
   },
   {
-    key: 'testimonials', table: 'testimonials', label: 'Testimonials', singular: 'Testimonial', orderBy: 'sort_order, id', sortable: true, hasStatus: true, filters: [STATUS_FILTER],
+    key: 'testimonials', table: 'testimonials', label: 'Reviews & testimonials', singular: 'Testimonial', orderBy: 'sort_order, id', sortable: true, hasStatus: true, filters: [STATUS_FILTER],
     list: [{ col: 'name', label: 'Name' }, { col: 'quote_bn', label: 'Quote' }, LIST_STATUS],
     fields: [
       { name: 'quote', label: 'Quote', type: 'textarea', i18n: true, required: true },
       { name: 'name', label: 'Guest name', type: 'text', max: 120, help: 'Only publish names the guest agreed to share.' },
       { name: 'location', label: 'Guest location', type: 'text', max: 120 },
       { name: 'tour_label', label: 'Trip', type: 'text', max: 160 },
+      { name: 'source_url', label: 'Link to the original review', type: 'url', max: 500, help: 'Google Maps or Facebook review link. Shown as "Read on Google/Facebook".' },
       { name: 'rating', label: 'Rating (1-5)', type: 'number', group: 'side' },
+      { name: 'source', label: 'Review from', type: 'select', group: 'side', default: 'manual', options: [{ value: 'manual', label: 'Guest (entered by staff)' }, { value: 'google', label: 'Google review' }, { value: 'facebook', label: 'Facebook review' }] },
       { name: 'photo', label: 'Photo', type: 'image', group: 'side' },
       STATUS, PUBLISH_AT, SORT,
     ],
@@ -223,7 +270,7 @@ export const RESOURCES: Resource[] = [
     fields: [
       { name: 'title', label: 'Caption', type: 'text', i18n: true, max: 255 },
       { name: 'image', label: 'Image / thumbnail', type: 'image', required: true },
-      { name: 'video_url', label: 'Video URL (YouTube or Facebook, for reels)', type: 'url', max: 500 },
+      { name: 'video_url', label: 'Video (for reels)', type: 'video', max: 500, help: 'YouTube / Shorts, Facebook reel, Instagram reel, TikTok, Cloudinary or an uploaded .mp4 link.' },
       { name: 'kind', label: 'Type', type: 'select', group: 'side', default: 'photo', options: [{ value: 'photo', label: 'Photo' }, { value: 'reel', label: 'Reel / video' }] },
       { name: 'album', label: 'Album', type: 'text', max: 100, group: 'side' },
       STATUS, PUBLISH_AT, SORT,
@@ -248,7 +295,8 @@ export const RESOURCES: Resource[] = [
       { name: 'subheading', label: 'Subheading', type: 'textarea', i18n: true },
       { name: 'button_label', label: 'Button label', type: 'text', i18n: true, max: 100 },
       { name: 'button_url', label: 'Button link', type: 'url', max: 500 },
-      { name: 'image', label: 'Section image (where used)', type: 'image' },
+      { name: 'image', label: 'Section image (where used)', type: 'image', help: 'Featured video: the cover picture shown before the video plays.' },
+      { name: 'media_url', label: 'Video (Featured video section)', type: 'video', max: 500, help: 'YouTube, Facebook, Cloudinary or an uploaded .mp4 link. Pick a file from Media library > Videos, or paste a link.' },
       { name: 'is_visible', label: 'Show on homepage', type: 'checkbox', group: 'side', default: true },
       { name: 'max_items', label: 'Items to show', type: 'number', group: 'side' },
       SORT,

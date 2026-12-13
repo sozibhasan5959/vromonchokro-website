@@ -2,11 +2,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ExternalLink, GripVertical, ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Film, GripVertical, ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { columnsOf, getResource, type Field } from '@/lib/admin/resources';
 import { cn } from '@/lib/cn';
 import { ApiError, useAdmin } from './AdminProvider';
 import { MediaPicker } from './MediaPicker';
+import { parseVideo } from '@/lib/video';
 import { RichText } from './RichText';
 import { btn, inputCls } from './ui';
 
@@ -227,6 +228,8 @@ function FieldInput({ f, data, set, errors, lang, relations, onSlugEdit }: {
       input = <input {...common} value={v} onChange={(e) => { onSlugEdit(); set(col, e.target.value.toLowerCase()); }} className={`${inputCls} font-mono text-sm`} spellCheck={false} />; break;
     case 'image':
       input = <ImageInput id={id} value={v} onChange={(p) => set(col, p)} />; break;
+    case 'video':
+      input = <VideoInput id={id} value={v} onChange={(p) => set(col, p)} />; break;
     case 'gallery':
       input = <GalleryInput value={v} onChange={(arr) => set(col, arr)} />; break;
     case 'repeater':
@@ -243,6 +246,23 @@ function FieldInput({ f, data, set, errors, lang, relations, onSlugEdit }: {
       </label>
       {input}
       {err ? <p id={`${id}-h`} className="mt-1 text-xs font-medium text-ember-700">{err}</p> : f.help ? <p id={`${id}-h`} className="mt-1 text-xs text-ink-500">{f.help}</p> : null}
+    </div>
+  );
+}
+
+function VideoInput({ id, value, onChange }: { id: string; value: string; onChange: (p: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const info = parseVideo(value);
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <input id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder="https://youtu.be/…  or  /uploads/…mp4" className={inputCls} />
+        <button type="button" className={btn.secondary} onClick={() => setOpen(true)}><Film className="size-4" />Choose / upload</button>
+      </div>
+      {value ? (
+        <p className={`text-xs ${info ? 'text-forest-700' : 'text-ember-700'}`}>{info ? `Recognised: ${info.label}${info.vertical ? ' (vertical)' : ''}${info.platform === 'tiktok' && !info.embed ? ' · use the full tiktok.com/@user/video/… link to play it on the site' : ''}` : 'Not recognised as a playable video link.'}</p>
+      ) : null}
+      <MediaPicker kind="video" open={open} onClose={() => setOpen(false)} onPick={([p]) => onChange(p)} />
     </div>
   );
 }

@@ -4,8 +4,10 @@ import { CheckCircle2, AlertTriangle, X } from 'lucide-react';
 
 type Toast = { id: number; kind: 'ok' | 'error'; text: string };
 type Me = { id: number; name: string; email: string; role: string; csrf: string };
+export type MediaCfg = { cloud: string; preset: string; useCloudinary: boolean; videoMaxMb: number };
 type Ctx = {
   me: Me;
+  media: MediaCfg;
   toast: (text: string, kind?: Toast['kind']) => void;
   api: <T = any>(path: string, init?: { method?: string; body?: unknown; form?: FormData }) => Promise<T>;
 };
@@ -16,7 +18,7 @@ export class ApiError extends Error {
   constructor(message: string, public status: number, public details?: Record<string, string>) { super(message); }
 }
 
-export function AdminProvider({ me, children }: { me: Me; children: React.ReactNode }) {
+export function AdminProvider({ me, media = { cloud: '', preset: '', useCloudinary: false, videoMaxMb: 100 }, children }: { me: Me; media?: MediaCfg; children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
   const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
@@ -40,7 +42,7 @@ export function AdminProvider({ me, children }: { me: Me; children: React.ReactN
     return data;
   }, [me.csrf]);
 
-  const value = useMemo(() => ({ me, toast, api }), [me, toast, api]);
+  const value = useMemo(() => ({ me, media, toast, api }), [me, media, toast, api]);
   return (
     <AdminCtx.Provider value={value}>
       {children}

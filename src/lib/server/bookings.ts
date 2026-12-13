@@ -89,6 +89,7 @@ export type NewBooking = {
   preferred_payment?: string; customer_note?: string; locale: string; source?: string;
   ip?: string; user_agent?: string; created_by?: number | null; received_by?: number | null; enquiry_id?: number | null;
   unit_price?: number | null; quantity?: number; discount?: number; total?: number; price_confirmed?: boolean;
+  promo_code?: string | null;
 };
 
 /** Create a booking with a sequential invoice number and an unguessable customer token. */
@@ -113,6 +114,8 @@ export async function createBooking(d: NewBooking): Promise<{ id: number; invoic
   const id = res.insertId;
   const invoice_no = formatInvoiceNo(id);
   await execute('UPDATE bookings SET invoice_no = ? WHERE id = ?', [invoice_no, id]);
+  // Column added by migration 006; only touched when a promo code was used.
+  if (d.promo_code) await execute('UPDATE bookings SET promo_code = ? WHERE id = ?', [d.promo_code, id]);
   return { id, invoice_no, token };
 }
 

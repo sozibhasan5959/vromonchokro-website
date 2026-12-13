@@ -1,12 +1,21 @@
 import { test as base } from '@playwright/test';
 import { expect, test } from './fixtures';
 
-base('brand intro plays on the first visit only and never blocks the page', async ({ page }) => {
+base('brand intro plays on every full page load, never on in-site navigation, and never blocks the page', async ({ page }) => {
   await page.goto('/bn');
   const intro = page.locator('#vc-intro');
   await expect(intro).toBeVisible();
   await expect(intro).toBeHidden({ timeout: 5000 });
-  await page.goto('/bn/tours');
+  // Refresh: same page, intro plays again, with the light sweep and birds.
+  await page.reload();
+  await expect(page).toHaveURL(/\/bn$/);
+  await expect(intro).toBeVisible();
+  await expect(intro.locator('.vc-bird')).toHaveCount(4);
+  await expect(intro.locator('.vc-walk-gloss')).toHaveCount(1);
+  await expect(intro).toBeHidden({ timeout: 5000 });
+  // Moving inside the site does not replay it.
+  await page.locator('header').getByRole('link', { name: 'ব্লগ' }).first().click();
+  await expect(page).toHaveURL(/\/bn\/blog/);
   await expect(intro).toBeHidden();
 });
 

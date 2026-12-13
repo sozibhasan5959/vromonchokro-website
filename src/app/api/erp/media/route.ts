@@ -9,8 +9,13 @@ export function GET(req: Request) {
     const u = new URL(req.url);
     const q = (u.searchParams.get('q') || '').slice(0, 100);
     const page = Math.max(1, Number(u.searchParams.get('page')) || 1);
-    const where = q ? 'WHERE original_name LIKE ? OR alt_bn LIKE ? OR alt_en LIKE ? OR folder LIKE ?' : '';
-    const params = q ? Array(4).fill(`%${q}%`) : [];
+    const kind = u.searchParams.get('kind');
+    const conds: string[] = [];
+    const params: string[] = [];
+    if (q) { conds.push('(original_name LIKE ? OR alt_bn LIKE ? OR alt_en LIKE ? OR folder LIKE ?)'); params.push(...Array(4).fill(`%${q}%`)); }
+    if (kind === 'video') conds.push("mime LIKE 'video/%'");
+    if (kind === 'image') conds.push("mime LIKE 'image/%'");
+    const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
     const [{ n }] = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM media ${where}`, params);
     const rows = await query(`SELECT * FROM media ${where} ORDER BY id DESC LIMIT 48 OFFSET ${(page - 1) * 48}`, params);
     return json({ rows, total: Number(n), page, pages: Math.max(1, Math.ceil(Number(n) / 48)) });

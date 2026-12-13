@@ -552,3 +552,22 @@ INSERT IGNORE INTO payment_methods (code, kind, is_enabled, sort_order, title_bn
 INSERT IGNORE INTO settings (setting_key, setting_value) VALUES
 ('invoice', '{"template":"classic","paper":"A4","copies":"both","logo":"","show_payment_methods":true,"terms_en":"Booking is confirmed only after our team confirms availability and the advance payment is received. Cancellation and refund follow the package policy.","terms_bn":"আমাদের টিম প্রাপ্যতা নিশ্চিত করার পর এবং অগ্রিম পেমেন্ট পাওয়ার পরই বুকিং কনফার্ম হবে। বাতিল ও রিফান্ড প্যাকেজের নীতিমালা অনুযায়ী হবে।","footer_en":"Thank you for travelling with us.","footer_bn":"আমাদের সাথে ভ্রমণের জন্য ধন্যবাদ।","signature_label":"Authorised signature"}'),
 ('booking', '{"enabled":true,"advance_percent":"30","online_pay_before_confirm":false}');
+
+-- 006 homepage sections, menu links and media / intro settings (same as migrations/006_offers_media_memories.sql)
+-- New homepage sections (shown by default; hide or reorder under Homepage sections).
+INSERT IGNORE INTO home_sections (section_key, sort_order, is_visible, heading_bn, heading_en, subheading_bn, subheading_en, max_items) VALUES
+('featured_video', 15, 1, 'ভ্রমণচক্রের সাথে এক ঝলক', 'A glimpse of travelling with us', 'আমাদের সাম্প্রতিক ট্যুরের ভিডিও দেখুন আর বন্ধুদের সাথে শেয়ার করুন।', 'Watch a recent trip and share it with your friends.', 1),
+('offers', 25, 1, 'চলতি অফার', 'Current offers', 'সীমিত সময়ের ছাড় আর প্রোমো কোড।', 'Limited-time discounts and promo codes.', 3),
+('memories', 115, 1, 'অতিথিদের ভ্রমণ স্মৃতি', 'Guest memories', 'আমাদের অতিথিরা যে মুহূর্তগুলো শেয়ার করেছেন।', 'Moments our guests shared with us.', 8);
+
+-- Offers in the header and footer, guest memories in the footer (edit under Menus).
+INSERT INTO menu_items (location, label_bn, label_en, url, sort_order)
+SELECT 'header', 'অফার', 'Offers', '/offers', 4 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM menu_items WHERE location = 'header' AND url = '/offers');
+INSERT INTO menu_items (location, label_bn, label_en, url, sort_order)
+SELECT 'footer_explore', 'অফার ও প্রোমো কোড', 'Offers & promo codes', '/offers', 7 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM menu_items WHERE location = 'footer_explore' AND url = '/offers');
+INSERT INTO menu_items (location, label_bn, label_en, url, sort_order)
+SELECT 'footer_company', 'অতিথিদের স্মৃতি', 'Guest memories', '/memories', 16 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM menu_items WHERE location = 'footer_company' AND url = '/memories');
+
+INSERT IGNORE INTO settings (setting_key, setting_value) VALUES
+('media', '{"cloudinary_cloud_name":"","cloudinary_upload_preset":"","use_cloudinary":false,"video_max_mb":"100","memories_enabled":true,"memories_max_photos":"6","memories_video_mb":"50"}'),
+('appearance', '{"intro_mode":"every_load"}');

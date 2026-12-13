@@ -34,7 +34,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
           <h1 className="mb-6 mt-3 font-display text-3xl font-bold text-forest-950">{locale === 'en' ? 'Book your trip' : 'আপনার ট্যুর বুক করুন'}</h1>
           <BookingForm locale={locale} t={t} options={options.map((o) => ({ key: o.key, type: o.type, title: o.title, price: o.price, currency: o.currency }))}
             methods={methods} payMode={paySettings(settings.booking).atBooking} advancePercent={paySettings(settings.booking).advancePercent}
-            defaults={{ item: firstParam(sp.item), date: firstParam(sp.date), adults: firstParam(sp.pax) }} />
+            defaults={{ item: firstParam(sp.item), date: firstParam(sp.date), adults: firstParam(sp.pax), promo: firstParam(sp.promo) }} />
         </section>
         <aside className="space-y-4">
           {perks.map((p, i) => <div key={i} className="flex gap-3 rounded-2xl bg-white p-5 text-sm text-ink-700"><p.icon aria-hidden className="size-6 shrink-0 text-forest-700" />{p.text}</div>)}

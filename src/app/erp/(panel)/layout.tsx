@@ -1,4 +1,6 @@
 import { AdminProvider } from '@/components/admin/AdminProvider';
+import { mediaConfig } from '@/lib/server/media-config';
+import { getSettings } from '@/lib/repos/content';
 import { Sidebar, type IconKey } from '@/components/admin/Sidebar';
 import { can, requireUser } from '@/lib/server/auth';
 import { query } from '@/lib/db';
@@ -12,21 +14,25 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const [{ bk, pay }] = await query<{ bk: number; pay: number }>(
     "SELECT (SELECT COUNT(*) FROM bookings WHERE status = 'pending') AS bk, (SELECT COUNT(*) FROM booking_payments WHERE status = 'pending') AS pay",
   ).catch(() => [{ bk: 0, pay: 0 }]);
+  const [{ mem }] = await query<{ mem: number }>(
+    "SELECT COUNT(*) AS mem FROM memories WHERE status = 'pending'",
+  ).catch(() => [{ mem: 0 }]);
   const r = me.role;
   const I = (href: string, label: string, icon: IconKey, badge?: number) => ({ href, label, icon, badge });
   const groups = [
     { title: 'Overview', items: [I('/erp', 'Dashboard', 'dashboard')] },
-    can.manageBookings(r) && { title: 'Reservations', items: [I('/erp/bookings', 'Bookings & invoices', 'bookings', Number(bk)), I('/erp/bookings/new', 'New booking', 'new-booking'), I('/erp/payments', 'Payments', 'payments', Number(pay))] },
+    can.manageBookings(r) && { title: 'Reservations', items: [I('/erp/bookings', 'Bookings & invoices', 'bookings', Number(bk)), I('/erp/bookings/new', 'New booking', 'new-booking'), I('/erp/payments', 'Payments', 'payments', Number(pay)), I('/erp/customers', 'Customers (CRM)', 'customers'), can.verifyPayments(r) && I('/erp/r/expenses', 'Expenses', 'expenses')].filter(Boolean) as ReturnType<typeof I>[] },
     can.manageEnquiries(r) && { title: 'Customers', items: [I('/erp/enquiries', 'Enquiries', 'enquiries', Number(enq)), I('/erp/messages', 'Contact messages', 'messages', Number(msg)), I('/erp/subscribers', 'Newsletter', 'subscribers')] },
     can.manageContent(r) && { title: 'Travel content', items: [I('/erp/r/tours', 'Tour packages', 'tours'), I('/erp/r/events', 'Events', 'events'), I('/erp/r/destinations', 'Destinations', 'destinations'), I('/erp/r/visas', 'Visa services', 'visas'), I('/erp/r/resorts', 'Resorts', 'resorts'), I('/erp/r/houseboats', 'Houseboats', 'houseboats')] },
     can.manageContent(r) && { title: 'Blog & pages', items: [I('/erp/r/blog', 'Blog posts', 'blog'), I('/erp/r/blog-categories', 'Blog categories', 'blog-categories'), I('/erp/r/pages', 'Pages', 'pages')] },
-    can.manageContent(r) && { title: 'Homepage', items: [I('/erp/r/home-sections', 'Homepage builder', 'home-sections'), I('/erp/r/hero-slides', 'Hero slides', 'hero-slides'), I('/erp/r/testimonials', 'Testimonials', 'testimonials'), I('/erp/r/faqs', 'FAQ', 'faqs'), I('/erp/r/gallery', 'Gallery & reels', 'gallery'), I('/erp/media', 'Media library', 'media')] },
+    can.manageContent(r) && { title: 'Offers & memories', items: [I('/erp/r/offers', 'Offers & promo codes', 'offers'), I('/erp/memories', 'Guest memories', 'memories', Number(mem))] },
+    can.manageContent(r) && { title: 'Homepage', items: [I('/erp/r/home-sections', 'Homepage builder', 'home-sections'), I('/erp/r/hero-slides', 'Hero slides', 'hero-slides'), I('/erp/r/testimonials', 'Reviews & testimonials', 'testimonials'), I('/erp/r/faqs', 'FAQ', 'faqs'), I('/erp/r/gallery', 'Gallery & reels', 'gallery'), I('/erp/media', 'Media library', 'media')] },
     can.manageSettings(r) && { title: 'Site', items: [I('/erp/settings', 'Settings', 'settings'), I('/erp/site-text', 'Website text', 'site-text'), can.managePaymentSettings(r) && I('/erp/payment-settings', 'Payment methods', 'payment-settings'), I('/erp/r/menu', 'Menus', 'menu'), I('/erp/seo', 'SEO & go-live', 'seo'), I('/erp/r/page-seo', 'Page SEO', 'page-seo'), I('/erp/r/redirects', 'Redirects', 'redirects')].filter(Boolean) as ReturnType<typeof I>[] },
     { title: 'System', items: [can.manageUsers(r) && I('/erp/users', 'Staff & roles', 'users'), can.viewLogs(r) && I('/erp/logs', 'Activity log', 'logs'), can.backup(r) && I('/erp/backup', 'Backup & export', 'backup'), I('/erp/account', 'My account', 'account')].filter(Boolean) as ReturnType<typeof I>[] },
   ].filter(Boolean) as { title: string; items: ReturnType<typeof I>[] }[];
 
   return (
-    <AdminProvider me={me}>
+    <AdminProvider me={me} media={mediaConfig((await getSettings()).media)}>
       <Sidebar groups={groups} />
       <main id="main" className="min-h-dvh px-4 py-6 sm:px-6 lg:ml-64 lg:px-10 lg:py-8">{children}</main>
     </AdminProvider>

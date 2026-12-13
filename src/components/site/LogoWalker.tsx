@@ -43,6 +43,26 @@ export function LogoWalker({ mode = 'loop', scale, className, alt }: { mode?: 'l
           // eslint-disable-next-line @next/next/no-img-element
           <img src="/brand/logo-white.png" alt="" width={180} height={76} className="vc-walk-full" />
         ) : null}
+        {mode === 'intro' ? (
+          <>
+            {/* Golden light sweeping over the artwork beside the hiker (masked to the logo's shape). */}
+            <div className="vc-walk-gloss" aria-hidden />
+            <div className="vc-walk-glow" aria-hidden />
+            {/* A small flock crossing the sky above the hills. */}
+            <svg className="vc-birds" viewBox="0 0 180 82" aria-hidden>
+              {[
+                { x: 0, y: 12, s: 1.55, d: 0 },
+                { x: -16, y: 5, s: 1.25, d: 0.12 },
+                { x: -26, y: 17, s: 1.1, d: 0.22 },
+                { x: -40, y: 9, s: 0.9, d: 0.34 },
+              ].map((b, i) => (
+                <g key={i} className="vc-bird" style={{ '--bx': `${b.x}px`, '--by': `${b.y}px`, '--bs': b.s, animationDelay: `${0.35 + b.d}s` } as React.CSSProperties}>
+                  <path className="vc-wing" d="M0 0.6 Q2.2 -2.4 5 0.8 Q7.8 -2.4 10 0.6" fill="none" stroke="#fff" strokeWidth="1.25" strokeLinejoin="round" strokeLinecap="round" style={{ animationDelay: `${b.d * 2}s` }} />
+                </g>
+              ))}
+            </svg>
+          </>
+        ) : null}
       </div>
     </div>
   );

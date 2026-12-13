@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, CalendarCheck2, Check, Clock3, Copy, Loader2, Minus, Plus, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarCheck2, Check, Clock3, Copy, Loader2, Minus, Plus, ShieldCheck, TicketPercent, X } from 'lucide-react';
 import { Field, inputCls } from './fields';
 import { Honeypot, useFormSubmit } from './useFormSubmit';
 import { formatMoney, type Locale } from '@/lib/i18n';
@@ -21,7 +21,7 @@ type Props = {
   payMode?: PayMode;
   advancePercent?: number;
   idPrefix?: string;
-  defaults?: { item?: string; date?: string; adults?: string; children?: string; destination?: string };
+  defaults?: { item?: string; date?: string; adults?: string; children?: string; destination?: string; promo?: string };
   showRooms?: boolean;
 };
 
@@ -81,13 +81,37 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
   const [sender, setSender] = useState('');
   const [local, setLocal] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState('');
+  // Promo code: `want` is the code the guest asked for; the server says whether it applies.
+  const [promoText, setPromoText] = useState((defaults?.promo || '').toUpperCase().slice(0, 40));
+  const [want, setWant] = useState((defaults?.promo || '').toUpperCase().slice(0, 40));
+  const [promo, setPromo] = useState<{ code: string; discount: number } | null>(null);
+  const [promoErr, setPromoErr] = useState('');
+  const [promoBusy, setPromoBusy] = useState(false);
 
   const today = new Date().toISOString().slice(0, 10);
   const selected = fixed || options.find((o) => o.key === item);
   const isProperty = selected ? ['resort', 'houseboat'].includes(selected.type) : !!showRooms;
   const cur = selected?.currency || 'BDT';
-  const estimate = selected?.price ? selected.price * Math.max(1, adults) : null;
+  const gross = selected?.price ? selected.price * Math.max(1, adults) : null;
+  const estimate = gross ? Math.max(0, gross - (promo?.discount || 0)) : null;
   const advance = estimate ? Math.ceil((estimate * advancePercent) / 100) : null;
+  const itemKey = fixed?.key || (item && item !== '__other' ? item : '');
+
+  // Re-check the code whenever the package or traveller count changes the price.
+  useEffect(() => {
+    if (!want) { setPromo(null); setPromoErr(''); return; }
+    const ctrl = new AbortController();
+    setPromoBusy(true);
+    fetch('/api/public/promo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify({ code: want, item: itemKey || undefined, adults, locale }) })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.ok) { setPromo({ code: d.code, discount: Number(d.discount) || 0 }); setPromoErr(''); }
+        else { setPromo(null); setPromoErr(d?.error === 'promoMinAmount' && d.min ? (t.promoMinAmount || '').replace('{amount}', formatMoney(d.min, cur, locale)) : (t as Record<string, string>)[d?.error] || t.promoInvalid); }
+      })
+      .catch((e) => { if (e?.name !== 'AbortError') { setPromo(null); setPromoErr(t.serverError); } })
+      .finally(() => setPromoBusy(false));
+    return () => ctrl.abort();
+  }, [want, itemKey, adults, locale, t, cur]);
   const money = (n: number) => formatMoney(n, cur, locale);
   const method = wallets.find((m) => m.code === pay);
   const labels = showPayment ? [t.stepTrip, t.stepDetails, t.stepPayment] : [t.stepTrip, t.stepDetails];
@@ -140,6 +164,7 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
       name, phone, email, message, check_in: checkIn, check_out: checkOut, adults, children, rooms,
       preferred_payment: pay || undefined,
       pay_method: pay || undefined, pay_amount: pay ? amount : undefined, trx_id: pay ? trx : undefined, sender: pay ? sender : undefined,
+      promo_code: promo?.code || undefined,
     });
     if (data?.url) { window.location.assign(String(data.url)); return; }
   }
@@ -150,14 +175,45 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
     if (!fieldKeys) return;
     const f = fieldKeys.split(',');
     if (f.some((k) => ['item', 'destination', 'check_in', 'check_out', 'adults', 'children', 'rooms'].includes(k))) setStep(0);
-    else if (f.some((k) => ['name', 'phone', 'email'].includes(k))) setStep(1);
+    else if (f.some((k) => ['name', 'phone', 'email', 'promo_code'].includes(k))) setStep(1);
+    if (f.includes('promo_code')) { setPromo(null); setPromoErr((t as Record<string, string>)[state.fields?.promo_code || ''] || t.promoInvalid); }
   }, [fieldKeys]);
 
-  const summary = (
+  const summary = (s: number) => (
     <div className="rounded-lg border border-sand-200 bg-sand-50 p-3 text-sm">
       <p className="font-semibold text-forest-950">{selected?.title || destination || t.choosePackage}</p>
       <p className="mt-0.5 text-ink-500">{checkIn || t.notSet}{checkOut ? ` → ${checkOut}` : ''} · {adults} {t.adultsShort}{children ? `, ${children} ${t.childrenShort}` : ''}</p>
-      {estimate ? <p className="mt-1 flex justify-between font-semibold text-forest-900"><span>{t.estimatedTotal}</span><span>{money(estimate)}</span></p> : null}
+      {gross && promo?.discount ? (
+        <>
+          <p className="mt-1 flex justify-between text-ink-500"><span>{t.subtotal || t.estimatedTotal}</span><span>{money(gross)}</span></p>
+          <p className="flex justify-between font-semibold text-forest-700" data-testid="promo-discount"><span>{t.discountLabel} ({promo.code})</span><span>−{money(promo.discount)}</span></p>
+        </>
+      ) : null}
+      {estimate ? <p className="mt-1 flex justify-between font-semibold text-forest-900"><span>{t.estimatedTotal}</span><span data-testid="summary-total">{money(estimate)}</span></p> : null}
+      <div className="mt-3 border-t border-dashed border-sand-300 pt-3">
+        {promo ? (
+          <div className="flex items-center justify-between gap-2 rounded-md bg-forest-50 px-3 py-2 text-forest-900" data-testid="promo-applied">
+            <span className="flex min-w-0 items-center gap-2 font-semibold"><TicketPercent aria-hidden className="size-4 shrink-0" />{t.promoApplied.replace('{code}', promo.code)}</span>
+            <button type="button" onClick={() => { setWant(''); setPromoText(''); }} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-ink-500 hover:text-ember-700"><X aria-hidden className="size-3.5" />{t.remove}</button>
+          </div>
+        ) : (
+          <div>
+            <label htmlFor={`${id}-promo-${s}`} className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-700"><TicketPercent aria-hidden className="size-3.5" />{t.havePromo}</label>
+            <div className="flex gap-2">
+              <input id={`${id}-promo-${s}`} value={promoText} onChange={(e) => setPromoText(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40))}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (promoText.length >= 3) setWant(promoText); } }}
+                autoComplete="off" placeholder="EID2026" aria-invalid={!!promoErr} aria-describedby={promoErr ? `${id}-promo-err-${s}` : undefined}
+                className={`${inputCls(promoErr || undefined)} h-10 min-w-0 flex-1 font-mono uppercase`} />
+              <button type="button" disabled={promoText.length < 3 || promoBusy} onClick={() => { if (promoText === want) setWant(''); setTimeout(() => setWant(promoText), 0); }}
+                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-md bg-forest-800 px-3 text-sm font-semibold text-white hover:bg-forest-900 disabled:opacity-50">
+                {promoBusy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}{t.apply}
+              </button>
+            </div>
+            {promoErr ? <p id={`${id}-promo-err-${s}`} role="alert" className="mt-1.5 text-xs text-ember-700">{promoErr}</p> : null}
+          </div>
+        )}
+        {promo && !promo.discount ? <p className="mt-1.5 text-xs text-ink-500">{t.promoLater}</p> : null}
+      </div>
     </div>
   );
 
@@ -167,7 +223,7 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
       <Stepper step={step} labels={labels} />
       {state.status === 'error' ? (
         <p role="alert" className="mb-4 rounded-md bg-ember-50 px-4 py-3 text-sm text-ember-700">
-          {state.error === 'tooMany' ? t.tooMany : state.error === 'formError' ? t.formError : state.error === 'payRequired' ? t.payRequiredError : state.error === 'trxUsed' ? t.trxUsed : t.serverError}
+          {state.error === 'tooMany' ? t.tooMany : state.error === 'formError' ? t.formError : state.error === 'payRequired' ? t.payRequiredError : state.error === 'trxUsed' ? t.trxUsed : state.error === 'promo' ? t.formError : t.serverError}
         </p>
       ) : null}
 
@@ -232,7 +288,7 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
         <Field label={t.messageOptional} htmlFor={`${id}-msg`}>
           <textarea id={`${id}-msg`} rows={2} value={message} onChange={(e) => setMessage(e.target.value)} className={inputCls()} />
         </Field>
-        {summary}
+        {summary(1)}
       </div>
 
       {/* Step 3: payment */}
@@ -298,7 +354,7 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
               <p className="text-xs text-ink-500">{t.payVerifyNote}</p>
             </div>
           ) : null}
-          {summary}
+          {summary(2)}
         </div>
       ) : null}
 

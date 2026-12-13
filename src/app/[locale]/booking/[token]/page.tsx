@@ -1,0 +1,175 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { CalendarDays, Check, CheckCircle2, Clock3, MapPin, MessageCircle, Phone, Users, XCircle } from 'lucide-react';
+import { ctx } from '@/lib/page';
+import { formatMoney, lp } from '@/lib/i18n';
+import { bookingItem, bookingPayments, getBookingByToken, invoiceTotals } from '@/lib/server/bookings';
+import { publicMethods } from '@/lib/server/payments';
+import { payableAmounts, paySettings } from '@/lib/server/booking-pay';
+import { invoiceDefaults, loadInvoiceData } from '@/lib/server/invoice';
+import { Invoice, InvoiceStyles, fmtDay, nights, type Template } from '@/components/invoice/Invoice';
+import { PaymentPanel } from '@/components/booking/PaymentPanel';
+import { PrintButton } from '@/components/booking/PrintButton';
+import { cn } from '@/lib/cn';
+
+export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: 'Booking', robots: { index: false, follow: false } };
+
+type Props = { params: Promise<{ locale: string; token: string }>; searchParams: Promise<{ new?: string; pay?: string }> };
+
+export default async function BookingPage({ params, searchParams }: Props) {
+  const { locale, t, settings } = await ctx(params);
+  const { token } = await params;
+  const sp = await searchParams;
+  const b = await getBookingByToken(token);
+  if (!b) notFound();
+  const biz = settings.business || {};
+  const [item, payments, methods, defaults] = await Promise.all([bookingItem(b, locale), bookingPayments(b.id, true), publicMethods(locale), invoiceDefaults()]);
+  const invData = await loadInvoiceData(b, locale);
+  const tot = invoiceTotals(b);
+  const cur = b.currency || 'BDT';
+  const m = (n: number) => formatMoney(n, cur, locale);
+  const ps = paySettings(settings.booking);
+  const amounts = payableAmounts(b, ps);
+  const online = methods.filter((x) => x.kind === 'online');
+  const manual = methods.filter((x) => x.kind === 'manual');
+  const n = nights(b.check_in, b.check_out);
+  const st = b.status as string;
+
+  const steps = [
+    { key: 'received', label: locale === 'en' ? 'Received' : 'গৃহীত', done: true },
+    { key: 'confirmed', label: t.st_confirmed, done: ['confirmed', 'completed'].includes(st) },
+    { key: 'paid', label: t.ps_paid, done: b.payment_status === 'paid' },
+    { key: 'done', label: t.st_completed, done: st === 'completed' },
+  ];
+  const statusTone = st === 'cancelled' ? 'bg-ink-100 text-ink-700' : st === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-forest-100 text-forest-800';
+  const payTone = b.payment_status === 'paid' ? 'bg-forest-100 text-forest-800' : b.payment_status === 'partial' ? 'bg-river-100 text-river-800' : 'bg-ember-50 text-ember-700';
+  const wa = `https://wa.me/${biz.whatsapp}?text=${encodeURIComponent(`${t.invoiceNo}: ${b.invoice_no}`)}`;
+
+  return (
+    <div className="bg-sand-50 pb-20">
+      <InvoiceStyles paper={defaults.paper} screenScale={false} />
+      <style>{'@media screen { .print-only { display: none !important; } }'}</style>
+
+      <div className="no-print container-x max-w-4xl pt-8 sm:pt-12">
+        {sp.pay === 'success' ? <p role="status" className="mb-5 flex items-center gap-2 rounded-xl bg-forest-800 px-5 py-4 font-semibold text-white"><CheckCircle2 aria-hidden className="size-5" />{t.paySuccess}</p> : null}
+        {sp.pay === 'failed' ? <p role="alert" className="mb-5 rounded-xl bg-ember-600 px-5 py-4 font-semibold text-white">{t.payFailed}</p> : null}
+        {sp.pay === 'cancelled' ? <p role="status" className="mb-5 rounded-xl bg-sand-200 px-5 py-4 font-semibold text-ink-900">{t.payCancelled}</p> : null}
+
+        {sp.new ? (
+          <section className="relative overflow-hidden rounded-3xl bg-forest-900 px-6 py-10 text-center text-white sm:px-12">
+            <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-white/5" />
+            <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-10 size-72 rounded-full bg-white/5" />
+            <span className="relative mx-auto grid size-16 place-items-center rounded-full bg-white text-forest-800 shadow-lg"><Check aria-hidden className="size-9" strokeWidth={3} /></span>
+            <h1 className="relative mt-5 font-display text-3xl font-bold sm:text-4xl" data-testid="thank-you">{t.thankYouTitle.replace('{name}', b.name.split(' ')[0])}</h1>
+            <p className="relative mx-auto mt-3 max-w-xl text-lg text-white/85">{t.thankYouText}</p>
+            <p className="relative mt-6 inline-flex flex-wrap items-center justify-center gap-2 rounded-full bg-white/10 px-5 py-2 text-sm">
+              {t.invoiceNo}: <b className="font-mono text-base tracking-wide" data-testid="invoice-no">{b.invoice_no}</b>
+            </p>
+            <p className="relative mx-auto mt-4 max-w-lg text-sm text-white/70">{t.saveThisPage}</p>
+          </section>
+        ) : (
+          <h1 className="font-display text-3xl font-bold text-forest-950">{t.yourInvoice} <span className="font-mono text-2xl text-ink-500" data-testid="invoice-no">{b.invoice_no}</span></h1>
+        )}
+
+        {/* Status tracker */}
+        <section className="mt-6 rounded-2xl border border-sand-200 bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold', statusTone)} data-testid="booking-status">
+              {st === 'cancelled' ? <XCircle aria-hidden className="size-4" /> : st === 'pending' ? <Clock3 aria-hidden className="size-4" /> : <CheckCircle2 aria-hidden className="size-4" />}
+              {t.bookingStatus}: {(t as Record<string, string>)[`st_${st}`]}
+            </span>
+            <span className={cn('rounded-full px-3 py-1 text-sm font-semibold', payTone)} data-testid="payment-status">{t.paymentStatus}: {(t as Record<string, string>)[`ps_${b.payment_status}`]}</span>
+          </div>
+          <p className="mt-3 text-ink-700">{st === 'pending' ? t.pendingExplain : st === 'cancelled' ? t.cancelledExplain : t.confirmedExplain}</p>
+          {st !== 'cancelled' ? (
+            <ol className="mt-5 grid grid-cols-4 gap-1">
+              {steps.map((s, i) => (
+                <li key={s.key} className="text-center">
+                  <div className="flex items-center">
+                    <span className={cn('h-1 flex-1 rounded', i === 0 ? 'opacity-0' : s.done ? 'bg-forest-700' : 'bg-sand-200')} />
+                    <span className={cn('grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold', s.done ? 'bg-forest-700 text-white' : 'bg-sand-200 text-ink-500')}>{s.done ? <Check aria-hidden className="size-4" /> : i + 1}</span>
+                    <span className={cn('h-1 flex-1 rounded', i === steps.length - 1 ? 'opacity-0' : steps[i + 1].done ? 'bg-forest-700' : 'bg-sand-200')} />
+                  </div>
+                  <p className={cn('mt-2 text-xs font-semibold sm:text-sm', s.done ? 'text-forest-900' : 'text-ink-500')}>{s.label}</p>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </section>
+
+        {/* Compact customer receipt (screen design, separate from the printed A4 invoice) */}
+        <section className="mt-6 overflow-hidden rounded-2xl border border-sand-200 bg-white" aria-label={t.yourInvoice}>
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-dashed border-sand-300 bg-gradient-to-r from-forest-50 to-white px-5 py-5 sm:px-6">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ember-600">{t.tripDetails}</p>
+              <h2 className="mt-1 text-xl font-bold text-forest-950">{b.item_title || b.destination}</h2>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-700">
+                {item?.location || (b.item_title && b.destination) ? <span className="inline-flex items-center gap-1"><MapPin aria-hidden className="size-4 text-forest-700" />{item?.location || b.destination}</span> : null}
+                <span className="inline-flex items-center gap-1"><CalendarDays aria-hidden className="size-4 text-forest-700" />{b.check_in ? fmtDay(b.check_in) : t.notSet}{b.check_out ? ` → ${fmtDay(b.check_out)}` : ''}{n ? ` · ${n} ${t.nightsShort}` : ''}</span>
+                <span className="inline-flex items-center gap-1"><Users aria-hidden className="size-4 text-forest-700" />{b.adults} {t.adultsShort}{b.children ? `, ${b.children} ${t.childrenShort}` : ''}</span>
+              </div>
+            </div>
+            <PrintButton label={t.printInvoice} />
+          </div>
+          <div className="grid gap-6 px-5 py-5 sm:grid-cols-2 sm:px-6">
+            <div className="text-sm">
+              <p className="text-ink-500">{t.billedTo}</p>
+              <p className="mt-1 text-base font-semibold text-ink-900">{b.name}</p>
+              <p className="text-ink-700">{b.phone}</p>
+              {b.email ? <p className="text-ink-700">{b.email}</p> : null}
+              <p className="mt-3 text-ink-500">{t.issued}: <span className="text-ink-900">{fmtDay(b.created_at)}</span></p>
+            </div>
+            <dl className="space-y-1.5 text-sm">
+              {tot.lines.map((l, i) => (
+                <div key={i} className="flex justify-between gap-3"><dt className="text-ink-700">{l.label}{l.qty > 1 ? ` × ${l.qty}` : ''}</dt><dd className="font-semibold tabular-nums">{m(l.amount)}</dd></div>
+              ))}
+              {tot.discount ? <div className="flex justify-between"><dt className="text-ink-700">{t.discount}</dt><dd className="tabular-nums">−{m(tot.discount)}</dd></div> : null}
+              <div className="flex justify-between border-t border-sand-200 pt-2 text-base"><dt className="font-bold">{Number(b.price_confirmed) ? t.total : t.estimatedTotal}</dt><dd className="font-bold tabular-nums">{tot.total ? m(tot.total) : t.priceToConfirm}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink-700">{t.paid}</dt><dd className="tabular-nums text-forest-800">{m(tot.paid)}</dd></div>
+              <div className="flex justify-between rounded-md bg-ember-50 px-3 py-2 text-base"><dt className="font-bold text-ember-700">{t.due}</dt><dd className="font-bold tabular-nums text-ember-700" data-testid="amount-due">{m(tot.due)}</dd></div>
+              {!Number(b.price_confirmed) && tot.total ? <p className="text-xs text-ink-500">{t.estimateNote}</p> : null}
+            </dl>
+          </div>
+          {payments.length ? (
+            <div className="border-t border-sand-200 px-5 py-4 sm:px-6">
+              <p className="mb-2 text-sm font-semibold text-forest-950">{t.paymentHistory}</p>
+              <ul className="space-y-1 text-sm">
+                {payments.map((p) => (
+                  <li key={p.id} className="flex flex-wrap justify-between gap-2"><span className="capitalize text-ink-700">{fmtDay(p.created_at)} · {p.method}{p.trx_id ? ` · ${p.trx_id}` : ''}</span>
+                    <span className="flex items-center gap-2"><span className="tabular-nums font-semibold">{m(Number(p.amount))}</span><span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', p.status === 'verified' ? 'bg-forest-100 text-forest-800' : 'bg-sand-200 text-ink-700')}>{(t as Record<string, string>)[`py_${p.status}`] || p.status}</span></span></li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <p className="border-t border-sand-200 px-5 py-3 text-xs text-ink-500 sm:px-6">{t.downloadNote}</p>
+        </section>
+
+        {st !== 'cancelled' && (online.length || manual.length) && tot.due > 0 ? (
+          <section className="mt-6 rounded-2xl border border-sand-200 bg-white p-5 sm:p-6">
+            <h2 className="mb-4 text-xl font-bold text-forest-950">{t.payNow}</h2>
+            <PaymentPanel token={b.token} t={t} invoiceNo={b.invoice_no} due={tot.due} dueLabel={m(tot.due)}
+              online={online.map((g) => ({ code: g.code, title: g.title }))}
+              amounts={amounts ? { advance: amounts.advance, full: amounts.full, advanceLabel: amounts.advance ? t.payAdvance.replace('{amount}', m(amounts.advance)) : '', fullLabel: t.payFull.replace('{amount}', m(amounts.full)) } : null}
+              onlineLocked={!amounts} manual={manual.map((x) => ({ code: x.code, title: x.title, instructions: x.instructions, details: x.details }))} />
+          </section>
+        ) : null}
+
+        <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-forest-50 p-5 sm:p-6">
+          <div><p className="font-bold text-forest-950">{t.needHelp}</p><p className="text-sm text-ink-700">{t.invoiceNo}: <b className="font-mono">{b.invoice_no}</b></p></div>
+          <div className="flex flex-wrap gap-2">
+            {biz.phone_primary ? <a href={`tel:${biz.phone_primary}`} className="inline-flex items-center gap-2 rounded-md bg-white px-4 py-2.5 text-sm font-semibold text-forest-900"><Phone aria-hidden className="size-4" />{biz.phone_primary}</a> : null}
+            {biz.whatsapp ? <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-md bg-[#1fa855] px-4 py-2.5 text-sm font-semibold text-white"><MessageCircle aria-hidden className="size-4" />WhatsApp</a> : null}
+            <Link href={lp(locale, '/')} className="inline-flex items-center rounded-md px-4 py-2.5 text-sm font-semibold text-forest-900 underline">{t.backToSite}</Link>
+          </div>
+        </section>
+      </div>
+
+      {/* A4 customer copy, shown only when printing */}
+      <div className="print-only print-area">
+        <Invoice data={invData} template={(b.invoice_template as Template) || defaults.template} copy="customer" lang={locale} />
+      </div>
+    </div>
+  );
+}

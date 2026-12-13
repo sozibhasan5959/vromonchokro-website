@@ -4,7 +4,7 @@ import { can, requireUser } from '@/lib/server/auth';
 import { ENQ_KINDS, ENQ_STATUSES, listEnquiries } from '@/lib/server/enquiries';
 import { Badge, Empty, PageTitle, Pager, btn, fmtDate, inputCls } from '@/components/admin/ui';
 
-export const metadata = { title: 'Bookings & enquiries' };
+export const metadata = { title: 'Enquiries' };
 type SP = Record<string, string | undefined>;
 
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -16,7 +16,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageTitle title="Bookings & enquiries" sub={`${data.total} matching. Enquiries are requests, never automatic confirmations.`}
+      <PageTitle title="Enquiries" sub={`${data.total} matching. Enquiries are questions and requests. Turn one into a booking from its page.`}
         actions={<a className={btn.secondary} href={`/api/erp/enquiries/export?${qs({ page: '' })}`}><Download className="size-4" />Export CSV</a>} />
       <nav className="mb-4 flex flex-wrap gap-2" aria-label="Status">
         {['', ...ENQ_STATUSES].map((s) => (

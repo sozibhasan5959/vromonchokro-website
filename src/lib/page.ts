@@ -10,7 +10,7 @@ export async function ctx(params: Promise<{ locale: string }>) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const settings = await getSettings();
-  return { locale: locale as Locale, t: getDict(locale as Locale), settings };
+  return { locale: locale as Locale, t: getDict(locale as Locale, settings.ui_text?.[locale as Locale]), settings };
 }
 
 export function firstParam(v: string | string[] | undefined): string | undefined {

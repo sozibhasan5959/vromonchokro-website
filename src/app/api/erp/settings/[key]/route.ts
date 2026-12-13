@@ -33,6 +33,7 @@ export function PUT(req: Request, { params }: { params: Promise<{ key: string }>
           (f.type === 'url' && !(/^https?:\/\/\S+$/.test(v) || /^\/(?!\/)\S*$/.test(v))) ||
           (f.type === 'image' && !/^(\/(seed|uploads|brand)\/|https:\/\/)\S+$/.test(v)) ||
           (f.type === 'pattern' && f.pattern && !new RegExp(f.pattern).test(v)) ||
+          (f.type === 'select' && !f.options?.some((o) => o.v === v)) ||
           (f.key === 'map_embed_url' && !/^https:\/\/www\.google\.com\/maps\/embed/.test(v));
         if (bad) errors[f.key] = 'Invalid format';
         else merged[f.key] = v;

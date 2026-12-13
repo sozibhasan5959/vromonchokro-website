@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Inbox, Mail, Users2, Map, CalendarDays, MapPin, Stamp, Hotel, Ship, Newspaper, Tags, FileText,
   LayoutTemplate, GalleryHorizontal, MessageSquareQuote, HelpCircle, Images, FolderOpen, Menu as MenuIcon, Settings,
-  Search, ArrowRightLeft, UserCog, History, DatabaseBackup, KeyRound, LogOut, X, ExternalLink,
+  Search, ArrowRightLeft, UserCog, History, DatabaseBackup, KeyRound, LogOut, X, ExternalLink, CalendarCheck, CalendarPlus, Wallet, CreditCard, Type,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useAdmin } from './AdminProvider';
@@ -18,7 +18,7 @@ const ICONS = {
   dashboard: LayoutDashboard, enquiries: Inbox, messages: Mail, subscribers: Users2, tours: Map, events: CalendarDays, destinations: MapPin,
   visas: Stamp, resorts: Hotel, houseboats: Ship, blog: Newspaper, 'blog-categories': Tags, pages: FileText, 'home-sections': LayoutTemplate,
   'hero-slides': GalleryHorizontal, testimonials: MessageSquareQuote, faqs: HelpCircle, gallery: Images, media: FolderOpen, menu: MenuIcon,
-  settings: Settings, 'page-seo': Search, redirects: ArrowRightLeft, users: UserCog, logs: History, backup: DatabaseBackup, account: KeyRound,
+  settings: Settings, 'page-seo': Search, bookings: CalendarCheck, 'new-booking': CalendarPlus, payments: Wallet, 'payment-settings': CreditCard, 'site-text': Type, redirects: ArrowRightLeft, users: UserCog, logs: History, backup: DatabaseBackup, account: KeyRound,
 } as const;
 export type IconKey = keyof typeof ICONS;
 
@@ -28,7 +28,7 @@ export function Sidebar({ groups }: { groups: { title: string; items: { href: st
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
 
-  const isActive = (href: string) => (href === '/erp' ? path === '/erp' : path === href || path.startsWith(href + '/'));
+  const isActive = (href: string) => (href === '/erp' ? path === '/erp' : path === href || (path.startsWith(href + '/') && !path.startsWith('/erp/bookings/new')));
   async function signOut() {
     await api('/api/erp/auth/logout', { method: 'POST' }).catch(() => {});
     window.location.href = '/erp/login';

@@ -36,3 +36,14 @@ export async function sameOrigin(): Promise<boolean> {
   }
   return false;
 }
+
+/** Origin the visitor is actually using (for payment callback URLs). Falls back to SITE_URL. */
+export async function publicOrigin(): Promise<string> {
+  const h = await headers();
+  const host = (h.get('x-forwarded-host') || h.get('host') || '').split(',')[0].trim();
+  if (host && /^[a-z0-9.-]+(:\d+)?$/i.test(host)) {
+    const proto = (h.get('x-forwarded-proto') || '').split(',')[0].trim() || (host.startsWith('localhost') || host.startsWith('127.') ? 'http' : 'https');
+    return `${proto === 'http' ? 'http' : 'https'}://${host}`;
+  }
+  try { return new URL(process.env.SITE_URL || '').origin; } catch { return 'https://vromonchokro.com'; }
+}

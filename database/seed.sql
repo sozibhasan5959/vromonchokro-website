@@ -538,3 +538,17 @@ UPDATE pages SET content_en = '<p><strong>VromonChokro</strong></p>
 <hr>
 <h2>Contact</h2>
 <p>For any question or complaint, contact us:<br>Phone: 01888001280<br>Email: info@vromonchokro.com<br>Website: vromonchokro.com</p>' WHERE slug = 'terms' AND (content_en IS NULL OR content_en = '');
+
+-- 005 payment methods and invoice defaults
+INSERT IGNORE INTO payment_methods (code, kind, is_enabled, sort_order, title_bn, title_en, instructions_bn, instructions_en, config_json) VALUES
+('bkash', 'manual', 0, 1, 'বিকাশ', 'bKash', 'আমাদের বিকাশ নম্বরে Send Money করুন, তারপর নিচে ট্রানজেকশন আইডি দিন।', 'Send Money to our bKash number, then enter the transaction ID below.', '{"account_no":"","account_type":"Personal"}'),
+('nagad', 'manual', 0, 2, 'নগদ', 'Nagad', 'আমাদের নগদ নম্বরে Send Money করুন, তারপর নিচে ট্রানজেকশন আইডি দিন।', 'Send Money to our Nagad number, then enter the transaction ID below.', '{"account_no":"","account_type":"Personal"}'),
+('rocket', 'manual', 0, 3, 'রকেট', 'Rocket', 'আমাদের রকেট নম্বরে টাকা পাঠান, তারপর নিচে ট্রানজেকশন আইডি দিন।', 'Send money to our Rocket number, then enter the transaction ID below.', '{"account_no":"","account_type":"Personal"}'),
+('bank', 'manual', 0, 4, 'ব্যাংক ট্রান্সফার', 'Bank transfer', 'নিচের অ্যাকাউন্টে টাকা জমা দিয়ে রেফারেন্সে ইনভয়েস নম্বর লিখুন।', 'Deposit or transfer to the account below and write the invoice number as the reference.', '{"bank_name":"","account_name":"","account_no":"","branch":"","routing_no":""}'),
+('cash', 'manual', 1, 5, 'অফিসে নগদ', 'Cash at office', 'আমাদের অফিসে এসে নগদে পরিশোধ করতে পারেন।', 'You can pay in cash at our office.', '{}'),
+('eps', 'online', 0, 10, 'EPS অনলাইন পেমেন্ট', 'EPS online payment', 'কার্ড, বিকাশ, নগদ বা ইন্টারনেট ব্যাংকিং দিয়ে অনলাইনে পরিশোধ করুন।', 'Pay online by card, mobile wallet or internet banking.', '{"mode":"sandbox","merchant_id":"","store_id":"","username":""}'),
+('sslcommerz', 'online', 0, 11, 'SSLCommerz অনলাইন পেমেন্ট', 'SSLCommerz online payment', 'কার্ড, বিকাশ, নগদ বা ইন্টারনেট ব্যাংকিং দিয়ে অনলাইনে পরিশোধ করুন।', 'Pay online by card, mobile wallet or internet banking.', '{"mode":"sandbox","store_id":""}');
+
+INSERT IGNORE INTO settings (setting_key, setting_value) VALUES
+('invoice', '{"template":"classic","paper":"A4","copies":"both","logo":"","show_payment_methods":true,"terms_en":"Booking is confirmed only after our team confirms availability and the advance payment is received. Cancellation and refund follow the package policy.","terms_bn":"আমাদের টিম প্রাপ্যতা নিশ্চিত করার পর এবং অগ্রিম পেমেন্ট পাওয়ার পরই বুকিং কনফার্ম হবে। বাতিল ও রিফান্ড প্যাকেজের নীতিমালা অনুযায়ী হবে।","footer_en":"Thank you for travelling with us.","footer_bn":"আমাদের সাথে ভ্রমণের জন্য ধন্যবাদ।","signature_label":"Authorised signature"}'),
+('booking', '{"enabled":true,"advance_percent":"30","online_pay_before_confirm":false}');

@@ -70,3 +70,33 @@ export function looksLikeBot(data: { website?: string; t?: number }): boolean {
   if (data.t && Date.now() - data.t < 2500) return true;
   return false;
 }
+
+const isoDate = z.string().trim().optional().refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), { message: 'required' });
+
+export const bookingSchema = z.object({
+  item: z.string().trim().max(200).optional(),
+  destination: z.string().trim().max(160).optional(),
+  name: z.string().trim().min(2, 'required').max(120),
+  phone,
+  email: optionalEmail,
+  check_in: isoDate,
+  check_out: isoDate,
+  adults: z.coerce.number().int().min(1).max(500).default(1),
+  children: z.coerce.number().int().min(0).max(500).default(0),
+  rooms: z.union([z.literal(''), z.coerce.number().int().min(1).max(200)]).optional(),
+  preferred_payment: z.string().trim().max(30).optional(),
+  message: z.string().trim().max(3000).optional(),
+  locale: z.enum(['bn', 'en']).default('en'),
+  ...antiSpam,
+}).superRefine((d, ctx) => {
+  if (!d.item && !d.destination) ctx.addIssue({ code: 'custom', path: ['item'], message: 'required' });
+  if (d.check_in && d.check_out && d.check_out < d.check_in) ctx.addIssue({ code: 'custom', path: ['check_out'], message: 'checkOutBeforeIn' });
+});
+
+export const customerPaymentSchema = z.object({
+  method: z.string().trim().max(30),
+  amount: z.coerce.number().positive('required').max(10_000_000),
+  trx_id: z.string().trim().min(4, 'required').max(80),
+  sender: z.string().trim().max(60).optional(),
+  ...antiSpam,
+});

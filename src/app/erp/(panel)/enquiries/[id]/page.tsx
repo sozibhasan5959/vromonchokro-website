@@ -6,6 +6,7 @@ import { query, queryOne } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
 import { getSettings } from '@/lib/repos/content';
 import { EnquiryControls, NoteForm } from '@/components/admin/Actions';
+import { ConvertEnquiry } from '@/components/admin/BookingAdmin';
 import { Badge, Card, btn, fmtDate } from '@/components/admin/ui';
 
 export const metadata = { title: 'Enquiry' };
@@ -16,7 +17,7 @@ function waNumber(phone: string) {
 }
 
 export default async function EnquiryPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser(can.manageEnquiries);
+  const me = await requireUser(can.manageEnquiries);
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const e = await queryOne<Record<string, any>>('SELECT * FROM enquiries WHERE id = ?', [id]);
@@ -26,6 +27,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
     query<{ id: number; name: string }>("SELECT id, name FROM users WHERE is_active = 1 ORDER BY name"),
     getSettings(),
   ]);
+  const booking = await queryOne<{ id: number; invoice_no: string }>('SELECT id, invoice_no FROM bookings WHERE enquiry_id = ?', [id]).catch(() => null);
   const brand = s.business?.name_en || 'VromonChokro';
   const waText = encodeURIComponent(`Assalamu alaikum ${e.name}, this is ${brand} about your enquiry ${e.reference}${e.item_title ? ` (${e.item_title})` : ''}.`);
   const ADMIN_KEY: Record<string, string> = { tour: 'tours', event: 'events', visa: 'visas', resort: 'resorts', houseboat: 'houseboats' };
@@ -79,6 +81,11 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
           </Card>
         </div>
         <aside className="space-y-6">
+          {can.manageBookings(me.role) ? (
+            <Card title="Booking">
+              {booking ? <Link href={`/erp/bookings/${booking.id}`} className="font-mono font-semibold text-forest-800 underline">{booking.invoice_no}</Link> : <><p className="mb-3 text-sm text-ink-500">Guest ready to book? Create a booking with an invoice number, price and payment tracking.</p><ConvertEnquiry id={e.id} /></>}
+            </Card>
+          ) : null}
           <Card title="Manage"><EnquiryControls id={e.id} status={e.status} assignedTo={e.assigned_to} users={users} /></Card>
           <Card title="Technical"><p className="break-all text-xs text-ink-500">IP {e.ip || '–'}<br />{e.user_agent || ''}</p></Card>
         </aside>

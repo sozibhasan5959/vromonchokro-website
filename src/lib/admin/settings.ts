@@ -2,7 +2,8 @@
 export type SettingField = {
   key: string;
   label: string;
-  type: 'text' | 'textarea' | 'url' | 'email' | 'phone' | 'checkbox' | 'number' | 'image' | 'pattern';
+  type: 'text' | 'textarea' | 'url' | 'email' | 'phone' | 'checkbox' | 'number' | 'image' | 'pattern' | 'select';
+  options?: { v: string; l: string }[]; // for type 'select'
   pattern?: string;      // for type 'pattern' (regex source, validated server-side too)
   help?: string;
   max?: number;
@@ -77,6 +78,28 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: 'about_en', label: 'About text (English)', type: 'textarea', half: true },
       { key: 'copyright_bn', label: 'Copyright (বাংলা)', type: 'text', half: true },
       { key: 'copyright_en', label: 'Copyright (English)', type: 'text', half: true },
+    ],
+  },
+  {
+    key: 'invoice', label: 'Invoice', description: 'Default look of printed invoices. Staff can still pick another template or paper size on each invoice before printing.',
+    fields: [
+      { key: 'template', label: 'Default template', type: 'select', half: true, options: [{ v: 'classic', l: 'Classic (bordered, formal)' }, { v: 'modern', l: 'Modern (green header band)' }, { v: 'compact', l: 'Compact (minimal, fits A5)' }] },
+      { key: 'paper', label: 'Default paper size', type: 'select', half: true, options: [{ v: 'A4', l: 'A4 (210 × 297 mm)' }, { v: 'A5', l: 'A5 (148 × 210 mm)' }, { v: 'Letter', l: 'US Letter' }], help: 'A4 is standard in Bangladesh. The print window uses this size automatically.' },
+      { key: 'copies', label: 'Copies printed by default', type: 'select', half: true, options: [{ v: 'both', l: 'Customer copy + office copy' }, { v: 'customer', l: 'Customer copy only' }, { v: 'office', l: 'Office copy only' }] },
+      { key: 'signature_label', label: 'Signature line text', type: 'text', half: true, help: 'e.g. Authorised signature' },
+      { key: 'logo', label: 'Invoice logo (dark or colour logo on a light background works best)', type: 'image', help: 'Leave empty to use the built-in dark version of the logo.' },
+      { key: 'show_payment_methods', label: 'Print payment details (bKash, bank…) on the customer copy', type: 'checkbox' },
+      { key: 'terms_en', label: 'Terms (English)', type: 'textarea', half: true, max: 1500 },
+      { key: 'terms_bn', label: 'Terms (বাংলা)', type: 'textarea', half: true, max: 1500 },
+      { key: 'footer_en', label: 'Footer line (English)', type: 'text', half: true },
+      { key: 'footer_bn', label: 'Footer line (বাংলা)', type: 'text', half: true },
+    ],
+  },
+  {
+    key: 'booking', label: 'Booking & payments', description: 'How website bookings and online payments behave.',
+    fields: [
+      { key: 'advance_percent', label: 'Advance payment (% of total)', type: 'pattern', pattern: '^(100|[1-9]?[0-9])$', half: true, help: 'Customers can pay this part online first, e.g. 30. They can always pay the full amount.' },
+      { key: 'online_pay_before_confirm', label: 'Allow online payment before staff confirm the booking (only when the price is already confirmed)', type: 'checkbox' },
     ],
   },
   {

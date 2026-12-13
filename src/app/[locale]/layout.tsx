@@ -40,7 +40,7 @@ export default async function SiteLayout({ children, params }: { children: React
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const [s, menu] = await Promise.all([getSettings(), getMenu()]);
-  const t = getDict(locale);
+  const t = getDict(locale, s.ui_text?.[locale]);
   const b = s.business || {};
   const gaId: string | undefined = s.seo?.google_analytics_id && /^G-[A-Z0-9]+$/.test(s.seo.google_analytics_id) ? s.seo.google_analytics_id : undefined;
   const ann = s.announcement?.enabled ? { text: pick(s.announcement, 'text', locale), url: s.announcement.url } : null;

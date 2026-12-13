@@ -34,6 +34,9 @@ const STATUS_STYLE: Record<string, string> = {
   published: 'bg-forest-100 text-forest-800', draft: 'bg-sand-200 text-ink-700', scheduled: 'bg-river-100 text-river-800', archived: 'bg-ink-100 text-ink-500',
   new: 'bg-ember-50 text-ember-700', contacted: 'bg-river-100 text-river-800', follow_up: 'bg-sand-200 text-ink-700', confirmed: 'bg-forest-100 text-forest-800', cancelled: 'bg-ink-100 text-ink-500',
   active: 'bg-forest-100 text-forest-800', unsubscribed: 'bg-ink-100 text-ink-500',
+  pending: 'bg-amber-100 text-amber-800', completed: 'bg-river-100 text-river-800', unpaid: 'bg-ember-50 text-ember-700', partial: 'bg-amber-100 text-amber-800',
+  paid: 'bg-forest-100 text-forest-800', refunded: 'bg-ink-100 text-ink-500', verified: 'bg-forest-100 text-forest-800', rejected: 'bg-ink-100 text-ink-500',
+  initiated: 'bg-sand-200 text-ink-700', failed: 'bg-ember-50 text-ember-700',
 };
 export function Badge({ value }: { value: string }) {
   return <span className={cn('inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize', STATUS_STYLE[value] || 'bg-sand-100 text-ink-700')}>{value.replace('_', '-')}</span>;

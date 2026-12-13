@@ -44,7 +44,12 @@ export function SettingsForm({ group, value }: { group: string; value: any }) {
             return (
               <div key={f.key} className={cn(!f.half && 'md:col-span-2')}>
                 <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink-700">{f.label}</label>
-                {f.type === 'textarea' ? (
+                {f.type === 'select' ? (
+                  <select id={id} value={data[f.key] ?? ''} onChange={(e) => setData({ ...data, [f.key]: e.target.value })} className={inputCls}>
+                    <option value="">Default</option>
+                    {f.options?.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+                  </select>
+                ) : f.type === 'textarea' ? (
                   <textarea id={id} rows={3} value={data[f.key] ?? ''} onChange={(e) => setData({ ...data, [f.key]: e.target.value })} className={inputCls} aria-invalid={!!err || undefined} />
                 ) : f.type === 'image' ? (
                   <div className="flex items-center gap-3">

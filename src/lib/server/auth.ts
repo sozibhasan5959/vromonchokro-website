@@ -6,7 +6,8 @@ import { redirect } from 'next/navigation';
 import { execute, query, queryOne } from '../db';
 import { clientIp, userAgent } from './request';
 
-export type Role = 'super_admin' | 'admin' | 'editor' | 'support';
+export const ROLES = ['super_admin', 'admin', 'editor', 'support', 'reservations', 'accounts'] as const;
+export type Role = (typeof ROLES)[number];
 export type SessionUser = { id: number; name: string; email: string; role: Role; csrf: string };
 
 export const SESSION_COOKIE = 'vc_erp';
@@ -30,8 +31,16 @@ export function passwordProblems(pw: string): string | null {
 
 /** Role capabilities. Keep this the single source of truth for authorization. */
 export const can = {
-  manageContent: (r: Role) => r !== 'support',
-  manageEnquiries: (r: Role) => ['super_admin', 'admin', 'editor', 'support'].includes(r),
+  manageContent: (r: Role) => ['super_admin', 'admin', 'editor'].includes(r),
+  manageEnquiries: (r: Role) => ['super_admin', 'admin', 'editor', 'support', 'reservations'].includes(r),
+  /** View and work on bookings: everyone except content editors. */
+  manageBookings: (r: Role) => ['super_admin', 'admin', 'support', 'reservations', 'accounts'].includes(r),
+  /** Change prices, confirm or cancel bookings. */
+  editBookings: (r: Role) => ['super_admin', 'admin', 'reservations'].includes(r),
+  /** Verify, reject or refund payments. */
+  verifyPayments: (r: Role) => ['super_admin', 'admin', 'accounts'].includes(r),
+  /** Payment gateway credentials and manual payment accounts. */
+  managePaymentSettings: (r: Role) => r === 'super_admin' || r === 'admin',
   manageSettings: (r: Role) => r === 'super_admin' || r === 'admin',
   manageUsers: (r: Role) => r === 'super_admin',
   backup: (r: Role) => r === 'super_admin' || r === 'admin',

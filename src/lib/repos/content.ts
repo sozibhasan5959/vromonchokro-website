@@ -18,7 +18,7 @@ export const getSettings = cached(async () => {
   for (const r of rows) out[r.setting_key] = parseJson(r.setting_value, {});
   return out as {
     business: Row; social: Row; seo: Row; stats: { value: string; label_bn: string; label_en: string }[];
-    announcement: Row; footer: Row; integrations: Row;
+    announcement: Row; footer: Row; integrations: Row; invoice?: Row; booking?: Row; ui_text?: { bn?: Record<string, string>; en?: Record<string, string> };
   };
 }, 'settings');
 

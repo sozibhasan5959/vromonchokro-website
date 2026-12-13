@@ -1,0 +1,129 @@
+import Link from 'next/link';
+import { Fragment } from 'react';
+import { notFound } from 'next/navigation';
+import { ArrowLeft, FileText, Mail, MessageCircle, Phone } from 'lucide-react';
+import { query, queryOne } from '@/lib/db';
+import { can, requireUser } from '@/lib/server/auth';
+import { bookingItem, bookingPayments, getBooking, invoiceTotals, staffList } from '@/lib/server/bookings';
+import { publicOrigin } from '@/lib/server/request';
+import { lp } from '@/lib/i18n';
+import { BookingNoteForm, BookingWorkflow, DetailsForm, InternalNote, PaymentActions, PaymentForm, PricingForm, ShareLink } from '@/components/admin/BookingAdmin';
+import { Badge, Card, btn, fmtDate } from '@/components/admin/ui';
+import { fmtDay, nights } from '@/components/invoice/Invoice';
+
+export const metadata = { title: 'Booking' };
+const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+export default async function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
+  const me = await requireUser(can.manageBookings);
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) notFound();
+  const b = await getBooking(id);
+  if (!b) notFound();
+  const [item, payments, staff, notes, enquiry, origin] = await Promise.all([
+    bookingItem(b, 'en'), bookingPayments(id), staffList(),
+    query<Record<string, any>>('SELECT n.*, u.name AS author FROM booking_notes n LEFT JOIN users u ON u.id = n.user_id WHERE n.booking_id = ? ORDER BY n.id DESC', [id]),
+    b.enquiry_id ? queryOne<{ id: number; reference: string }>('SELECT id, reference FROM enquiries WHERE id = ?', [b.enquiry_id]) : Promise.resolve(null),
+    publicOrigin(),
+  ]);
+  const tot = invoiceTotals(b);
+  const canEdit = can.editBookings(me.role);
+  const canVerify = can.verifyPayments(me.role);
+  const n = nights(b.check_in, b.check_out);
+  const link = `${origin}${lp(b.locale === 'bn' ? 'bn' : 'en', `/booking/${b.token}`)}`;
+  const d = String(b.phone).replace(/\D/g, '');
+  const wa = d.startsWith('880') ? d : d.startsWith('0') ? `88${d}` : d;
+  let extras: { label: string; amount: number }[] = [];
+  try { extras = JSON.parse(b.extras_json || '[]'); } catch { /* ignore */ }
+
+  const rows: [string, React.ReactNode][] = [
+    ['Service', <span key="t" className="capitalize">{b.item_type}</span>],
+    ['Package / item', b.item_title || '–'],
+    ['Location', item?.location || b.destination || '–'],
+    ['Duration', item?.duration || '–'],
+    ['Check-in / travel', b.check_in ? fmtDay(b.check_in) : 'Not set'],
+    ['Check-out / return', b.check_out ? `${fmtDay(b.check_out)}${n ? ` · ${n} night${n > 1 ? 's' : ''}` : ''}` : '–'],
+    ['Guests', `${b.adults} adult${b.adults === 1 ? '' : 's'}${b.children ? `, ${b.children} child${b.children === 1 ? '' : 'ren'}` : ''}${b.rooms ? ` · ${b.rooms} room${b.rooms > 1 ? 's' : ''}` : ''}`],
+    ['Preferred payment', b.preferred_payment || '–'],
+    ['Source', `${b.source} · ${b.locale === 'bn' ? 'বাংলা' : 'English'}`],
+    ['Created', fmtDate(b.created_at, true)],
+  ];
+  if (enquiry) rows.push(['From enquiry', <Link key="e" className="text-forest-800 underline" href={`/erp/enquiries/${enquiry.id}`}>{enquiry.reference}</Link>]);
+
+  return (
+    <>
+      <Link href="/erp/bookings" className="mb-4 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-900"><ArrowLeft className="size-4" />All bookings</Link>
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <h1 className="font-mono text-2xl font-bold text-forest-950">{b.invoice_no}</h1>
+        <Badge value={b.status} /><Badge value={b.payment_status} />
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Link href={`/erp/bookings/${id}/invoice`} className={btn.primary}><FileText className="size-4" />Invoice (print / PDF)</Link>
+        </div>
+      </div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="space-y-6">
+          <Card title="Guest">
+            <p className="text-xl font-semibold">{b.name}</p>
+            <div className="mt-1 space-y-0.5 text-sm text-ink-700"><p>{b.phone}</p>{b.email ? <p>{b.email}</p> : null}{b.address ? <p>{b.address}</p> : null}</div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a href={`tel:${b.phone}`} className={btn.secondary}><Phone className="size-4" />Call</a>
+              <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className={btn.secondary}><MessageCircle className="size-4" />WhatsApp</a>
+              {b.email ? <a href={`mailto:${b.email}?subject=${encodeURIComponent(`Booking ${b.invoice_no}`)}&body=${encodeURIComponent(link)}`} className={btn.secondary}><Mail className="size-4" />Email</a> : null}
+            </div>
+          </Card>
+          <Card title="Booking">
+            <dl className="grid gap-x-6 gap-y-2.5 text-sm sm:grid-cols-[170px_1fr]">
+              {rows.map(([k, v]) => (<Fragment key={k}><dt className="text-ink-500">{k}</dt><dd>{v}</dd></Fragment>))}
+            </dl>
+            {b.customer_note ? <div className="mt-4 whitespace-pre-wrap rounded-lg bg-sand-100 p-4 text-sm"><b>Guest note:</b> {b.customer_note}</div> : null}
+            {b.cancelled_reason ? <p className="mt-3 text-sm text-ember-700">Cancelled: {b.cancelled_reason}</p> : null}
+            <DetailsForm id={id} b={b} canEdit={canEdit} />
+          </Card>
+          <Card title="Payments">
+            <div className="mb-4 grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-lg bg-sand-100 p-3"><p className="text-xs text-ink-500">Total</p><p className="font-bold tabular-nums">{tot.total ? tk(tot.total) : '–'}</p></div>
+              <div className="rounded-lg bg-forest-50 p-3"><p className="text-xs text-ink-500">Paid (verified)</p><p className="font-bold tabular-nums text-forest-800">{tk(tot.paid)}</p></div>
+              <div className="rounded-lg bg-ember-50 p-3"><p className="text-xs text-ink-500">Due</p><p className="font-bold tabular-nums text-ember-700" data-testid="erp-due">{tk(tot.due)}</p></div>
+            </div>
+            {payments.length ? (
+              <div className="mb-5 overflow-x-auto">
+                <table className="w-full min-w-[640px] text-sm">
+                  <thead className="text-left text-xs uppercase text-ink-500"><tr><th className="py-2">Date</th><th>Method / trx</th><th className="text-right">Amount</th><th className="px-2">Status</th><th>Staff</th><th /></tr></thead>
+                  <tbody>
+                    {payments.map((p) => (
+                      <tr key={p.id} className="border-t border-ink-100 align-top">
+                        <td className="py-2 pr-2 text-xs">{fmtDate(p.created_at, true)}<div className="text-ink-500">{p.submitted_by}</div></td>
+                        <td className="pr-2"><span className="font-semibold capitalize">{p.method}</span>{p.trx_id ? <div className="font-mono text-xs">{p.trx_id}</div> : null}{p.sender ? <div className="text-xs text-ink-500">from {p.sender}</div> : null}{p.note ? <div className="text-xs text-ink-500">{p.note}</div> : null}</td>
+                        <td className="text-right font-semibold tabular-nums">{tk(p.amount)}</td>
+                        <td className="px-2"><Badge value={p.status} /></td>
+                        <td className="text-xs text-ink-700">{p.recorded_name ? <div>Recorded: {p.recorded_name}</div> : null}{p.confirmed_name ? <div>Confirmed: {p.confirmed_name}</div> : null}</td>
+                        <td className="py-2"><PaymentActions p={p} staff={staff} me={me.id} canVerify={canVerify} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <p className="mb-4 text-sm text-ink-500">No payments yet.</p>}
+            {b.status !== 'cancelled' ? <details className="rounded-lg border border-ink-100 p-4" open={!payments.length}><summary className="cursor-pointer text-sm font-semibold">Record a payment</summary><div className="mt-4"><PaymentForm id={id} staff={staff} me={me.id} canVerify={canVerify} due={tot.due} /></div></details> : null}
+          </Card>
+          <Card title="Timeline & notes">
+            <BookingNoteForm id={id} />
+            <ol className="mt-6 space-y-4 border-l-2 border-sand-200 pl-4">
+              {notes.map((x) => (
+                <li key={x.id} className="text-sm"><p className="text-xs text-ink-500">{x.author || 'System'} · {fmtDate(x.created_at, true)}</p><p className="mt-1 whitespace-pre-wrap">{x.note}</p></li>
+              ))}
+              <li className="text-sm"><p className="text-xs text-ink-500">{fmtDate(b.created_at, true)}</p><p className="mt-1">Booking received ({b.source}).</p></li>
+            </ol>
+          </Card>
+        </div>
+        <aside className="space-y-6">
+          <Card title="Workflow & staff"><BookingWorkflow id={id} status={b.status} staff={staff} me={me.id} assignedTo={b.assigned_to} receivedBy={b.received_by} confirmedBy={b.confirmed_by} canEdit={canEdit} /></Card>
+          <Card title="Price"><PricingForm id={id} unit={b.unit_price === null ? null : Number(b.unit_price)} qty={Number(b.quantity || 1)} discount={Number(b.discount || 0)} extras={extras} currency={b.currency} priceConfirmed={!!Number(b.price_confirmed)} canEdit={canEdit} /></Card>
+          <Card title="Customer link"><p className="mb-2 text-xs text-ink-500">The guest sees status, invoice and payment options here. Anyone with the link can see this booking, so send it only to the guest.</p><ShareLink url={link} phone={b.phone} text={`${b.name}, your booking ${b.invoice_no}:`} /></Card>
+          <Card title="Office note"><InternalNote id={id} value={b.internal_note || ''} canEdit={canEdit} /></Card>
+          <Card title="Technical"><p className="break-all text-xs text-ink-500">IP {b.ip || '–'}<br />{b.user_agent || ''}</p></Card>
+        </aside>
+      </div>
+    </>
+  );
+}

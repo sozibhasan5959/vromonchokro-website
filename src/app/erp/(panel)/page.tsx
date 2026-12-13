@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { Inbox, CalendarDays, Map, Mail, AlertTriangle, ArrowRight } from 'lucide-react';
 import { query } from '@/lib/db';
-import { requireUser } from '@/lib/server/auth';
-import { Badge, Card, PageTitle, fmtDate } from '@/components/admin/ui';
+import { can, requireUser } from '@/lib/server/auth';
+import { Badge, Card, PageTitle, btn, fmtDate, inputCls } from '@/components/admin/ui';
+import { Search } from 'lucide-react';
 
 export const metadata = { title: 'Dashboard' };
 
@@ -25,6 +26,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       UNION ALL (SELECT 'blog', id, title_bn, status, updated_at FROM blog_posts WHERE status IN ('draft','scheduled'))
       ORDER BY updated_at DESC LIMIT 6`),
   ]);
+  const showBookings = can.manageBookings(me.role);
+  const [bk] = showBookings ? await query<Record<string, string>>(`SELECT
+      (SELECT COUNT(*) FROM bookings WHERE status = 'pending') AS pending,
+      (SELECT COUNT(*) FROM bookings WHERE created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS month,
+      (SELECT COUNT(*) FROM bookings WHERE status = 'confirmed' AND check_in BETWEEN CURDATE() AND CURDATE() + INTERVAL 7 DAY) AS week,
+      (SELECT COUNT(*) FROM booking_payments WHERE status = 'pending') AS pay_pending,
+      (SELECT COALESCE(SUM(amount), 0) FROM booking_payments WHERE status = 'verified' AND confirmed_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS collected,
+      (SELECT COALESCE(SUM(total - paid_amount), 0) FROM bookings WHERE status IN ('confirmed','completed') AND total > paid_amount) AS due`).catch(() => [null]) : [null];
+  const latestBookings = showBookings ? await query<Record<string, any>>('SELECT id, invoice_no, name, phone, item_title, destination, status, payment_status, check_in FROM bookings ORDER BY id DESC LIMIT 6').catch(() => []) : [];
+  const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
   const stats = [
     { label: 'New enquiries', value: c.new_enq, href: '/erp/enquiries?status=new', icon: Inbox, tone: Number(c.new_enq) ? 'text-ember-600' : 'text-forest-800' },
     { label: 'Enquiries this month', value: c.month_enq, href: '/erp/enquiries', icon: Inbox, tone: 'text-forest-800' },
@@ -43,6 +54,38 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-ember-600" />
           <p>No upcoming events are published, so the homepage shows the &ldquo;no upcoming events&rdquo; message. <Link href="/erp/r/events/new" className="font-semibold text-forest-800 underline">Add an event</Link></p>
         </div>
+      ) : null}
+      {showBookings && bk ? (
+        <section className="mb-6 rounded-xl border border-ink-100 bg-white p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500">Reservations</h2>
+            <form action="/erp/bookings" className="flex gap-2" role="search">
+              <input name="q" placeholder="Invoice no., phone or trx ID" aria-label="Find booking" className={`${inputCls} w-64`} />
+              <button className={btn.primary}><Search className="size-4" />Find</button>
+            </form>
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            {([['To confirm', bk.pending, '/erp/bookings?status=pending'], ['Bookings this month', bk.month, '/erp/bookings'], ['Trips in next 7 days', bk.week, '/erp/bookings?status=confirmed'],
+              ['Payments to verify', bk.pay_pending, '/erp/payments?status=pending'], ['Collected this month', tk(bk.collected), '/erp/payments?status=verified'], ['Due from confirmed', tk(bk.due), '/erp/bookings?status=confirmed']] as [string, string, string][]).map(([l, v, h]) => (
+              <Link key={l} href={h} className="rounded-lg bg-sand-100/70 p-3 hover:bg-sand-100"><p className="font-display text-2xl font-bold text-forest-900">{v}</p><p className="text-xs text-ink-500">{l}</p></Link>
+            ))}
+          </div>
+          {latestBookings.length ? (
+            <div className="-mx-5 mt-4 overflow-x-auto border-t border-ink-100">
+              <table className="w-full min-w-[600px] text-sm"><tbody>
+                {latestBookings.map((b) => (
+                  <tr key={b.id} className="border-t border-ink-100 first:border-0">
+                    <td className="px-5 py-2.5"><Link href={`/erp/bookings/${b.id}`} className="font-mono font-semibold text-forest-800 hover:underline">{b.invoice_no}</Link></td>
+                    <td className="px-2 py-2.5">{b.name}<span className="ml-2 text-xs text-ink-500">{b.phone}</span></td>
+                    <td className="max-w-[220px] truncate px-2 py-2.5 text-ink-700">{b.item_title || b.destination}</td>
+                    <td className="px-2 py-2.5 text-xs">{b.check_in || ''}</td>
+                    <td className="px-5 py-2.5 text-right"><span className="inline-flex gap-1"><Badge value={b.status} /><Badge value={b.payment_status} /></span></td>
+                  </tr>
+                ))}
+              </tbody></table>
+            </div>
+          ) : null}
+        </section>
       ) : null}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {stats.map((s) => (

@@ -1,0 +1,132 @@
+import { expect, test } from './fixtures';
+import { STATE } from './db';
+
+const PIN = `e2E-${Date.now().toString(36)}-pin`;
+const staffName = `E2E Staff ${Date.now().toString(36)}`;
+
+test.describe.serial('booking, invoice and payment flow', () => {
+  let bookingUrl = '';
+  let invoice = '';
+
+  test('admin turns on bKash as a manual payment method', async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: STATE });
+    const page = await ctx.newPage();
+    await page.goto('/erp/payment-settings');
+    const section = page.locator('section#bkash');
+    await section.getByRole('textbox', { name: 'bKash number', exact: true }).fill('01700000000');
+    await section.getByLabel('Show this method to customers').check();
+    await section.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(section.getByText('On', { exact: true })).toBeVisible();
+    await ctx.close();
+  });
+
+  test('guest books from a tour page and lands on the thank-you page', async ({ page }) => {
+    await page.goto('/tours/sreemangal-tour');
+    await page.locator('#bk-name').fill('E2E Booker');
+    await page.locator('#bk-phone').fill('01712345678');
+    await page.locator('#bk-in').fill('2030-01-10');
+    await page.locator('#bk-out').fill('2030-01-12');
+    await page.locator('#bk-adults').fill('2');
+    await expect(page.getByTestId('booking-estimate')).toBeVisible();
+    await page.waitForTimeout(2600);
+    await page.getByTestId('booking-form').getByRole('button', { name: 'Book now' }).click();
+    await page.waitForURL(/\/booking\/[a-f0-9]{32}\?new=1/);
+    await expect(page.getByTestId('thank-you')).toHaveText('Thank you, E2E!');
+    invoice = (await page.getByTestId('invoice-no').textContent())!.trim();
+    expect(invoice).toMatch(/^VC-\d{4}-\d{5}$/);
+    await expect(page.getByTestId('booking-status')).toContainText('Pending');
+    bookingUrl = new URL(page.url()).pathname;
+  });
+
+  test('guest reports a bKash payment', async ({ page }) => {
+    await page.goto(bookingUrl);
+    await expect(page.getByText('01700000000').first()).toBeVisible();
+    await page.getByText('I have paid, send details').click();
+    await page.locator('#pm-amount').fill('5000');
+    await page.locator('#pm-trx').fill('E2ETRX12345');
+    await page.waitForTimeout(2600);
+    await page.getByRole('button', { name: 'Send payment details' }).click();
+    await expect(page.getByText('Our accounts team will verify')).toBeVisible();
+  });
+
+  test('invoice number + phone finds the booking', async ({ page }) => {
+    await page.goto('/booking/track');
+    await page.locator('#tr-inv').fill(invoice);
+    await page.locator('#tr-phone').fill('01712345678');
+    await page.getByRole('button', { name: 'Find' }).click();
+    await page.waitForURL(new RegExp(bookingUrl));
+    await page.goto('/booking/track');
+    await page.locator('#tr-inv').fill(invoice);
+    await page.locator('#tr-phone').fill('01799999999');
+    await page.getByRole('button', { name: 'Find' }).click();
+    await expect(page.getByText('No booking matches these details.')).toBeVisible();
+  });
+
+  test('Bengali booking page shows the Bengali thank-you', async ({ page }) => {
+    await page.goto('/bn/book?item=tour:sreemangal-tour');
+    await page.locator('#bk-name').fill('E2E বাংলা');
+    await page.locator('#bk-phone').fill('01812345678');
+    await page.waitForTimeout(2600);
+    await page.getByTestId('booking-form').getByRole('button', { name: 'বুক করুন' }).click();
+    await page.waitForURL(/\/bn\/booking\//);
+    await expect(page.getByTestId('thank-you')).toContainText('ধন্যবাদ');
+    await expect(page.getByTestId('booking-status')).toContainText('পেন্ডিং');
+  });
+
+  test('staff search the invoice, confirm price and booking, verify the payment', async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: STATE });
+    const page = await ctx.newPage();
+    page.on('dialog', (d) => d.accept());
+    await page.goto(`/erp/bookings?q=${invoice}`);
+    await page.getByRole('link', { name: invoice }).click();
+    await expect(page.getByText('E2E Booker')).toBeVisible();
+    await page.getByRole('button', { name: 'Save price' }).click();
+    await expect(page.getByText(/Price updated/)).toBeVisible();
+    await page.getByRole('group', { name: 'Booking status' }).getByRole('button', { name: 'Confirmed' }).click();
+    await expect(page.getByText('Status changed: pending → confirmed')).toBeVisible();
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await expect(page.getByText(/Payment 5000\.00 via bkash verified by/)).toBeVisible();
+    await expect(page.getByTestId('erp-due')).toHaveText('৳10,998');
+
+    await page.goto(page.url() + '/invoice');
+    const sheets = page.getByTestId('invoice-sheets').locator('article');
+    await expect(sheets).toHaveCount(2);
+    await expect(sheets.nth(0)).toHaveAttribute('data-copy', 'customer');
+    await expect(sheets.nth(1)).toHaveAttribute('data-copy', 'office');
+    await page.getByLabel('Template').selectOption('modern');
+    await expect(sheets.first()).toHaveAttribute('data-template', 'modern');
+    await ctx.close();
+  });
+
+  test('customer page shows the confirmed status and the payment', async ({ page }) => {
+    await page.goto(bookingUrl);
+    await expect(page.getByTestId('booking-status')).toContainText('Confirmed');
+    await expect(page.getByTestId('payment-status')).toContainText('Partly paid');
+    await expect(page.getByTestId('amount-due')).toHaveText('৳10,998');
+  });
+
+  test('admin adds a reservations staff member who signs in with a PIN', async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: STATE });
+    const page = await ctx.newPage();
+    await page.goto('/erp/users');
+    await page.locator('input[name="name"]').fill(staffName);
+    await page.locator('select[name="role"]').selectOption('reservations');
+    await page.locator('input[name="pin"]').fill(PIN);
+    await page.getByRole('button', { name: 'Add staff member' }).click();
+    await expect(page.getByText(staffName)).toBeVisible();
+    await ctx.close();
+
+    const staff = await browser.newContext();
+    const sp = await staff.newPage();
+    await sp.goto('/erp/login');
+    if (!(await sp.locator('#pin').count())) await sp.getByRole('button', { name: 'Sign in with PIN' }).click();
+    await sp.locator('#pin').fill(PIN);
+    await sp.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await sp.waitForURL(/\/erp$/);
+    await expect(sp.getByRole('link', { name: 'Bookings & invoices' }).first()).toBeVisible();
+    await expect(sp.getByRole('link', { name: 'Tour packages' })).toHaveCount(0);
+    await sp.goto('/erp/payment-settings');
+    await expect(sp).toHaveURL(/denied=1/);
+    await staff.close();
+  });
+});

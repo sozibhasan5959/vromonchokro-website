@@ -1,0 +1,278 @@
+import { formatMoney } from '@/lib/i18n';
+import type { Bookable, Booking, InvoiceLine } from '@/lib/server/bookings';
+
+export const TEMPLATES = [
+  { v: 'classic', l: 'Classic (bordered, formal)' },
+  { v: 'modern', l: 'Modern (green header band)' },
+  { v: 'compact', l: 'Compact (minimal, fits A5)' },
+] as const;
+export const PAPERS = [
+  { v: 'A4', l: 'A4 (210 × 297 mm)', w: 210, h: 297 },
+  { v: 'A5', l: 'A5 (148 × 210 mm)', w: 148, h: 210 },
+  { v: 'Letter', l: 'US Letter (216 × 279 mm)', w: 216, h: 279 },
+] as const;
+export type Template = (typeof TEMPLATES)[number]['v'];
+export type Paper = (typeof PAPERS)[number]['v'];
+export type Copy = 'customer' | 'office';
+export type InvLang = 'en' | 'bn';
+
+export type InvoiceData = {
+  b: Booking;
+  item: Bookable | null;
+  totals: { lines: InvoiceLine[]; subtotal: number; discount: number; total: number; paid: number; due: number };
+  payments: Booking[];
+  business: { name: string; address: string; phone: string; email: string; website: string; logo: string };
+  terms: string;
+  footer: string;
+  signature: string;
+  staff?: { received?: string | null; assigned?: string | null; confirmed?: string | null };
+  methods?: { title: string; details: [string, string][] }[];
+};
+
+const L = {
+  en: {
+    invoice: 'INVOICE', customerCopy: 'CUSTOMER COPY', officeCopy: 'OFFICE COPY', no: 'Invoice no.', date: 'Issue date', status: 'Booking status', pay: 'Payment',
+    billTo: 'Billed to', trip: 'Booking details', item: 'Description', qty: 'Qty', rate: 'Rate', amount: 'Amount', subtotal: 'Subtotal', discount: 'Discount',
+    total: 'Total', paid: 'Paid', due: 'Balance due', payments: 'Payments received', method: 'Method', trx: 'Transaction', by: 'Confirmed by', terms: 'Terms & notes',
+    sigCustomer: 'Customer signature', service: 'Service', package: 'Package', location: 'Location', duration: 'Duration', checkIn: 'Check-in', checkOut: 'Check-out', travel: 'Travel date', ret: 'Return date',
+    nights: 'Nights', guests: 'Guests', rooms: 'Rooms', adults: 'adults', children: 'children', phone: 'Phone', email: 'Email', address: 'Address',
+    office: 'Office use', received: 'Received by', handled: 'Handled by', confirmedBy: 'Booking confirmed by', note: 'Internal note', estimate: 'Estimate. Final price to be confirmed by our team.',
+    toConfirm: 'To be confirmed', howToPay: 'How to pay', ref: 'Write the invoice number as the payment reference.',
+    st: { pending: 'Pending', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' } as Record<string, string>,
+    ps: { unpaid: 'Unpaid', partial: 'Partly paid', paid: 'Paid', refunded: 'Refunded' } as Record<string, string>,
+    types: { tour: 'Tour package', event: 'Event', resort: 'Resort stay', houseboat: 'Houseboat', visa: 'Visa service', custom: 'Custom trip' } as Record<string, string>,
+  },
+  bn: {
+    invoice: 'ইনভয়েস', customerCopy: 'কাস্টমার কপি', officeCopy: 'অফিস কপি', no: 'ইনভয়েস নং', date: 'তারিখ', status: 'বুকিং স্ট্যাটাস', pay: 'পেমেন্ট',
+    billTo: 'গ্রাহক', trip: 'বুকিংয়ের বিবরণ', item: 'বিবরণ', qty: 'পরিমাণ', rate: 'দর', amount: 'টাকা', subtotal: 'সাবটোটাল', discount: 'ছাড়',
+    total: 'মোট', paid: 'পরিশোধিত', due: 'বাকি', payments: 'প্রাপ্ত পেমেন্ট', method: 'মাধ্যম', trx: 'ট্রানজেকশন', by: 'নিশ্চিত করেছেন', terms: 'শর্তাবলি ও নোট',
+    sigCustomer: 'গ্রাহকের স্বাক্ষর', service: 'সেবা', package: 'প্যাকেজ', location: 'লোকেশন', duration: 'সময়কাল', checkIn: 'চেক-ইন', checkOut: 'চেক-আউট', travel: 'যাত্রার তারিখ', ret: 'ফেরার তারিখ',
+    nights: 'রাত', guests: 'অতিথি', rooms: 'রুম', adults: 'প্রাপ্তবয়স্ক', children: 'শিশু', phone: 'ফোন', email: 'ইমেইল', address: 'ঠিকানা',
+    office: 'অফিস ব্যবহারের জন্য', received: 'বুকিং গ্রহণ করেছেন', handled: 'দায়িত্বে', confirmedBy: 'বুকিং কনফার্ম করেছেন', note: 'ইন্টারনাল নোট', estimate: 'আনুমানিক মূল্য। চূড়ান্ত মূল্য আমাদের টিম নিশ্চিত করবে।',
+    toConfirm: 'নিশ্চিত করা হবে', howToPay: 'পেমেন্টের মাধ্যম', ref: 'পেমেন্টের রেফারেন্সে ইনভয়েস নম্বর লিখুন।',
+    st: { pending: 'পেন্ডিং', confirmed: 'কনফার্মড', completed: 'সম্পন্ন', cancelled: 'বাতিল' } as Record<string, string>,
+    ps: { unpaid: 'পরিশোধ হয়নি', partial: 'আংশিক পরিশোধ', paid: 'পরিশোধিত', refunded: 'ফেরত' } as Record<string, string>,
+    types: { tour: 'ট্যুর প্যাকেজ', event: 'ইভেন্ট', resort: 'রিসোর্ট', houseboat: 'হাউসবোট', visa: 'ভিসা সার্ভিস', custom: 'কাস্টম ট্রিপ' } as Record<string, string>,
+  },
+};
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function fmtDay(v?: string | null) {
+  if (!v) return '';
+  const [y, m, d] = String(v).slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return String(v);
+  return `${String(d).padStart(2, '0')} ${MONTHS[m - 1]} ${y}`;
+}
+export function nights(a?: string | null, b?: string | null) {
+  if (!a || !b) return null;
+  const n = Math.round((Date.parse(String(b).slice(0, 10)) - Date.parse(String(a).slice(0, 10))) / 86400000);
+  return n > 0 ? n : null;
+}
+
+const money = (n: number, c: string) => formatMoney(n, c, 'en') || '–';
+
+/** Inline CSS for sheets and @page size. Rendered once per page. */
+export function InvoiceStyles({ paper, screenScale = true }: { paper: Paper; screenScale?: boolean }) {
+  const p = PAPERS.find((x) => x.v === paper) || PAPERS[0];
+  const small = p.v === 'A5';
+  return (
+    <style>{`
+      @page { size: ${p.v === 'Letter' ? 'letter' : p.v}; margin: 0; }
+      .inv-sheet { width: ${p.w}mm; min-height: ${p.h}mm; padding: ${small ? 8 : 13}mm ${small ? 9 : 14}mm; box-sizing: border-box; background: #fff; color: #1d2421;
+        font-size: ${small ? 8.2 : 10}pt; line-height: 1.45; position: relative; overflow: hidden; display: flex; flex-direction: column; font-family: "Hind Siliguri", system-ui, sans-serif; }
+      .inv-sheet h1, .inv-sheet h2, .inv-sheet h3 { font-family: "Bricolage Grotesque Variable", "Hind Siliguri", sans-serif; }
+      .inv-sheet table { width: 100%; border-collapse: collapse; }
+      .inv-sheet .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .inv-stamp { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%) rotate(-22deg); font-size: ${small ? 46 : 72}pt; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .06; pointer-events: none; white-space: nowrap; }
+      ${screenScale ? `@media screen { .inv-sheet { box-shadow: 0 12px 40px -18px rgba(7,31,23,.45); margin: 0 auto 24px; } .inv-wrap { overflow-x: auto; padding: 4px; } }` : ''}
+      @media print {
+        html, body { background: #fff !important; }
+        body * { visibility: hidden; }
+        .print-area, .print-area * { visibility: visible; }
+        .print-area { position: absolute; inset: 0 auto auto 0; width: ${p.w}mm; }
+        .inv-sheet { box-shadow: none !important; margin: 0 !important; break-after: page; page-break-after: always; min-height: ${p.h}mm; height: ${p.h}mm; }
+        .inv-sheet:last-child { break-after: auto; page-break-after: auto; }
+        .no-print { display: none !important; }
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      }
+    `}</style>
+  );
+}
+
+function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
+  return (
+    <table><tbody>
+      {rows.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => (
+        <tr key={k}><td style={{ padding: '1.2mm 0', color: '#5d6b65', width: '42%', verticalAlign: 'top' }}>{k}</td><td style={{ padding: '1.2mm 0', fontWeight: 600 }}>{v}</td></tr>
+      ))}
+    </tbody></table>
+  );
+}
+
+export function Invoice({ data, template, copy, lang }: { data: InvoiceData; template: Template; copy: Copy; lang: InvLang }) {
+  const t = L[lang];
+  const { b, item, totals, business: biz } = data;
+  const cur = b.currency || 'BDT';
+  const n = nights(b.check_in, b.check_out);
+  const isStay = ['resort', 'houseboat'].includes(b.item_type);
+  const typeLabel = t.types[b.item_type] || t.types.custom;
+  const accent = template === 'modern' ? '#d7141a' : '#0c3326';
+  const stamp = b.status === 'cancelled' ? t.st.cancelled : b.payment_status === 'paid' ? t.ps.paid : t.st[b.status];
+  const guests = `${b.adults} ${t.adults}${b.children ? `, ${b.children} ${t.children}` : ''}`;
+  const tripRows: [string, React.ReactNode][] = [
+    [t.service, typeLabel],
+    [t.package, b.item_title || b.destination || '–'],
+    [t.location, item?.location || (b.item_title ? b.destination : null)],
+    [t.duration, item?.duration],
+    [isStay ? t.checkIn : t.travel, fmtDay(b.check_in) || t.toConfirm],
+    [isStay ? t.checkOut : t.ret, fmtDay(b.check_out)],
+    [t.nights, n],
+    [t.guests, guests],
+    [t.rooms, b.rooms],
+  ];
+  const billRows: [string, React.ReactNode][] = [[t.phone, b.phone], [t.email, b.email], [t.address, b.address]];
+  const verified = data.payments.filter((p) => p.status === 'verified' || p.status === 'refunded');
+
+  const Logo = ({ light }: { light?: boolean }) =>
+    biz.logo ? <img src={biz.logo} alt={biz.name} style={{ height: template === 'compact' ? '11mm' : '15mm', width: 'auto', objectFit: 'contain' }} />
+      : <img src={light ? '/brand/logo-white.png' : '/brand/logo-dark.png'} alt={biz.name} style={{ height: template === 'compact' ? '11mm' : '15mm', width: 'auto' }} />;
+
+  const CopyTag = () => (
+    <span style={{ display: 'inline-block', border: `1.5px solid ${template === 'modern' ? '#fff' : accent}`, color: template === 'modern' ? '#fff' : accent, borderRadius: 4, padding: '0.6mm 2.5mm', fontSize: '7.5pt', fontWeight: 700, letterSpacing: '.12em' }}>
+      {copy === 'office' ? t.officeCopy : t.customerCopy}
+    </span>
+  );
+
+  const Meta = ({ light }: { light?: boolean }) => (
+    <table style={{ width: 'auto', marginLeft: 'auto', color: light ? '#fff' : undefined }}><tbody>
+      {([[t.no, <b key="n" style={{ fontFamily: 'ui-monospace, monospace', fontSize: '1.1em' }}>{b.invoice_no}</b>], [t.date, fmtDay(b.created_at)], [t.status, t.st[b.status]], [t.pay, t.ps[b.payment_status]]] as [string, React.ReactNode][]).map(([k, v]) => (
+        <tr key={k}><td style={{ padding: '0.5mm 3mm 0.5mm 0', opacity: 0.75, textAlign: 'right' }}>{k}</td><td style={{ padding: '0.5mm 0', fontWeight: 600, textAlign: 'right', whiteSpace: 'nowrap' }}>{v}</td></tr>
+      ))}
+    </tbody></table>
+  );
+
+  const header = template === 'modern' ? (
+    <div style={{ background: '#0c3326', color: '#fff', margin: '-13mm -14mm 6mm', padding: '9mm 14mm 7mm', display: 'flex', justifyContent: 'space-between', gap: '6mm', borderBottom: '2mm solid #d7141a' }}>
+      <div>
+        <Logo light />
+        <p style={{ marginTop: '2mm', opacity: 0.85, fontSize: '0.88em', maxWidth: '78mm' }}>{biz.address}<br />{biz.phone}{biz.email ? ` · ${biz.email}` : ''}{biz.website ? ` · ${biz.website}` : ''}</p>
+      </div>
+      <div style={{ textAlign: 'right' }}>
+        <CopyTag />
+        <h1 style={{ fontSize: '24pt', fontWeight: 800, letterSpacing: '.06em', margin: '2mm 0 1mm' }}>{t.invoice}</h1>
+        <Meta light />
+      </div>
+    </div>
+  ) : (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6mm', paddingBottom: template === 'compact' ? '3mm' : '5mm', borderBottom: `${template === 'compact' ? 0.6 : 1.4}mm solid ${accent}`, marginBottom: template === 'compact' ? '4mm' : '6mm' }}>
+      <div>
+        <Logo />
+        <p style={{ marginTop: '2mm', color: '#5d6b65', fontSize: '0.88em', maxWidth: '80mm' }}><b style={{ color: '#1d2421' }}>{biz.name}</b><br />{biz.address}<br />{biz.phone}{biz.email ? ` · ${biz.email}` : ''}{biz.website ? <><br />{biz.website}</> : null}</p>
+      </div>
+      <div style={{ textAlign: 'right' }}>
+        <CopyTag />
+        <h1 style={{ fontSize: template === 'compact' ? '17pt' : '24pt', fontWeight: 800, color: accent, letterSpacing: '.06em', margin: '2mm 0 1mm' }}>{t.invoice}</h1>
+        <Meta />
+      </div>
+    </div>
+  );
+
+  const box = (title: string, children: React.ReactNode) => (
+    <div style={template === 'classic' ? { border: '0.3mm solid #cfd8d3', borderRadius: '1.5mm', padding: '3mm 4mm' } : template === 'modern' ? { background: '#f3f7f5', borderRadius: '2mm', padding: '3mm 4mm' } : { padding: '0 0 2mm' }}>
+      <h3 style={{ fontSize: '0.78em', fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: accent, marginBottom: '1.5mm' }}>{title}</h3>
+      {children}
+    </div>
+  );
+
+  const thStyle: React.CSSProperties = template === 'modern'
+    ? { background: '#0c3326', color: '#fff', padding: '2mm 2.5mm', fontWeight: 600, textAlign: 'left' }
+    : { borderBottom: `0.5mm solid ${accent}`, padding: '2mm 2.5mm', fontWeight: 700, textAlign: 'left', color: accent };
+  const td: React.CSSProperties = { padding: '2mm 2.5mm', borderBottom: '0.25mm solid #e3e8e5', verticalAlign: 'top' };
+
+  return (
+    <article className="inv-sheet" data-template={template} data-copy={copy}>
+      <div className="inv-stamp" style={{ color: b.status === 'cancelled' ? '#d7141a' : '#0c3326' }}>{stamp}</div>
+      {header}
+
+      <div style={{ display: 'grid', gridTemplateColumns: template === 'compact' ? '1fr 1fr' : '0.9fr 1.1fr', gap: '5mm', marginBottom: '5mm' }}>
+        {box(t.billTo, <><p style={{ fontSize: '1.15em', fontWeight: 700, marginBottom: '1mm' }}>{b.name}</p><Rows rows={billRows} /></>)}
+        {box(t.trip, <Rows rows={tripRows} />)}
+      </div>
+
+      <table style={{ marginBottom: '3mm' }}>
+        <thead><tr><th style={thStyle}>{t.item}</th><th style={{ ...thStyle, textAlign: 'right' }}>{t.qty}</th><th style={{ ...thStyle, textAlign: 'right' }}>{t.rate}</th><th style={{ ...thStyle, textAlign: 'right' }}>{t.amount}</th></tr></thead>
+        <tbody>
+          {totals.lines.length ? totals.lines.map((l, i) => (
+            <tr key={i}><td style={td}>{l.label}{i === 0 && b.item_type !== 'custom' ? <span style={{ display: 'block', color: '#5d6b65', fontSize: '0.88em' }}>{typeLabel}{b.check_in ? ` · ${fmtDay(b.check_in)}` : ''}{b.check_out ? ` – ${fmtDay(b.check_out)}` : ''}</span> : null}</td>
+              <td style={td} className="num">{l.qty}</td><td style={td} className="num">{money(l.unit, cur)}</td><td style={td} className="num">{money(l.amount, cur)}</td></tr>
+          )) : (
+            <tr><td style={td} colSpan={4}>{b.item_title || b.destination || typeLabel} · <i>{t.toConfirm}</i></td></tr>
+          )}
+        </tbody>
+      </table>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6mm', alignItems: 'flex-start' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {!Number(b.price_confirmed) && totals.total > 0 ? <p style={{ color: '#a50d12', fontSize: '0.88em', marginBottom: '2mm' }}>{t.estimate}</p> : null}
+          {verified.length ? (
+            <>
+              <h3 style={{ fontSize: '0.78em', fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: accent, marginBottom: '1mm' }}>{t.payments}</h3>
+              <table style={{ fontSize: '0.9em' }}><tbody>
+                {verified.map((p) => (
+                  <tr key={p.id}><td style={{ padding: '0.8mm 0' }}>{fmtDay(p.confirmed_at || p.created_at)}</td><td style={{ padding: '0.8mm 2mm', textTransform: 'capitalize' }}>{p.method}{p.trx_id ? ` · ${p.trx_id}` : ''}</td>
+                    {copy === 'office' ? <td style={{ padding: '0.8mm 2mm', color: '#5d6b65' }}>{p.confirmed_name || ''}</td> : null}
+                    <td className="num" style={{ padding: '0.8mm 0' }}>{p.status === 'refunded' ? '−' : ''}{money(Number(p.amount), cur)}</td></tr>
+                ))}
+              </tbody></table>
+            </>
+          ) : null}
+        </div>
+        <table style={{ width: template === 'compact' ? '58mm' : '72mm', flexShrink: 0 }}><tbody>
+          {totals.lines.length > 1 || totals.discount ? <tr><td style={{ padding: '1mm 0', color: '#5d6b65' }}>{t.subtotal}</td><td className="num">{money(totals.subtotal, cur)}</td></tr> : null}
+          {totals.discount ? <tr><td style={{ padding: '1mm 0', color: '#5d6b65' }}>{t.discount}</td><td className="num">−{money(totals.discount, cur)}</td></tr> : null}
+          <tr><td style={{ padding: '1.5mm 0', fontWeight: 700, borderTop: '0.3mm solid #cfd8d3' }}>{t.total}</td><td className="num" style={{ fontWeight: 700, borderTop: '0.3mm solid #cfd8d3' }}>{totals.total ? money(totals.total, cur) : t.toConfirm}</td></tr>
+          <tr><td style={{ padding: '1mm 0', color: '#5d6b65' }}>{t.paid}</td><td className="num">{money(totals.paid, cur)}</td></tr>
+          <tr><td style={{ padding: '2mm 2mm', fontWeight: 800, background: template === 'compact' ? 'transparent' : accent, color: template === 'compact' ? accent : '#fff', fontSize: '1.08em' }}>{t.due}</td>
+            <td className="num" style={{ padding: '2mm 2mm', fontWeight: 800, background: template === 'compact' ? 'transparent' : accent, color: template === 'compact' ? accent : '#fff', fontSize: '1.08em' }}>{money(totals.due, cur)}</td></tr>
+        </tbody></table>
+      </div>
+
+      {copy === 'customer' && data.methods?.length && totals.due > 0 && b.status !== 'cancelled' ? (
+        <div style={{ marginTop: '4mm', fontSize: '0.88em' }}>
+          {box(t.howToPay, (
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(3, data.methods.length)}, 1fr)`, gap: '3mm' }}>
+              {data.methods.map((m) => (
+                <div key={m.title}><b>{m.title}</b>{m.details.map(([k, v]) => <div key={k} style={{ color: '#3d4a44' }}>{k}: {v}</div>)}</div>
+              ))}
+              <div style={{ gridColumn: '1 / -1', color: '#5d6b65' }}>{t.ref} <b>{b.invoice_no}</b></div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {copy === 'office' ? (
+        <div style={{ marginTop: '4mm', border: '0.3mm dashed #9aa8a1', borderRadius: '1.5mm', padding: '3mm 4mm', fontSize: '0.9em' }}>
+          <h3 style={{ fontSize: '0.78em', fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: '#5d6b65', marginBottom: '1mm' }}>{t.office}</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '3mm' }}>
+            <div><span style={{ color: '#5d6b65' }}>{t.received}</span><br /><b>{data.staff?.received || '—'}</b></div>
+            <div><span style={{ color: '#5d6b65' }}>{t.handled}</span><br /><b>{data.staff?.assigned || '—'}</b></div>
+            <div><span style={{ color: '#5d6b65' }}>{t.confirmedBy}</span><br /><b>{data.staff?.confirmed || '—'}</b>{b.confirmed_at ? <span style={{ color: '#5d6b65' }}> · {fmtDay(b.confirmed_at)}</span> : null}</div>
+          </div>
+          {b.internal_note ? <p style={{ marginTop: '2mm' }}><span style={{ color: '#5d6b65' }}>{t.note}:</span> {b.internal_note}</p> : null}
+        </div>
+      ) : null}
+
+      <div style={{ marginTop: 'auto', paddingTop: '5mm' }}>
+        {data.terms ? <div style={{ fontSize: '0.82em', color: '#4a5752', marginBottom: '7mm' }}><b style={{ color: accent }}>{t.terms}: </b>{data.terms}</div> : null}
+        {template !== 'compact' ? (
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20mm', marginBottom: '5mm' }}>
+            {[t.sigCustomer, data.signature].map((s) => <div key={s} style={{ flex: 1, borderTop: '0.3mm solid #6b7a73', paddingTop: '1.5mm', textAlign: 'center', color: '#5d6b65', fontSize: '0.85em' }}>{s}</div>)}
+          </div>
+        ) : null}
+        <p style={{ textAlign: 'center', fontSize: '0.82em', color: '#5d6b65', borderTop: template === 'compact' ? '0.3mm solid #e3e8e5' : undefined, paddingTop: '2mm' }}>
+          {data.footer} {biz.website ? `· ${biz.website}` : ''}
+        </p>
+      </div>
+    </article>
+  );
+}

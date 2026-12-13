@@ -1,0 +1,63 @@
+# Bookings, invoices and payments
+
+## Setup on Hostinger (once)
+
+1. Import `database/migrations/005_bookings_payments.sql` in phpMyAdmin. It is safe to run twice.
+2. Add the environment variable `PAYMENT_ENCRYPTION_KEY` (random, at least 32 characters), then Redeploy.
+   It is needed only to save online gateway credentials. Keep a private copy.
+3. In the ERP: Settings > Invoice (template, paper size, terms), Settings > Booking & payments (advance %),
+   Payment methods (bKash/Nagad/bank numbers, gateways), Staff & roles (add staff with PINs).
+
+## Customer flow
+
+- Detail pages (tours, events, resorts, houseboats) show **Book now** (form on top) and **Booking enquiry** (below).
+  Visa pages keep the enquiry form only. `/book` is a standalone booking page with a package selector.
+- A booking gets a sequential invoice number `VC-YYMM-00001` and a random 32-character token.
+  The customer page is `/booking/<token>` (`/bn/booking/<token>` in Bengali): thank-you message, status tracker,
+  compact receipt, payment options and print (A4 customer copy). `/booking/track` finds it by invoice number + phone.
+- The website price is an **estimate** (`price_from` × adults). Staff confirm the final price in the ERP.
+- Manual payments (bKash, Nagad, Rocket, bank): the customer submits the transaction ID; it stays `pending`
+  until accounts staff verify it.
+- Online payments (EPS, SSLCommerz): offered only once the booking is confirmed (setting can allow earlier when
+  the price is confirmed). A payment becomes `verified` only after the server asks the gateway's API
+  (SSLCommerz validation API / EPS CheckMerchantTransactionStatus) and the amount matches. The browser redirect
+  alone never marks anything paid. IPN URL: `/api/public/pay/ipn`.
+
+## ERP
+
+- **Bookings & invoices**: search by invoice no., name, phone or transaction ID; filters; CSV export; KPIs.
+- **Booking page**: status workflow (pending, confirmed, completed, cancelled) with "confirmed by" staff,
+  received by / handled by staff, price lines with extras and discount, payment ledger, timeline notes,
+  customer link with WhatsApp share, office note.
+- **Invoice**: 3 templates (Classic, Modern, Compact), paper A4 / A5 / Letter, customer copy + office copy
+  (each on its own page), English or Bengali. The office copy adds staff names and the office note.
+- **Payments**: all payments, verify / reject / refund, re-check online payments with the gateway.
+- **Enquiries** can be turned into a booking with one click.
+- **Website text**: override any button or label in both languages.
+
+## Roles
+
+| Role | Can do |
+| --- | --- |
+| super_admin | Everything, including staff |
+| admin | Bookings, payments, payment methods, content, settings, backups |
+| reservations | Bookings (create, price, confirm, cancel), enquiries, messages |
+| accounts | View bookings, record and verify payments |
+| support | Look up bookings, record pending payments, enquiries, messages |
+| editor | Website content only |
+
+Staff can be created with a PIN only (no email). PINs are bcrypt-hashed and must be unique.
+
+## Security notes
+
+- Gateway secrets are AES-256-GCM encrypted with `PAYMENT_ENCRYPTION_KEY` and never sent to the browser.
+- Prices and item titles are read from the database, never trusted from the form.
+- Public forms are rate-limited, same-origin checked and have a honeypot.
+- Customer pages are `noindex` and need the unguessable token; track lookup needs invoice no. **and** phone.
+
+## Tested / not tested
+
+- Tested locally (Playwright `tests/e2e/bookings.spec.ts`): booking EN/BN, thank-you, track, customer bKash
+  report, ERP price/confirm/verify, invoice copies and templates, staff PIN login and role limits.
+- Not tested: real EPS and SSLCommerz calls (no credentials, and the build environment cannot reach them).
+  Test each gateway in sandbox mode before going live.

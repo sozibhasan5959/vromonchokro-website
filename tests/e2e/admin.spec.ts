@@ -53,7 +53,12 @@ test.describe('admin access control', () => {
     await page.goto('/erp/settings');
     await expect(page).toHaveURL(/denied=1/);
     await page.goto('/erp/enquiries');
-    await expect(page.locator('h1')).toHaveText('Bookings & enquiries');
+    await expect(page.locator('h1')).toHaveText('Enquiries');
+    // Customer care can look up bookings but not payment settings
+    await page.goto('/erp/bookings');
+    await expect(page.locator('h1')).toHaveText('Bookings');
+    await page.goto('/erp/payment-settings');
+    await expect(page).toHaveURL(/denied=1/);
   });
 });
 

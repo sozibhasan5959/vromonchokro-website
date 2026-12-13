@@ -6,6 +6,7 @@ test.describe.serial('booking enquiry flow', () => {
 
   test('validation errors appear for an empty form', async ({ page }) => {
     await page.goto('/bn/tours/sreemangal-tour');
+    await page.getByRole('button', { name: 'বুকিং এনকোয়ারি' }).click();
     await page.waitForTimeout(3000); // the form ignores submissions made faster than a human could type
     await page.locator('#enq-name').fill('');
     await page.getByRole('button', { name: 'এনকোয়ারি পাঠান' }).first().click();
@@ -14,6 +15,7 @@ test.describe.serial('booking enquiry flow', () => {
 
   test('guest submits an enquiry and gets a reference number', async ({ page }) => {
     await page.goto('/bn/tours/sreemangal-tour');
+    await page.getByRole('button', { name: 'বুকিং এনকোয়ারি' }).click();
     await page.locator('#enq-name').fill('E2E Guest');
     await page.locator('#enq-phone').fill('01712345678');
     await page.locator('#enq-adults').fill('3');

@@ -73,6 +73,13 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
     if (!sets.length) throw new HttpError(400, 'Nothing to update');
     await execute(`UPDATE bookings SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]);
     if (PRICE_FIELDS.some((k) => b[k] !== undefined)) await recalcBooking(id);
+    if (old.room_id) {
+      const { ensureBlocks, releaseStay, settleStay } = await import('@/lib/server/availability');
+      const newStatus = b.status !== undefined ? b.status : old.status;
+      if (newStatus === 'cancelled' && old.status !== 'cancelled') await releaseStay(id);
+      else if (newStatus !== 'cancelled' && (old.status === 'cancelled' || b.check_in !== undefined || b.check_out !== undefined)) await ensureBlocks(id);
+      if (newStatus === 'confirmed' && old.status === 'pending') await settleStay(id, 'confirmed');
+    }
     for (const n of notes) await addBookingNote(id, user.id, n);
     await logActivity(user.id, 'update', 'booking', String(id), Object.keys(b));
     return json({ ok: true });

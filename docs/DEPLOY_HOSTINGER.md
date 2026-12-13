@@ -37,6 +37,9 @@ Set these in hPanel > Node.js app > Environment variables (or in a `.env` file o
 | `UPLOAD_MAX_MB` | `8` | |
 | `NODE_ENV` | `production` | Usually set by Hostinger. Enables secure cookies and HSTS. |
 | `PORT` | *(set by Hostinger)* | `npm start` honours it. |
+| `PAYMENT_ENCRYPTION_KEY` | *(64 random hex chars)* | Encrypts payment gateway and Google keys stored in the database. Keep a private copy. |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | *(service account key)* | Optional. Reads partner Google Sheets for room availability. See AVAILABILITY_SHEETS.md. |
+| `CRON_SECRET` | *(32 random hex chars)* | Optional. Lets a cron job call `/api/cron/stay-sync?key=...` every 5-10 minutes. |
 
 Generate random values on any machine with Node, or with an online password generator:
 

@@ -69,7 +69,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                   <td className="whitespace-nowrap px-3 py-3">{b.check_in || '–'}{b.check_out ? <div className="text-xs text-ink-500">→ {b.check_out}</div> : null}</td>
                   <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{Number(b.total) ? tk(b.total) : '–'}<div className="text-xs text-ember-700">{Number(b.total) - Number(b.paid_amount) > 0 ? `due ${tk(Number(b.total) - Number(b.paid_amount))}` : ''}</div></td>
                   <td className="px-3 py-3 text-xs text-ink-700">{b.assignee || b.receiver || '–'}</td>
-                  <td className="px-4 py-3"><div className="flex flex-wrap gap-1"><Badge value={b.status} /><Badge value={b.payment_status} />{Number(b.pending_payments) ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{b.pending_payments} to verify</span> : null}</div></td>
+                  <td className="px-4 py-3"><div className="flex flex-wrap gap-1"><Badge value={b.status} /><Badge value={b.payment_status} />{Number(b.pending_payments) ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{b.pending_payments} to verify</span> : null}{b.sheet_status === 'conflict' ? <span className="rounded-full bg-ember-600 px-2 py-0.5 text-xs font-semibold text-white">Room conflict</span> : b.sheet_status === 'failed' ? <span className="rounded-full bg-ember-50 px-2 py-0.5 text-xs font-semibold text-ember-700">Sheet write failed</span> : null}</div></td>
                 </tr>
               ))}
             </tbody>

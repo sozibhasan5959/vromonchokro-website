@@ -1,0 +1,155 @@
+import { execute, queryOne } from '@/lib/db';
+import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
+import { can, logActivity } from '@/lib/server/auth';
+import { parseId, readJson } from '@/lib/server/admin-resource';
+import { cleanText } from '@/lib/server/sanitize';
+import { dhakaToday } from '@/lib/dates';
+import { addDays, nightsOf } from '@/lib/stay-parse';
+import { listRooms, readSource, syncProperty } from '@/lib/server/availability';
+import { sheetTitles, spreadsheetIdFrom, SheetsError } from '@/lib/server/google-sheets';
+
+const LAYOUTS = ['dates_rows', 'dates_cols', 'booking_list'] as const;
+const WRITE_MODES = ['none', 'mark_cell', 'append_row'] as const;
+const day = (v: unknown, label: string) => {
+  const s = String(v || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new HttpError(422, `${label}: pick a date`);
+  return s;
+};
+const num = (v: unknown, min: number, max: number, label: string, allowNull = false) => {
+  if (allowNull && (v === '' || v === null || v === undefined)) return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < min || n > max) throw new HttpError(422, `${label} must be between ${min} and ${max}`);
+  return n;
+};
+
+/** Sheet settings from the form; spreadsheet links are reduced to their id. */
+function sourceFrom(b: Record<string, any>) {
+  const sid = spreadsheetIdFrom(b.spreadsheet);
+  if (!sid) throw new HttpError(422, 'Paste the Google Sheet link (https://docs.google.com/spreadsheets/d/...)');
+  const layout = (LAYOUTS as readonly string[]).includes(b.layout) ? b.layout : 'dates_rows';
+  const write_mode = (WRITE_MODES as readonly string[]).includes(b.write_mode) ? b.write_mode : 'none';
+  const wsid = b.write_spreadsheet ? spreadsheetIdFrom(b.write_spreadsheet) : null;
+  if (b.write_spreadsheet && !wsid) throw new HttpError(422, 'The "write to" sheet link is not a Google Sheet link');
+  if (write_mode === 'mark_cell' && layout === 'booking_list') throw new HttpError(422, 'Mark-cell needs a date grid. For a booking list, use "add a row".');
+  const lc = { room: cleanText(b.col_room, 60), check_in: cleanText(b.col_check_in, 60), check_out: cleanText(b.col_check_out, 60), status: cleanText(b.col_status, 60) };
+  return {
+    enabled: b.enabled === false || b.enabled === 0 ? 0 : 1, spreadsheet_id: sid, sheet_name: cleanText(b.sheet_name, 120) || null, layout,
+    header_row: num(b.header_row || 1, 1, 50, 'Header row')!, list_columns: JSON.stringify(Object.fromEntries(Object.entries(lc).filter(([, v]) => v))),
+    booked_words: cleanText(b.booked_words, 255) || null, free_words: cleanText(b.free_words, 255) || null, write_mode,
+    write_spreadsheet_id: wsid, write_sheet_name: cleanText(b.write_sheet_name, 120) || null, sync_minutes: num(b.sync_minutes || 10, 2, 1440, 'Sync interval')!,
+  };
+}
+
+function roomFrom(b: Record<string, any>) {
+  const name_bn = cleanText(b.name_bn, 160);
+  const name_en = cleanText(b.name_en, 160);
+  if (!name_bn && !name_en) throw new HttpError(422, 'Room name is required');
+  return {
+    name_bn: name_bn || name_en, name_en: name_en || null, sheet_label: cleanText(b.sheet_label, 160) || null,
+    units: num(b.units || 1, 1, 500, 'Units')!, max_guests: num(b.max_guests, 1, 100, 'Max guests', true),
+    price_per_night: num(b.price_per_night, 0, 10_000_000, 'Price per night', true), note_bn: cleanText(b.note_bn, 255) || null,
+    note_en: cleanText(b.note_en, 255) || null, is_active: b.is_active === false || b.is_active === 0 ? 0 : 1, sort_order: num(b.sort_order || 0, -1000, 1000, 'Order')!,
+  };
+}
+
+/**
+ * One property's availability: rooms, sheet source, manual blocks, sync.
+ * POST { action, ... } — view: bookings staff; rooms/blocks/sync: reservations; sheet settings: admins.
+ */
+export function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return handle(async () => {
+    const pid = parseId((await params).id);
+    const b = await readJson(req);
+    const action = String(b.action || '');
+    const user = await adminGuard(req, ['source', 'test'].includes(action) ? can.manageSettings : action === 'sync' ? can.manageBookings : can.editBookings);
+    const prop = await queryOne<{ id: number }>('SELECT id FROM properties WHERE id = ?', [pid]);
+    if (!prop) throw new HttpError(404, 'Not found');
+    const roomOf = async (v: unknown) => {
+      const r = await queryOne<{ id: number }>('SELECT id FROM property_rooms WHERE id = ? AND property_id = ?', [Number(v) || 0, pid]);
+      if (!r) throw new HttpError(404, 'Room not found');
+      return r.id;
+    };
+    try {
+      switch (action) {
+        case 'room': {
+          const r = roomFrom(b);
+          const cols = Object.keys(r);
+          if (b.room_id) {
+            const id = await roomOf(b.room_id);
+            await execute(`UPDATE property_rooms SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, [...Object.values(r), id]);
+          } else await execute(`INSERT INTO property_rooms (property_id, ${cols.join(', ')}) VALUES (?, ${cols.map(() => '?').join(', ')})`, [pid, ...Object.values(r)]);
+          await logActivity(user.id, b.room_id ? 'update' : 'create', 'property_room', String(b.room_id || pid));
+          return json({ ok: true });
+        }
+        case 'deleteRoom': {
+          const id = await roomOf(b.room_id);
+          const used = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM bookings WHERE room_id = ? AND status <> 'cancelled' AND check_out >= CURDATE()", [id]);
+          if (Number(used?.n)) throw new HttpError(409, 'This room has upcoming bookings. Turn it off (Active: no) instead.');
+          await execute('DELETE FROM property_rooms WHERE id = ?', [id]);
+          await logActivity(user.id, 'delete', 'property_room', String(id));
+          return json({ ok: true });
+        }
+        case 'block': case 'unblock': {
+          const id = await roomOf(b.room_id);
+          const from = day(b.from, 'From'); const to = day(b.to || b.from, 'To');
+          if (to < from) throw new HttpError(422, '"To" is before "From"');
+          const days = nightsOf(from, addDays(to, 1));
+          if (days.length > 366) throw new HttpError(422, 'At most one year at a time');
+          if (action === 'block') {
+            const units = num(b.units || 1, 1, 500, 'Units')!;
+            await execute('DELETE FROM room_blocks WHERE room_id = ? AND source = \'manual\' AND day BETWEEN ? AND ?', [id, from, to]);
+            const rows = days.flatMap((d) => Array.from({ length: units }, () => d));
+            for (let i = 0; i < rows.length; i += 500) {
+              const part = rows.slice(i, i + 500);
+              await execute(`INSERT INTO room_blocks (room_id, day, source, note, created_by) VALUES ${part.map(() => "(?, ?, 'manual', ?, ?)").join(',')}`,
+                part.flatMap((d) => [id, d, cleanText(b.note, 255) || null, user.id]));
+            }
+          } else await execute("DELETE FROM room_blocks WHERE room_id = ? AND source = 'manual' AND day BETWEEN ? AND ?", [id, from, to]);
+          await logActivity(user.id, action, 'room_block', String(id), { from, to });
+          return json({ ok: true });
+        }
+        case 'source': {
+          const s = sourceFrom(b);
+          const cols = Object.keys(s);
+          await execute(
+            `INSERT INTO availability_sources (property_id, ${cols.join(', ')}, updated_by) VALUES (?, ${cols.map(() => '?').join(', ')}, ?)
+             ON DUPLICATE KEY UPDATE ${cols.map((c) => `${c} = VALUES(${c})`).join(', ')}, updated_by = VALUES(updated_by), last_synced_at = NULL`,
+            [pid, ...Object.values(s), user.id]);
+          await logActivity(user.id, 'update', 'availability_source', String(pid));
+          const r = s.enabled ? await syncProperty(pid) : null;
+          return json({ ok: true, sync: r ? { ok: r.ok, summary: r.error || r.summary, unmatched: r.unmatched || [] } : null });
+        }
+        case 'disconnect': {
+          await execute('DELETE FROM availability_sources WHERE property_id = ?', [pid]);
+          await execute("DELETE rb FROM room_blocks rb JOIN property_rooms r ON r.id = rb.room_id WHERE r.property_id = ? AND rb.source = 'sheet'", [pid]);
+          await logActivity(user.id, 'delete', 'availability_source', String(pid));
+          return json({ ok: true });
+        }
+        case 'test': {
+          // Read the sheet with the settings in the form, without saving: shows what would be imported.
+          const s = sourceFrom(b);
+          const rooms = await listRooms(pid);
+          const tabs = await sheetTitles(s.spreadsheet_id);
+          if (s.sheet_name && !tabs.includes(s.sheet_name)) throw new HttpError(422, `No tab named "${s.sheet_name}". Tabs: ${tabs.join(', ')}`);
+          const { tab, values, parsed } = await readSource(s, rooms);
+          const today = dhakaToday();
+          const next = parsed.blocks.filter((x) => x.day >= today && x.day <= addDays(today, 13));
+          return json({
+            ok: !parsed.error, error: parsed.error, tab, tabs, rows: parsed.rows, badDates: parsed.badDates, unmatched: parsed.unmatched,
+            booked: parsed.blocks.length, matched: rooms.map((r) => ({ id: r.id, name: r.name_en || r.name_bn, found: parsed.matched[r.id] || 0 })),
+            sample: values.slice(0, 6).map((row) => row.slice(0, 8).map((c) => String(c ?? '').slice(0, 30))),
+            next: next.slice(0, 30).map((x) => ({ day: x.day, room: rooms.find((r) => r.id === x.roomId)?.name_en || rooms.find((r) => r.id === x.roomId)?.name_bn })),
+          });
+        }
+        case 'sync': {
+          const r = await syncProperty(pid);
+          return json({ ok: r.ok, summary: r.error || r.summary, unmatched: r.unmatched || [] });
+        }
+      }
+    } catch (e) {
+      if (e instanceof SheetsError) throw new HttpError(502, e.message);
+      throw e;
+    }
+    throw new HttpError(400, 'Unknown action');
+  });
+}

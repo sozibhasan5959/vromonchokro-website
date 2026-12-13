@@ -1,0 +1,231 @@
+/**
+ * Reads a partner's availability sheet into "room X is taken on day D" blocks.
+ * Pure functions (no database, no network) so they can be unit-tested.
+ *
+ * Supported layouts:
+ *  - dates_rows:   one row per date, one column per room (header row holds the room names)
+ *  - dates_cols:   one column per date (header row holds the dates), one row per room
+ *  - booking_list: one row per booking with room, check-in, check-out (and optional status) columns
+ */
+
+export type Layout = 'dates_rows' | 'dates_cols' | 'booking_list';
+export type Cell = string | number | boolean | null | undefined;
+export type RoomLabel = { id: number; name_bn: string; name_en: string | null; sheet_label: string | null };
+export type ListColumns = { room?: string; check_in?: string; check_out?: string; status?: string };
+export type ParseConfig = {
+  layout: Layout; header_row: number; list_columns?: ListColumns | null;
+  booked_words?: string | null; free_words?: string | null;
+};
+/** Where things sit in the sheet, so a booking can be written back into the right cells. */
+export type GridMap =
+  | { layout: 'dates_rows' | 'dates_cols'; dates: Record<string, number>; rooms: Record<string, number[]> }
+  | { layout: 'booking_list'; header: number; width: number; cols: Partial<Record<'room' | 'check_in' | 'check_out' | 'status' | 'guest' | 'phone' | 'note', number>> };
+export type SheetBlock = { roomId: number; day: string; invoice: string | null };
+export type ParseResult = {
+  blocks: SheetBlock[]; unmatched: string[]; matched: Record<number, number>; rows: number; badDates: number;
+  grid: GridMap | null; error: string | null;
+};
+
+export const DEFAULT_FREE_WORDS = ['available', 'free', 'vacant', 'open', 'empty', 'ফাঁকা', 'খালি', 'available ✓', '-', '–', '0', 'no'];
+export const INVOICE_RE = /VC-\d{4}-\d{5}/;
+
+const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
+const toAsciiDigits = (s: string) => s.replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
+export const norm = (v: unknown) => toAsciiDigits(String(v ?? '')).toLowerCase().replace(/\s+/g, ' ').trim();
+const words = (s?: string | null) => String(s || '').split(/[,\n]/).map(norm).filter(Boolean);
+
+const MONTHS: Record<string, number> = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
+  january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+  জানুয়ারি: 1, ফেব্রুয়ারি: 2, মার্চ: 3, এপ্রিল: 4, মে: 5, জুন: 6, জুলাই: 7, আগস্ট: 8, সেপ্টেম্বর: 9, অক্টোবর: 10, নভেম্বর: 11, ডিসেম্বর: 12,
+};
+
+const pad = (n: number) => String(n).padStart(2, '0');
+function ymd(y: number, m: number, d: number): string | null {
+  if (y < 100) y += 2000;
+  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCMonth() === m - 1 ? `${y}-${pad(m)}-${pad(d)}` : null;
+}
+
+/** A sheet cell → 'YYYY-MM-DD'. Real date cells arrive as serial numbers; typed dates are read day-first (13/12/2026). */
+export function parseDate(v: Cell): string | null {
+  if (typeof v === 'number') {
+    if (v < 36000 || v > 80000) return null; // 1998..2119
+    const dt = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
+    return dt.toISOString().slice(0, 10);
+  }
+  if (typeof v !== 'string') return null;
+  const s = toAsciiDigits(v).trim().toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1').replace(/,/g, ' ').replace(/\s+/g, ' ');
+  if (!s) return null;
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) return ymd(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b/);
+  if (m) return ymd(+m[3], +m[2], +m[1]);
+  m = s.match(/^(?:[a-z]+ )?(\d{1,2})[ -]([a-zঀ-৿]+)[ -](\d{2,4})\b/);
+  if (m && MONTHS[m[2]] !== undefined) return ymd(+m[3], MONTHS[m[2]], +m[1]);
+  m = s.match(/^(?:[a-z]+ )?([a-z]+) (\d{1,2}) (\d{4})\b/);
+  if (m && MONTHS[m[1]] !== undefined) return ymd(+m[3], MONTHS[m[1]], +m[2]);
+  return null;
+}
+
+export function addDays(day: string, n: number) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+/** Nights of a stay: check-in .. the day before check-out. */
+export function nightsOf(checkIn: string, checkOut: string): string[] {
+  const out: string[] = [];
+  for (let d = checkIn; d < checkOut && out.length < 400; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** Is this cell "taken"? Empty and free words are free; with booked words set, only those count. */
+export function cellBooked(v: Cell, cfg: Pick<ParseConfig, 'booked_words' | 'free_words'>): boolean {
+  if (v === null || v === undefined) return false;
+  if (typeof v === 'boolean') return v;
+  const t = norm(v);
+  if (!t) return false;
+  const free = words(cfg.free_words);
+  if ((free.length ? free : DEFAULT_FREE_WORDS).includes(t)) return false;
+  const booked = words(cfg.booked_words);
+  if (booked.length) return booked.some((w) => t.includes(w)) || INVOICE_RE.test(String(v));
+  return true;
+}
+
+/** Label → room id. A room's sheet label may list several names ("Deluxe 1, Deluxe 2") for several units. */
+function roomMatcher(rooms: RoomLabel[]) {
+  const exact = new Map<string, number>();
+  for (const r of rooms) {
+    const labels = r.sheet_label ? words(r.sheet_label) : [];
+    for (const l of [...labels, norm(r.name_en), norm(r.name_bn)]) if (l && !exact.has(l)) exact.set(l, r.id);
+  }
+  return (label: Cell): number | null => {
+    const t = norm(label);
+    if (!t) return null;
+    if (exact.has(t)) return exact.get(t)!;
+    // "Deluxe 2", "Deluxe-3", "Deluxe #1" → "deluxe"
+    const base = t.replace(/[\s#\-_.]*\d+$/, '').trim();
+    return base && exact.has(base) ? exact.get(base)! : null;
+  };
+}
+
+const ALIASES: Record<keyof ListColumns | 'guest' | 'phone' | 'note', string[]> = {
+  room: ['room', 'room name', 'room no', 'room type', 'cabin', 'unit', 'রুম', 'কেবিন', 'রুম নং', 'কক্ষ'],
+  check_in: ['check in', 'check-in', 'checkin', 'from', 'arrival', 'start', 'চেক ইন', 'চেক-ইন', 'আগমন', 'শুরু'],
+  check_out: ['check out', 'check-out', 'checkout', 'to', 'departure', 'end', 'চেক আউট', 'চেক-আউট', 'প্রস্থান', 'শেষ'],
+  status: ['status', 'state', 'booking status', 'অবস্থা', 'স্ট্যাটাস'],
+  guest: ['guest', 'name', 'guest name', 'customer', 'অতিথি', 'নাম'],
+  phone: ['phone', 'mobile', 'contact', 'ফোন', 'মোবাইল'],
+  note: ['note', 'notes', 'remarks', 'comment', 'invoice', 'ref', 'নোট', 'মন্তব্য'],
+};
+
+function findCol(header: Cell[], wanted: string | undefined, aliases: string[]): number {
+  const h = header.map(norm);
+  if (wanted) { const i = h.indexOf(norm(wanted)); if (i >= 0) return i; }
+  for (const a of aliases) { const i = h.indexOf(a); if (i >= 0) return i; }
+  return -1;
+}
+
+/**
+ * Parse a sheet. `from`/`to` (YYYY-MM-DD, inclusive) limit which days are kept.
+ * Blocks carrying one of our invoice numbers are returned with `invoice` set; the caller decides whether
+ * they are our own (already counted) bookings.
+ */
+export function parseSheet(values: Cell[][], cfg: ParseConfig, rooms: RoomLabel[], from: string, to: string): ParseResult {
+  const res: ParseResult = { blocks: [], unmatched: [], matched: {}, rows: 0, badDates: 0, grid: null, error: null };
+  const match = roomMatcher(rooms);
+  const h = Math.max(0, (cfg.header_row || 1) - 1);
+  const header = values[h] || [];
+  const unmatched = new Set<string>();
+  const inRange = (d: string | null): d is string => !!d && d >= from && d <= to;
+  const push = (roomId: number, day: string, v: Cell) => {
+    res.blocks.push({ roomId, day, invoice: String(v ?? '').match(INVOICE_RE)?.[0] ?? null });
+  };
+  const seen = (id: number) => { res.matched[id] = (res.matched[id] || 0) + 1; };
+
+  if (cfg.layout === 'dates_rows') {
+    // The date column: whichever of the first three columns holds the most dates.
+    let dateCol = 0, best = -1;
+    for (let c = 0; c < 3; c++) {
+      const n = values.slice(h + 1, h + 40).filter((r) => parseDate(r?.[c]) !== null).length;
+      if (n > best) { best = n; dateCol = c; }
+    }
+    if (best <= 0) { res.error = 'No dates found in the first columns below the header row.'; return res; }
+    const roomCols: Record<string, number[]> = {};
+    header.forEach((label, c) => {
+      if (c === dateCol || !norm(label)) return;
+      const id = match(label);
+      if (id === null) { unmatched.add(String(label).trim()); return; }
+      (roomCols[id] ||= []).push(c); seen(id);
+    });
+    const dates: Record<string, number> = {};
+    for (let r = h + 1; r < values.length; r++) {
+      const day = parseDate(values[r]?.[dateCol]);
+      if (!day) { if (values[r]?.some((x) => norm(x))) res.badDates++; continue; }
+      res.rows++;
+      if (!inRange(day)) continue;
+      dates[day] = r;
+      for (const [id, cols] of Object.entries(roomCols)) for (const c of cols) if (cellBooked(values[r]?.[c], cfg)) push(+id, day, values[r][c]);
+    }
+    res.grid = { layout: 'dates_rows', dates, rooms: roomCols };
+  } else if (cfg.layout === 'dates_cols') {
+    const dateCols: [number, string][] = [];
+    header.forEach((v, c) => { const d = parseDate(v); if (d) dateCols.push([c, d]); });
+    if (!dateCols.length) { res.error = 'No dates found in the header row.'; return res; }
+    const firstDateCol = dateCols[0][0];
+    const roomRows: Record<string, number[]> = {};
+    const dates: Record<string, number> = {};
+    for (const [c, d] of dateCols) if (inRange(d)) dates[d] = c;
+    for (let r = h + 1; r < values.length; r++) {
+      const row = values[r] || [];
+      // Room label: the last non-empty cell before the first date column.
+      let label: Cell = null;
+      for (let c = 0; c < firstDateCol; c++) if (norm(row[c])) label = row[c];
+      if (!norm(label)) continue;
+      res.rows++;
+      const id = match(label);
+      if (id === null) { unmatched.add(String(label).trim()); continue; }
+      (roomRows[id] ||= []).push(r); seen(id);
+      for (const [c, d] of dateCols) if (inRange(d) && cellBooked(row[c], cfg)) push(id, d, row[c]);
+    }
+    res.grid = { layout: 'dates_cols', dates, rooms: roomRows };
+  } else {
+    const lc = cfg.list_columns || {};
+    const cols = {
+      room: findCol(header, lc.room, ALIASES.room), check_in: findCol(header, lc.check_in, ALIASES.check_in),
+      check_out: findCol(header, lc.check_out, ALIASES.check_out), status: findCol(header, lc.status, ALIASES.status),
+      guest: findCol(header, undefined, ALIASES.guest), phone: findCol(header, undefined, ALIASES.phone), note: findCol(header, undefined, ALIASES.note),
+    };
+    const missing = (['room', 'check_in'] as const).filter((k) => cols[k] < 0);
+    if (missing.length) { res.error = `Could not find the ${missing.join(' and ').replace('_', '-')} column in the header row. Type the header names in the column fields.`; return res; }
+    const free = words(cfg.free_words);
+    const cancelWords = ['cancel', 'cancelled', 'canceled', 'বাতিল', ...free];
+    const booked = words(cfg.booked_words);
+    for (let r = h + 1; r < values.length; r++) {
+      const row = values[r] || [];
+      if (!row.some((x) => norm(x))) continue;
+      const ci = parseDate(row[cols.check_in]);
+      if (!ci) { res.badDates++; continue; }
+      res.rows++;
+      const id = match(row[cols.room]);
+      if (id === null) { if (norm(row[cols.room])) unmatched.add(String(row[cols.room]).trim()); continue; }
+      seen(id);
+      if (cols.status >= 0) {
+        const st = norm(row[cols.status]);
+        if (st && cancelWords.some((w) => st.includes(w))) continue;
+        if (booked.length && !booked.some((w) => st.includes(w))) continue;
+      }
+      let co = cols.check_out >= 0 ? parseDate(row[cols.check_out]) : null;
+      if (!co || co <= ci) co = addDays(ci, 1);
+      const inv = row.map((x) => String(x ?? '')).join(' ');
+      for (const d of nightsOf(ci, co)) if (inRange(d)) push(id, d, inv);
+    }
+    const g: Extract<GridMap, { layout: 'booking_list' }>['cols'] = {};
+    for (const [k, v] of Object.entries(cols)) if (v >= 0) g[k as keyof typeof g] = v;
+    res.grid = { layout: 'booking_list', header: h, width: Math.max(header.length, 1), cols: g };
+  }
+  res.unmatched = [...unmatched].slice(0, 40);
+  return res;
+}

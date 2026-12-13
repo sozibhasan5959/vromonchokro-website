@@ -28,7 +28,7 @@ export function PaymentPanel({ token, t, invoiceNo, online, amounts, manual, due
       const res = await fetch('/api/public/pay/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, method: code, plan }) });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.url) { window.location.assign(data.url); return; }
-      setErr(data.error && data.error !== 'formError' ? data.error : t.serverError);
+      setErr(data.error && data.error !== 'formError' ? (t as Record<string, string>)[data.error] || data.error : t.serverError);
     } catch { setErr(t.serverError); }
     setBusy(null);
   }

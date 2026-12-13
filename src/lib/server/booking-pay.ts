@@ -14,7 +14,9 @@ export function payableAmounts(b: Booking, s: BookingPaySettings): { advance: nu
   const paid = Number(b.paid_amount || 0);
   const due = Math.round((total - paid) * 100) / 100;
   if (b.status === 'cancelled' || b.status === 'completed' || total <= 0 || due <= 0) return null;
-  if (b.status !== 'confirmed' && !(s.beforeConfirm && Number(b.price_confirmed))) return null;
+  // Instant room bookings (price fixed from the room rate) can always be paid online: payment confirms them.
+  const instantRoom = !!b.room_id && b.status === 'pending' && Number(b.price_confirmed);
+  if (b.status !== 'confirmed' && !instantRoom && !(s.beforeConfirm && Number(b.price_confirmed))) return null;
   const advanceTarget = Math.ceil((total * s.advancePercent) / 100);
   const advance = paid < advanceTarget && advanceTarget - paid < due ? advanceTarget - paid : null;
   return { advance, full: due };

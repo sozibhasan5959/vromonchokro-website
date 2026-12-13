@@ -13,6 +13,7 @@ import { PaymentPanel } from '@/components/booking/PaymentPanel';
 import { PrintButton } from '@/components/booking/PrintButton';
 import { PdfButton } from '@/components/booking/PdfButton';
 import { cn } from '@/lib/cn';
+import { queryOne } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Booking', robots: { index: false, follow: false } };
@@ -37,6 +38,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const manual = methods.filter((x) => x.kind === 'manual');
   const n = nights(b.check_in, b.check_out);
   const st = b.status as string;
+  const holdLive = !!b.hold_expires_at && (await queryOne<{ live: number }>('SELECT ? > NOW() AS live', [b.hold_expires_at]))?.live === 1;
 
   const steps = [
     { key: 'received', label: locale === 'en' ? 'Received' : 'গৃহীত', done: true },
@@ -74,6 +76,15 @@ export default async function BookingPage({ params, searchParams }: Props) {
           <h1 className="font-display text-3xl font-bold text-forest-950">{t.yourInvoice} <span className="font-mono text-2xl text-ink-500" data-testid="invoice-no">{b.invoice_no}</span></h1>
         )}
 
+        {b.room_id && st === 'pending' && !Number(b.paid_amount) && b.sheet_status !== 'conflict' ? (
+          <section role="status" className="mt-6 flex items-start gap-3 rounded-2xl border border-river-200 bg-river-50 p-5" data-testid="stay-hold">
+            <Clock3 aria-hidden className="mt-0.5 size-6 shrink-0 text-river-700" />
+            <p className="font-semibold text-ink-900">{holdLive ? t.stayHeld.replace('{time}', String(b.hold_expires_at).slice(11, 16)) : t.stayHoldExpired}</p>
+          </section>
+        ) : null}
+        {b.room_id && b.sheet_status === 'conflict' && st !== 'cancelled' ? (
+          <section role="alert" className="mt-6 rounded-2xl border border-ember-200 bg-ember-50 p-5 font-semibold text-ember-800" data-testid="stay-conflict">{t.stayConflict}</section>
+        ) : null}
         {payments.filter((p) => p.status === 'pending').map((p) => (
           <section key={p.id} role="status" className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5" data-testid="payment-pending">
             <Clock3 aria-hidden className="mt-0.5 size-6 shrink-0 text-amber-700" />

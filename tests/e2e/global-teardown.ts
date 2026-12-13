@@ -28,5 +28,8 @@ export default async function globalTeardown() {
   const [av] = await conn.query<RowDataPacket[]>('SELECT avatar FROM users WHERE email IN (?, ?) AND avatar LIKE ?', [E2E_EMAIL, E2E_EDITOR, '/uploads/avatars/%']).catch(() => [[] as RowDataPacket[]] as const);
   for (const r of av || []) { try { fs.unlinkSync(path.join(path.resolve(process.cwd(), process.env.UPLOAD_DIR || './storage/uploads'), String(r.avatar).slice('/uploads/'.length))); } catch { /* already gone */ } }
   await conn.execute('UPDATE users SET avatar = NULL, job_title = NULL WHERE email IN (?, ?)', [E2E_EMAIL, E2E_EDITOR]).catch(() => {});
+  // Round 5 (migration 010): test rooms (their blocks go with them) and mock sheet sources.
+  await conn.execute("DELETE FROM property_rooms WHERE name_en LIKE 'E2E %'").catch(() => {});
+  await conn.execute("DELETE FROM availability_sources WHERE spreadsheet_id LIKE 'e2eSheet%'").catch(() => {});
   await conn.end();
 }

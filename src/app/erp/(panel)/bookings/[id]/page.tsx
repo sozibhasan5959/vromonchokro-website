@@ -11,6 +11,7 @@ import { BookingNoteForm, BookingWorkflow, DetailsForm, InternalNote, PaymentAct
 import { Badge, Card, btn, fmtDate } from '@/components/admin/ui';
 import { fmtDay, nights } from '@/components/invoice/Invoice';
 import { LinkedTasks } from '@/components/admin/LinkedTasks';
+import { SheetBadge, SheetRetry } from '@/components/admin/AvailabilityAdmin';
 
 export const metadata = { title: 'Booking' };
 const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -21,6 +22,8 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
   if (!Number.isInteger(id) || id <= 0) notFound();
   const b = await getBooking(id);
   if (!b) notFound();
+  const room = b.room_id ? await queryOne<{ name: string; property: string; property_id: number }>(
+    'SELECT COALESCE(r.name_en, r.name_bn) AS name, COALESCE(p.name_en, p.name_bn) AS property, p.id AS property_id FROM property_rooms r JOIN properties p ON p.id = r.property_id WHERE r.id = ?', [b.room_id]).catch(() => null) : null;
   const [item, payments, staff, notes, enquiry, origin] = await Promise.all([
     bookingItem(b, 'en'), bookingPayments(id), staffList(),
     query<Record<string, any>>('SELECT n.*, u.name AS author FROM booking_notes n LEFT JOIN users u ON u.id = n.user_id WHERE n.booking_id = ? ORDER BY n.id DESC', [id]),
@@ -119,6 +122,18 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
         </div>
         <aside className="space-y-6">
           <LinkedTasks type="booking" id={id} label={`booking ${b.invoice_no}`} me={me} />
+          {b.room_id ? (
+            <Card title="Room & partner sheet">
+              <div data-testid="room-sheet">
+                <p className="text-sm text-ink-700">Instant room booking{room ? <>: <b>{room.name}</b> at <Link className="underline" href={`/erp/availability/${room.property_id}`}>{room.property}</Link></> : null}.</p>
+                {b.hold_expires_at && b.status === 'pending' ? <p className="mt-1 text-xs text-ink-500">Held for online payment until {fmtDate(b.hold_expires_at, true)}.</p> : null}
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">Partner sheet: <SheetBadge s={b.sheet_status || 'none'} /></p>
+                {b.sheet_error ? <p className={`mt-2 rounded-md px-3 py-2 text-sm ${b.sheet_status === 'conflict' ? 'bg-ember-50 font-semibold text-ember-800' : 'bg-sand-100 text-ink-700'}`}>{b.sheet_error}</p> : null}
+                {b.sheet_status === 'conflict' ? <p className="mt-2 text-xs text-ink-700">The resort filled this room in their sheet before our booking was written. Call the resort: move the guest to another room/date or refund.</p> : null}
+                {canEdit ? <div className="mt-3"><SheetRetry id={id} status={b.sheet_status} /></div> : null}
+              </div>
+            </Card>
+          ) : null}
           <Card title="Workflow & staff"><BookingWorkflow id={id} status={b.status} staff={staff} me={me.id} assignedTo={b.assigned_to} receivedBy={b.received_by} confirmedBy={b.confirmed_by} canEdit={canEdit} /></Card>
           <Card title="Price">{b.promo_code ? <p className="mb-3 rounded-md bg-forest-50 px-3 py-2 text-sm text-forest-900" data-testid="booking-promo">Promo code <b className="font-mono">{b.promo_code}</b>{Number(b.discount) ? ' applied to the discount below.' : ' used. Add the discount when you confirm the price.'}</p> : null}<PricingForm id={id} unit={b.unit_price === null ? null : Number(b.unit_price)} qty={Number(b.quantity || 1)} discount={Number(b.discount || 0)} extras={extras} currency={b.currency} priceConfirmed={!!Number(b.price_confirmed)} canEdit={canEdit} /></Card>
           <Card title="Customer link"><p className="mb-2 text-xs text-ink-500">The guest sees status, invoice and payment options here. Anyone with the link can see this booking, so send it only to the guest.</p><ShareLink url={link} phone={b.phone} text={`${b.name}, your booking ${b.invoice_no}:`} /></Card>

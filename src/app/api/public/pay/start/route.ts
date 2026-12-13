@@ -7,6 +7,7 @@ import { payableAmounts, paySettings } from '@/lib/server/booking-pay';
 import { publicOrigin } from '@/lib/server/request';
 import { getSettings } from '@/lib/repos/content';
 import { execute } from '@/lib/db';
+import { recheckStay } from '@/lib/server/availability';
 
 const schema = z.object({ token: z.string().regex(/^[a-f0-9]{32}$/), method: z.enum(['eps', 'sslcommerz']), plan: z.enum(['advance', 'full']) });
 
@@ -17,6 +18,8 @@ export async function POST(req: Request) {
     if (!p.success) throw new HttpError(422, 'formError');
     const b = await getBookingByToken(p.data.token);
     if (!b) throw new HttpError(404, 'Not found');
+    // Room bookings: make sure the partner did not fill the room since the guest booked.
+    if (b.room_id) await recheckStay(b);
     const amounts = payableAmounts(b, paySettings((await getSettings()).booking));
     if (!amounts) throw new HttpError(409, 'Online payment is not available for this booking yet');
     const amount = p.data.plan === 'advance' && amounts.advance ? amounts.advance : amounts.full;

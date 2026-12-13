@@ -1,0 +1,47 @@
+import { handle, HttpError, json } from '@/lib/server/api';
+import { queryOne } from '@/lib/db';
+import { dhakaToday } from '@/lib/dates';
+import { addDays } from '@/lib/stay-parse';
+import { availability, maybeSync, roomPrice } from '@/lib/server/availability';
+import { rateLimit } from '@/lib/server/rate-limit';
+import { clientIp } from '@/lib/server/request';
+
+/**
+ * Public availability of one resort / houseboat: free units per room per day.
+ * Only counts are returned, never who booked or the sheet contents.
+ */
+export function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return handle(async () => {
+    const rl = rateLimit(`stay:${await clientIp()}`, 120, 10 * 60_000);
+    if (!rl.ok) throw new HttpError(429, 'tooMany');
+    const slug = (await params).slug;
+    const p = await queryOne<{ id: number; price_from: string | null; last_ok_at: string | null; connected: number }>(
+      `SELECT p.id, p.price_from, s.last_ok_at, (s.id IS NOT NULL AND s.enabled = 1) AS connected FROM properties p
+         LEFT JOIN availability_sources s ON s.property_id = p.id
+        WHERE p.slug = ? AND p.status = 'published' AND p.type IN ('resort','houseboat')`, [slug]);
+    if (!p) throw new HttpError(404, 'Not found');
+    const url = new URL(req.url);
+    const today = dhakaToday();
+    const m = /^(\d{4})-(\d{2})$/.exec(url.searchParams.get('month') || '');
+    let from = m ? `${m[1]}-${m[2]}-01` : `${today.slice(0, 7)}-01`;
+    if (from < `${today.slice(0, 7)}-01`) from = `${today.slice(0, 7)}-01`;
+    if (from > addDays(today, 370)) throw new HttpError(422, 'tooFar');
+    const days = 62; // two months, enough for any stay that starts in the first one
+    const to = addDays(from, days - 1);
+    await maybeSync(p.id).catch(() => {});
+    const { rooms, counts } = await availability(p.id, from, to, { activeOnly: true });
+    const list = Array.from({ length: days }, (_, i) => addDays(from, i));
+    return json({
+      from, to, today, updated: p.last_ok_at, connected: !!Number(p.connected),
+      rooms: rooms.map((r) => ({
+        id: r.id, name_bn: r.name_bn, name_en: r.name_en || r.name_bn, note_bn: r.note_bn, note_en: r.note_en || r.note_bn,
+        units: r.units, max_guests: r.max_guests, price: roomPrice({ price_per_night: r.price_per_night, p_price: p.price_from }),
+        free: list.map((d) => {
+          if (d < today) return 0;
+          const c = counts[r.id]?.[d];
+          return Math.max(0, r.units - (c ? c.sheet + c.manual + c.booking : 0));
+        }),
+      })),
+    });
+  });
+}

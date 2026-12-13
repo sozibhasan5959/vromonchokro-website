@@ -1,0 +1,366 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Check, Copy, Link2, Loader2, Lock, Plus, RefreshCw, Save, TestTube2, Trash2, Unlock } from 'lucide-react';
+import { useAdmin } from './AdminProvider';
+import { btn, inputCls } from './ui';
+import { cn } from '@/lib/cn';
+
+function useRun() {
+  const { api, toast } = useAdmin();
+  const router = useRouter();
+  const [busy, setBusy] = useState('');
+  async function run<T = any>(key: string, path: string, init: { method?: string; body?: unknown }, msg?: string | ((d: T) => string)): Promise<T | null> {
+    setBusy(key);
+    try {
+      const d = (await api(path, init)) as T;
+      if (msg) toast(typeof msg === 'function' ? msg(d) : msg);
+      router.refresh();
+      return d;
+    } catch (e) { toast((e as Error).message, 'error'); return null; }
+    finally { setBusy(''); }
+  }
+  return { busy, run };
+}
+
+const Spin = ({ on, icon }: { on: boolean; icon: React.ReactNode }) => (on ? <Loader2 className="size-4 animate-spin" /> : <>{icon}</>);
+const Label = ({ children, hint }: { children: React.ReactNode; hint?: string }) => (
+  <span className="mb-1 block text-sm font-medium text-ink-900">{children}{hint ? <span className="block text-xs font-normal text-ink-500">{hint}</span> : null}</span>
+);
+
+/* ───────── Google connection (list page) ───────── */
+
+export type Connection = { mode: 'service_account' | 'api_key' | 'none'; email: string | null; fromEnv: boolean; canWrite: boolean; encryption: boolean };
+
+export function GoogleConnection({ info, canEdit }: { info: Connection; canEdit: boolean }) {
+  const { busy, run } = useRun();
+  const { toast } = useAdmin();
+  const [json, setJson] = useState('');
+  const [key, setKey] = useState('');
+  return (
+    <div className="space-y-4" data-testid="google-connection">
+      {info.mode === 'service_account' ? (
+        <div className="rounded-lg bg-forest-50 p-4 text-sm text-forest-900">
+          <p className="font-semibold">Connected with a service account{info.fromEnv ? ' (from the server environment)' : ''}. Reading and writing are possible.</p>
+          <p className="mt-2">Ask each resort to <b>share their sheet</b> with this email. <b>Viewer</b> is enough to read availability; <b>Editor</b> is needed for bookings to be written into their sheet.</p>
+          <p className="mt-2 flex flex-wrap items-center gap-2">
+            <code className="rounded bg-white px-2 py-1 font-mono text-[13px] text-ink-900" data-testid="sa-email">{info.email}</code>
+            <button type="button" className={btn.ghost} aria-label="Copy email" onClick={() => { navigator.clipboard?.writeText(info.email || ''); toast('Email copied'); }}><Copy className="size-4" /></button>
+          </p>
+        </div>
+      ) : info.mode === 'api_key' ? (
+        <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Connected with an API key{info.fromEnv ? ' (server environment)' : ''}: <b>read-only</b>, and only for sheets set to &quot;Anyone with the link can view&quot;. To write bookings into partner sheets, add a service account.</p>
+      ) : (
+        <p className="rounded-lg bg-ember-50 p-4 text-sm text-ember-800">Google is not connected. The calendar still works with rooms, manual blocks and website bookings; partner sheets cannot be read until you connect.</p>
+      )}
+      {canEdit && !info.fromEnv ? (
+        <details className="rounded-lg border border-ink-100 p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-forest-900">{info.mode === 'none' ? 'Connect Google' : 'Change the Google connection'}</summary>
+          {!info.encryption ? <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-900">The server has no PAYMENT_ENCRYPTION_KEY, so keys cannot be stored safely here. Ask the developer to set it, or to put the key in the GOOGLE_SERVICE_ACCOUNT_JSON environment variable.</p> : null}
+          <p className="mt-3 text-sm text-ink-700">Recommended: a <b>service account key</b> (JSON file from Google Cloud). Steps are in docs/AVAILABILITY_SHEETS.md. The key is encrypted on the server and never shown again.</p>
+          <label className="mt-3 block"><Label>Service account key (paste the whole JSON file)</Label>
+            <textarea className={cn(inputCls, 'h-28 font-mono text-xs')} value={json} onChange={(e) => setJson(e.target.value)} placeholder='{"type": "service_account", "client_email": "...", "private_key": "..."}' spellCheck={false} autoComplete="off" />
+          </label>
+          <button type="button" className={cn(btn.primary, 'mt-2')} disabled={!json.trim() || !!busy || !info.encryption}
+            onClick={async () => { if (await run('sa', '/api/erp/availability', { method: 'POST', body: { kind: 'service_account', json } }, (d: any) => `Connected as ${d.email}`)) setJson(''); }}>
+            <Spin on={busy === 'sa'} icon={<Link2 className="size-4" />} />Save service account</button>
+          <div className="mt-5 border-t border-ink-100 pt-4">
+            <label className="block"><Label hint="Read-only. Works only for sheets shared as 'Anyone with the link can view'.">Or a Google API key</Label>
+              <input className={inputCls} value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} />
+            </label>
+            <button type="button" className={cn(btn.secondary, 'mt-2')} disabled={!key.trim() || !!busy || !info.encryption}
+              onClick={async () => { if (await run('key', '/api/erp/availability', { method: 'POST', body: { kind: 'api_key', key } }, 'API key saved')) setKey(''); }}>
+              <Spin on={busy === 'key'} icon={<Save className="size-4" />} />Save API key</button>
+          </div>
+          {info.mode !== 'none' ? (
+            <button type="button" className={cn(btn.danger, 'mt-5')} disabled={!!busy}
+              onClick={() => confirm('Remove the saved Google key? Sheets will stop syncing.') && run('rm', `/api/erp/availability?name=${info.mode === 'service_account' ? 'google_service_account' : 'google_api_key'}`, { method: 'DELETE' }, 'Google key removed')}>
+              <Trash2 className="size-4" />Remove saved key</button>
+          ) : null}
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+/* ───────── Property page ───────── */
+
+export type RoomRow = {
+  id: number; name_bn: string; name_en: string | null; sheet_label: string | null; units: number; max_guests: number | null;
+  price_per_night: string | null; note_bn: string | null; note_en: string | null; is_active: number; sort_order: number;
+};
+export type SourceRow = {
+  enabled: number; spreadsheet_id: string; sheet_name: string | null; layout: string; header_row: number; list_columns: string | null;
+  booked_words: string | null; free_words: string | null; write_mode: string; write_spreadsheet_id: string | null; write_sheet_name: string | null;
+  sync_minutes: number; last_synced_at: string | null; last_ok_at: string | null; last_error: string | null; last_summary: string | null;
+};
+export type DayCell = { sheet: number; manual: number; booking: number; inv: string[]; note: string | null };
+
+type Props = {
+  property: { id: number; name: string; type: string; slug: string };
+  rooms: RoomRow[]; source: SourceRow | null; days: string[]; today: string; cells: Record<number, DayCell[]>;
+  month: string; prev: string | null; next: string; canEdit: boolean; canSettings: boolean; google: Connection['mode'];
+};
+
+export function AvailabilityAdmin(p: Props) {
+  const { busy, run } = useRun();
+  const [sel, setSel] = useState<{ room: number; from: string; to: string } | null>(null);
+  const [units, setUnits] = useState(1);
+  const [note, setNote] = useState('');
+  const url = `/api/erp/availability/${p.property.id}`;
+  const active = p.rooms.filter((r) => r.is_active);
+
+  function pick(room: number, d: string, extend: boolean) {
+    if (!p.canEdit || d < p.today) return;
+    if (extend && sel && sel.room === room) setSel({ room, from: d < sel.from ? d : sel.from, to: d > sel.from ? d : sel.from });
+    else setSel({ room, from: d, to: d });
+  }
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-xl border border-ink-100 bg-white p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            {p.prev ? <a className={btn.secondary} href={`?m=${p.prev}`}>‹</a> : <span className={cn(btn.secondary, 'opacity-40')}>‹</span>}
+            <h2 className="min-w-36 text-center text-lg font-bold text-forest-950" data-testid="cal-month">{new Date(`${p.month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h2>
+            <a className={btn.secondary} href={`?m=${p.next}`}>›</a>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-ink-700">
+            <span className="inline-flex items-center gap-1"><i className="size-3 rounded-sm bg-forest-100 ring-1 ring-forest-300" />Free</span>
+            <span className="inline-flex items-center gap-1"><i className="size-3 rounded-sm bg-amber-100 ring-1 ring-amber-300" />Some free</span>
+            <span className="inline-flex items-center gap-1"><i className="size-3 rounded-sm bg-ember-100 ring-1 ring-ember-300" />Full</span>
+            <span>S = partner sheet · W = website booking · M = blocked here</span>
+            {p.source ? <button type="button" className={btn.secondary} disabled={!!busy} onClick={() => run('sync', url, { method: 'POST', body: { action: 'sync' } }, (d: any) => d.summary)}><Spin on={busy === 'sync'} icon={<RefreshCw className="size-4" />} />Sync now</button> : null}
+          </div>
+        </div>
+        {active.length ? (
+          <div className="overflow-x-auto">
+            <table className="border-separate border-spacing-0.5 text-xs" data-testid="avail-grid">
+              <thead>
+                <tr>
+                  <th className="sticky left-0 z-10 min-w-40 bg-white pr-2 text-left font-semibold text-ink-500">Room (units)</th>
+                  {p.days.map((d) => {
+                    const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
+                    return <th key={d} className={cn('w-9 min-w-9 text-center font-medium', dow === 5 || dow === 6 ? 'text-ember-700' : 'text-ink-500', d === p.today && 'rounded bg-forest-800 text-white')}>{Number(d.slice(8))}<br /><span className="text-[10px] font-normal">{'SMTWTFS'[dow]}</span></th>;
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {active.map((r) => (
+                  <tr key={r.id}>
+                    <th scope="row" className="sticky left-0 z-10 bg-white pr-2 text-left text-sm font-semibold text-ink-900">{r.name_en || r.name_bn} <span className="font-normal text-ink-500">({r.units})</span></th>
+                    {p.days.map((d, i) => {
+                      const c = p.cells[r.id]?.[i] || { sheet: 0, manual: 0, booking: 0, inv: [], note: null };
+                      const taken = c.sheet + c.manual + c.booking;
+                      const free = Math.max(0, r.units - taken);
+                      const past = d < p.today;
+                      const chosen = sel && sel.room === r.id && d >= sel.from && d <= sel.to;
+                      const tip = [`${d}: ${free} of ${r.units} free`, c.sheet ? `Partner sheet: ${c.sheet}` : '', c.booking ? `Website: ${c.inv.join(', ') || c.booking}` : '', c.manual ? `Blocked here: ${c.manual}${c.note ? ` (${c.note})` : ''}` : ''].filter(Boolean).join('\n');
+                      return (
+                        <td key={d} className="p-0">
+                          <button type="button" title={tip} aria-label={tip} disabled={past || !p.canEdit} data-day={d} data-room={r.id} data-free={free}
+                            onClick={(e) => pick(r.id, d, e.shiftKey || !!(sel && sel.room === r.id && sel.from === sel.to && d > sel.from))}
+                            className={cn('grid h-9 w-9 place-items-center rounded text-[11px] font-bold leading-none ring-1 transition',
+                              past ? 'bg-ink-50 text-ink-300 ring-ink-100' : free === 0 ? 'bg-ember-100 text-ember-800 ring-ember-300' : taken ? 'bg-amber-100 text-amber-900 ring-amber-300' : 'bg-forest-50 text-forest-800 ring-forest-200 hover:bg-forest-100',
+                              chosen && 'outline outline-2 outline-offset-1 outline-river-600')}>
+                            {past ? '' : taken ? <span>{c.sheet ? 'S' : ''}{c.booking ? 'W' : ''}{c.manual ? 'M' : ''}<span className="block text-[10px] font-medium">{free}/{r.units}</span></span> : free}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="rounded-lg bg-sand-100 p-4 text-sm text-ink-700">Add the rooms below first. Each room needs the same name the resort uses in its sheet.</p>}
+
+        {p.canEdit && active.length ? (
+          <div className="mt-4 rounded-lg border border-ink-100 bg-sand-50 p-4" data-testid="block-form">
+            <p className="mb-3 text-sm text-ink-700">Click a day to select it; click a later day (or Shift+click) to select a range. Then block it (e.g. a phone booking the resort told you about) or free it.</p>
+            <div className="grid gap-3 sm:grid-cols-6">
+              <label className="sm:col-span-2"><Label>Room</Label>
+                <select className={inputCls} value={sel?.room || ''} onChange={(e) => setSel({ room: Number(e.target.value), from: sel?.from || p.today, to: sel?.to || p.today })}>
+                  <option value="">Pick a room</option>
+                  {active.map((r) => <option key={r.id} value={r.id}>{r.name_en || r.name_bn}</option>)}
+                </select></label>
+              <label><Label>From</Label><input type="date" className={inputCls} min={p.today} value={sel?.from || ''} onChange={(e) => sel && setSel({ ...sel, from: e.target.value, to: sel.to < e.target.value ? e.target.value : sel.to })} /></label>
+              <label><Label>To (last night)</Label><input type="date" className={inputCls} min={sel?.from || p.today} value={sel?.to || ''} onChange={(e) => sel && setSel({ ...sel, to: e.target.value })} /></label>
+              <label><Label>Units</Label><input type="number" min={1} max={500} className={inputCls} value={units} onChange={(e) => setUnits(Math.max(1, Number(e.target.value) || 1))} /></label>
+              <label><Label>Note</Label><input className={inputCls} value={note} maxLength={255} onChange={(e) => setNote(e.target.value)} placeholder="Phone booking" /></label>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className={btn.primary} disabled={!sel?.room || !!busy}
+                onClick={() => sel && run('block', url, { method: 'POST', body: { action: 'block', room_id: sel.room, from: sel.from, to: sel.to, units, note } }, 'Dates blocked')}>
+                <Spin on={busy === 'block'} icon={<Lock className="size-4" />} />Block</button>
+              <button type="button" className={btn.secondary} disabled={!sel?.room || !!busy}
+                onClick={() => sel && run('unblock', url, { method: 'POST', body: { action: 'unblock', room_id: sel.room, from: sel.from, to: sel.to } }, 'Manual blocks removed')}>
+                <Spin on={busy === 'unblock'} icon={<Unlock className="size-4" />} />Remove my blocks</button>
+              <p className="self-center text-xs text-ink-500">Partner-sheet days change only in the sheet. Website bookings free up when cancelled.</p>
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      <RoomsEditor rooms={p.rooms} url={url} canEdit={p.canEdit} />
+      <SheetSource source={p.source} url={url} canEdit={p.canSettings} google={p.google} />
+    </div>
+  );
+}
+
+function RoomsEditor({ rooms, url, canEdit }: { rooms: RoomRow[]; url: string; canEdit: boolean }) {
+  const [adding, setAdding] = useState(rooms.length === 0);
+  return (
+    <section className="rounded-xl border border-ink-100 bg-white p-5" data-testid="rooms-editor">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500">Rooms / cabins</h2>
+        {canEdit && !adding ? <button type="button" className={btn.secondary} onClick={() => setAdding(true)}><Plus className="size-4" />Add room</button> : null}
+      </div>
+      <p className="mb-4 text-sm text-ink-700"><b>Units</b> = how many identical rooms of this type. <b>Name in sheet</b> = exactly how the resort writes it (for several, separate with commas: <i>Deluxe 1, Deluxe 2</i>; numbered names like &quot;Deluxe 3&quot; also match &quot;Deluxe&quot;). The price per night is what guests pay online.</p>
+      <div className="space-y-3">
+        {rooms.map((r) => <RoomForm key={r.id} r={r} url={url} canEdit={canEdit} />)}
+        {adding ? <RoomForm url={url} canEdit={canEdit} onDone={() => setAdding(false)} /> : null}
+      </div>
+    </section>
+  );
+}
+
+function RoomForm({ r, url, canEdit, onDone }: { r?: RoomRow; url: string; canEdit: boolean; onDone?: () => void }) {
+  const { busy, run } = useRun();
+  return (
+    <form className={cn('grid gap-3 rounded-lg border p-3 sm:grid-cols-12', r && !r.is_active ? 'border-dashed border-ink-200 bg-ink-50' : 'border-ink-100')}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const f = Object.fromEntries(new FormData(e.currentTarget));
+        if (await run('save', url, { method: 'POST', body: { action: 'room', room_id: r?.id, ...f, is_active: f.is_active === '1' } }, r ? 'Room saved' : 'Room added')) onDone?.();
+      }}>
+      <fieldset disabled={!canEdit} className="contents">
+        <label className="sm:col-span-3"><Label>Name (Bangla)</Label><input name="name_bn" className={inputCls} defaultValue={r?.name_bn || ''} required maxLength={160} /></label>
+        <label className="sm:col-span-3"><Label>Name (English)</Label><input name="name_en" className={inputCls} defaultValue={r?.name_en || ''} maxLength={160} /></label>
+        <label className="sm:col-span-3"><Label>Name in sheet</Label><input name="sheet_label" className={inputCls} defaultValue={r?.sheet_label || ''} maxLength={160} placeholder="Same as English name" /></label>
+        <label className="sm:col-span-1"><Label>Units</Label><input name="units" type="number" min={1} max={500} className={inputCls} defaultValue={r?.units ?? 1} /></label>
+        <label className="sm:col-span-2"><Label>Max guests</Label><input name="max_guests" type="number" min={1} max={100} className={inputCls} defaultValue={r?.max_guests ?? ''} /></label>
+        <label className="sm:col-span-3"><Label>Price per night (BDT)</Label><input name="price_per_night" type="number" min={0} step="0.01" className={inputCls} defaultValue={r?.price_per_night ? Number(r.price_per_night) : ''} placeholder="Property price if empty" /></label>
+        <label className="sm:col-span-3"><Label>Short note (Bangla)</Label><input name="note_bn" className={inputCls} defaultValue={r?.note_bn || ''} maxLength={255} placeholder="লেক ভিউ, এসি" /></label>
+        <label className="sm:col-span-3"><Label>Short note (English)</Label><input name="note_en" className={inputCls} defaultValue={r?.note_en || ''} maxLength={255} placeholder="Lake view, AC" /></label>
+        <label className="sm:col-span-1"><Label>Order</Label><input name="sort_order" type="number" className={inputCls} defaultValue={r?.sort_order ?? 0} /></label>
+        <label className="sm:col-span-2"><Label>Active</Label><select name="is_active" className={inputCls} defaultValue={r && !r.is_active ? '0' : '1'}><option value="1">Yes</option><option value="0">No (hidden)</option></select></label>
+        {canEdit ? (
+          <div className="flex flex-wrap items-end gap-2 sm:col-span-12">
+            <button className={btn.primary} disabled={!!busy}><Spin on={busy === 'save'} icon={<Check className="size-4" />} />{r ? 'Save room' : 'Add room'}</button>
+            {r ? <button type="button" className={btn.danger} disabled={!!busy} onClick={() => confirm(`Delete ${r.name_en || r.name_bn}?`) && run('del', url, { method: 'POST', body: { action: 'deleteRoom', room_id: r.id } }, 'Room deleted')}><Trash2 className="size-4" />Delete</button>
+              : <button type="button" className={btn.secondary} onClick={onDone}>Cancel</button>}
+          </div>
+        ) : null}
+      </fieldset>
+    </form>
+  );
+}
+
+type TestResult = {
+  ok: boolean; error: string | null; tab: string; tabs: string[]; rows: number; badDates: number; unmatched: string[]; booked: number;
+  matched: { id: number; name: string; found: number }[]; sample: string[][]; next: { day: string; room: string }[];
+};
+
+function SheetSource({ source: s, url, canEdit, google }: { source: SourceRow | null; url: string; canEdit: boolean; google: Connection['mode'] }) {
+  const { busy, run } = useRun();
+  const [test, setTest] = useState<TestResult | null>(null);
+  const [layout, setLayout] = useState(s?.layout || 'dates_rows');
+  const [writeMode, setWriteMode] = useState(s?.write_mode || 'none');
+  let lc: Record<string, string> = {};
+  try { lc = JSON.parse(s?.list_columns || '{}'); } catch { /* empty */ }
+  const body = (form: HTMLFormElement) => Object.fromEntries(new FormData(form));
+  const sheetUrl = (id: string | null) => (id ? `https://docs.google.com/spreadsheets/d/${id}/edit` : '');
+
+  return (
+    <section className="rounded-xl border border-ink-100 bg-white p-5" data-testid="sheet-source">
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-500">Partner Google Sheet</h2>
+      {s ? (
+        <div className={cn('mb-4 rounded-lg p-3 text-sm', s.last_error ? 'bg-ember-50 text-ember-800' : 'bg-forest-50 text-forest-900')} data-testid="sync-status">
+          {s.last_error ? <p><b>Last sync failed:</b> {s.last_error}</p> : <p><b>Last sync:</b> {s.last_summary || '–'}</p>}
+          <p className="mt-1 text-xs opacity-80">Checked {s.last_synced_at || 'never'} · last success {s.last_ok_at || 'never'} · every {s.sync_minutes} min while people browse{s.enabled ? '' : ' · PAUSED'}</p>
+        </div>
+      ) : <p className="mb-4 text-sm text-ink-700">No sheet connected. Without one, the calendar shows only manual blocks and website bookings.</p>}
+      {google === 'none' ? <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Connect Google first on the Room availability page.</p> : null}
+      {canEdit ? (
+        <form onSubmit={async (e) => { e.preventDefault(); const d = await run<{ sync: { ok: boolean; summary: string } | null }>('save', url, { method: 'POST', body: { action: 'source', ...body(e.currentTarget), enabled: (e.currentTarget.elements.namedItem('enabled') as HTMLInputElement).checked } }, (x) => x.sync ? (x.sync.ok ? `Saved. ${x.sync.summary}` : `Saved, but sync failed: ${x.sync.summary}`) : 'Saved'); if (d) setTest(null); }}>
+          <div className="grid gap-4 sm:grid-cols-6">
+            <label className="sm:col-span-4"><Label hint="The resort shares it with the service account email (Viewer to read, Editor to write).">Sheet link</Label><input name="spreadsheet" className={inputCls} defaultValue={sheetUrl(s?.spreadsheet_id || null)} required placeholder="https://docs.google.com/spreadsheets/d/..." /></label>
+            <label className="sm:col-span-2"><Label hint="Empty = first tab">Tab name</Label><input name="sheet_name" className={inputCls} defaultValue={s?.sheet_name || ''} maxLength={120} /></label>
+            <label className="sm:col-span-3"><Label>How the sheet is laid out</Label>
+              <select name="layout" className={inputCls} value={layout} onChange={(e) => setLayout(e.target.value)}>
+                <option value="dates_rows">Dates down the side, one column per room</option>
+                <option value="dates_cols">Dates across the top, one row per room</option>
+                <option value="booking_list">A list of bookings (room, check-in, check-out)</option>
+              </select></label>
+            <label className="sm:col-span-1"><Label>Header row</Label><input name="header_row" type="number" min={1} max={50} className={inputCls} defaultValue={s?.header_row ?? 1} /></label>
+            <label className="sm:col-span-2"><Label>Re-check every (minutes)</Label><input name="sync_minutes" type="number" min={2} max={1440} className={inputCls} defaultValue={s?.sync_minutes ?? 10} /></label>
+            {layout === 'booking_list' ? (
+              <>
+                <p className="text-sm text-ink-700 sm:col-span-6">Column headers (leave empty to detect &quot;Room&quot;, &quot;Check-in&quot;, &quot;Check-out&quot;, &quot;Status&quot; automatically, in English or Bangla):</p>
+                {(['room', 'check_in', 'check_out', 'status'] as const).map((k) => (
+                  <label key={k} className="sm:col-span-3 lg:col-span-1 xl:col-span-1"><Label>{k.replace('_', '-')} column</Label><input name={`col_${k}`} className={inputCls} defaultValue={lc[k] || ''} maxLength={60} /></label>
+                ))}
+              </>
+            ) : null}
+            <label className="sm:col-span-3"><Label hint={layout === 'booking_list' ? 'Status values that count as booked. Empty = every row counts unless cancelled.' : 'Empty = any filled cell is booked.'}>Words that mean booked</Label><input name="booked_words" className={inputCls} defaultValue={s?.booked_words || ''} placeholder="booked, confirmed, বুকড" /></label>
+            <label className="sm:col-span-3"><Label hint="Default: available, free, vacant, ফাঁকা, খালি, -">Words that mean free</Label><input name="free_words" className={inputCls} defaultValue={s?.free_words || ''} /></label>
+            <label className="sm:col-span-3"><Label hint="Needs a service account with Editor access.">When a guest pays online</Label>
+              <select name="write_mode" className={inputCls} value={writeMode} onChange={(e) => setWriteMode(e.target.value)}>
+                <option value="none">Don&apos;t write to the sheet (staff tell the resort)</option>
+                <option value="mark_cell" disabled={layout === 'booking_list'}>Write the booking into the room&apos;s empty cells</option>
+                <option value="append_row">Add a row to a booking list</option>
+              </select></label>
+            {writeMode === 'append_row' ? (
+              <>
+                <label className="sm:col-span-2"><Label hint="Empty = the same sheet">Write to sheet link</Label><input name="write_spreadsheet" className={inputCls} defaultValue={s?.write_spreadsheet_id && s.write_spreadsheet_id !== s.spreadsheet_id ? sheetUrl(s.write_spreadsheet_id) : ''} /></label>
+                <label className="sm:col-span-1"><Label>Tab</Label><input name="write_sheet_name" className={inputCls} defaultValue={s?.write_sheet_name || ''} placeholder="Website bookings" /></label>
+              </>
+            ) : null}
+            <label className="flex items-center gap-2 text-sm font-medium sm:col-span-6"><input type="checkbox" name="enabled" value="1" defaultChecked={s ? !!s.enabled : true} className="size-4" />Sync is on</label>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" className={btn.secondary} disabled={!!busy}
+              onClick={async (e) => { const d = await run<TestResult>('test', url, { method: 'POST', body: { action: 'test', ...body(e.currentTarget.form!) } }); if (d) setTest(d); }}>
+              <Spin on={busy === 'test'} icon={<TestTube2 className="size-4" />} />Test (read without saving)</button>
+            <button className={btn.primary} disabled={!!busy}><Spin on={busy === 'save'} icon={<Save className="size-4" />} />Save and sync</button>
+            {s ? <button type="button" className={btn.danger} disabled={!!busy} onClick={() => confirm('Disconnect this sheet? Days from the sheet will show as free.') && run('dis', url, { method: 'POST', body: { action: 'disconnect' } }, 'Sheet disconnected')}><Trash2 className="size-4" />Disconnect</button> : null}
+          </div>
+        </form>
+      ) : s ? <p className="text-sm text-ink-500">Only admins can change the sheet settings.</p> : null}
+
+      {test ? (
+        <div className="mt-5 space-y-3 rounded-lg border border-ink-100 p-4 text-sm" data-testid="sheet-test">
+          {test.error ? <p className="font-semibold text-ember-700">{test.error}</p> : <p className="font-semibold text-forest-900">Read {test.rows} rows from &quot;{test.tab}&quot;: {test.booked} booked room-nights found.</p>}
+          <p className="text-ink-700">Tabs in this sheet: {test.tabs.join(', ')}</p>
+          <ul className="flex flex-wrap gap-2">{test.matched.map((m) => <li key={m.id} className={cn('rounded-full px-3 py-1 text-xs font-semibold', m.found ? 'bg-forest-100 text-forest-800' : 'bg-ember-50 text-ember-700')}>{m.name}: {m.found ? 'found' : 'NOT found'}</li>)}</ul>
+          {test.unmatched.length ? <p className="text-amber-800"><b>Names in the sheet that match no room:</b> {test.unmatched.join(', ')}. Add them as a room or as its &quot;Name in sheet&quot;.</p> : null}
+          {test.badDates ? <p className="text-amber-800">{test.badDates} rows had no date we could read.</p> : null}
+          {test.next.length ? <p className="text-ink-700"><b>Booked in the next 14 days:</b> {test.next.map((x) => `${x.day.slice(5)} ${x.room}`).join(' · ')}</p> : null}
+          <div className="overflow-x-auto"><table className="text-xs"><tbody>{test.sample.map((row, i) => <tr key={i}>{row.map((c, j) => <td key={j} className="border border-ink-100 px-2 py-1">{c}</td>)}</tr>)}</tbody></table></div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** Booking detail: retry writing a room booking into the partner sheet. */
+export function SheetRetry({ id, status }: { id: number; status: string }) {
+  const { busy, run } = useRun();
+  if (status !== 'failed' && status !== 'conflict') return null;
+  return (
+    <button type="button" className={btn.secondary} disabled={!!busy}
+      onClick={() => run('retry', `/api/erp/bookings/${id}/sheet`, { method: 'POST' }, (d: any) => (d.ok ? 'Written to the sheet' : `Still ${d.sheet_status}: ${d.sheet_error || ''}`))}>
+      <Spin on={busy === 'retry'} icon={<RefreshCw className="size-4" />} />Check the sheet again</button>
+  );
+}
+
+export function SheetBadge({ s }: { s: string }) {
+  const map: Record<string, [string, string]> = {
+    none: ['Not yet', 'bg-sand-200 text-ink-700'], pending: ['Writing…', 'bg-river-100 text-river-800'], done: ['Done', 'bg-forest-100 text-forest-800'],
+    failed: ['Write failed', 'bg-ember-50 text-ember-700'], conflict: ['CONFLICT', 'bg-ember-600 text-white'],
+  };
+  const [l, c] = map[s] || map.none;
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${c}`}>{l}</span>;
+}

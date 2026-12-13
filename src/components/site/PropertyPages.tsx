@@ -9,6 +9,8 @@ import { digits, isFallback, lines, lp, parseJson, pick, type Locale } from '@/l
 import type { Dict } from '@/lib/dictionary';
 import { siteUrl, absUrl, excerpt } from '@/lib/seo';
 import type { Row } from '@/lib/repos/content';
+import { queryOne } from '@/lib/db';
+import { StayBooker } from './StayBooker';
 
 type Type = 'resort' | 'houseboat';
 const pathOf = (type: Type) => (type === 'houseboat' ? '/houseboats' : '/resorts');
@@ -36,6 +38,8 @@ export async function PropertyDetail({ type, slug, locale, t, settings }: { type
   const facts = parseJson<{ label_bn: string; label_en: string; value: string }[]>(p.facts, []);
   const gallery = parseJson<string[]>(p.gallery, []);
   const others = (await listProperties(type)).filter((o) => o.id !== p.id).slice(0, 3);
+  // Room calendar + instant booking, when the property has rooms set up in ERP > Room availability.
+  const hasRooms = Number((await queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM property_rooms WHERE property_id = ? AND is_active = 1', [p.id]).catch(() => null))?.n || 0) > 0;
   const base = siteUrl(settings.seo);
   const content = pick(p, 'content', locale);
   const images = [p.cover_image, ...gallery].filter((x, n, a): x is string => !!x && a.indexOf(x) === n);
@@ -57,6 +61,7 @@ export async function PropertyDetail({ type, slug, locale, t, settings }: { type
         relatedTitle={t.related}
         related={others.length ? <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">{others.map((o) => <PropertyCard key={o.id} p={o} locale={locale} t={t} />)}</div> : null}
       >
+        {hasRooms ? <StayBooker slug={p.slug} locale={locale} t={t} holdMinutes={30} /> : null}
         {content ? (
           <PvSection title={t.overview}>
             {isFallback(p, 'content', locale) ? <p className="mb-4 text-sm text-ink-500">{t.translationNote}</p> : null}

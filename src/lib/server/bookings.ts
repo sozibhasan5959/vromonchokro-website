@@ -130,6 +130,11 @@ export async function recalcBooking(id: number) {
   const total = Number(row.total || 0);
   const status = paid <= 0 ? (Number(row.refunded) > 0 ? 'refunded' : 'unpaid') : total > 0 && paid >= total ? 'paid' : 'partial';
   await execute('UPDATE bookings SET paid_amount = ?, payment_status = ? WHERE id = ?', [Math.max(0, paid), status, id]);
+  // Room bookings: once money is in, confirm and write the booking into the partner's sheet (runs once).
+  if (paid > 0) {
+    const { settleStay } = await import('./availability');
+    await settleStay(id, 'paid').catch((e) => console.error('settleStay', (e as Error).message));
+  }
 }
 
 export const getBooking = (id: number) => queryOne<Booking>('SELECT * FROM bookings WHERE id = ?', [id]);

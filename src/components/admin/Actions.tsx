@@ -83,3 +83,23 @@ export function RowButton({ path, method, body, label, confirmText, danger, clas
 }
 
 export function DeleteIcon() { return <Trash2 className="size-4" />; }
+
+/** Quick "who handles this" picker on the enquiry list. */
+export function AssignSelect({ id, assignedTo, users }: { id: number; assignedTo: number | null; users: { id: number; name: string }[] }) {
+  const { api, toast } = useAdmin();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  return (
+    <select aria-label="Assign to" disabled={busy} value={assignedTo ?? ''} data-testid="assign-select"
+      onChange={async (e) => {
+        setBusy(true);
+        try { await api(`/api/erp/enquiries/${id}`, { method: 'PATCH', body: { assigned_to: e.target.value || null } }); toast(e.target.value ? 'Assigned' : 'Unassigned'); router.refresh(); }
+        catch (err) { toast((err as Error).message, 'error'); }
+        finally { setBusy(false); }
+      }}
+      className={cn(inputCls, 'w-40 py-1 text-sm', !assignedTo && 'border-amber-300 bg-amber-50')}>
+      <option value="">Not assigned</option>
+      {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+    </select>
+  );
+}

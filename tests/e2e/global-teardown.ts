@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import type { RowDataPacket } from 'mysql2';
+import path from 'node:path';
 import { db, E2E_EDITOR, E2E_EMAIL } from './db';
 
 export default async function globalTeardown() {
@@ -19,5 +22,11 @@ export default async function globalTeardown() {
   await conn.execute("DELETE FROM expenses WHERE title LIKE 'E2E %'").catch(() => {});
   await conn.execute("UPDATE home_sections SET media_url = NULL WHERE section_key = 'featured_video' AND media_url LIKE '%aqz-KE-bpKQ%'").catch(() => {});
   await conn.execute("DELETE s FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.name LIKE 'E2E Staff %'");
+  // Round 4 (migration 008): tasks, status updates and profile photos of the test accounts.
+  await conn.execute("DELETE FROM tasks WHERE title LIKE 'E2E %'").catch(() => {});
+  await conn.execute('DELETE st FROM staff_status st JOIN users u ON u.id = st.user_id WHERE u.email IN (?, ?)', [E2E_EMAIL, E2E_EDITOR]).catch(() => {});
+  const [av] = await conn.query<RowDataPacket[]>('SELECT avatar FROM users WHERE email IN (?, ?) AND avatar LIKE ?', [E2E_EMAIL, E2E_EDITOR, '/uploads/avatars/%']).catch(() => [[] as RowDataPacket[]] as const);
+  for (const r of av || []) { try { fs.unlinkSync(path.join(path.resolve(process.cwd(), process.env.UPLOAD_DIR || './storage/uploads'), String(r.avatar).slice('/uploads/'.length))); } catch { /* already gone */ } }
+  await conn.execute('UPDATE users SET avatar = NULL, job_title = NULL WHERE email IN (?, ?)', [E2E_EMAIL, E2E_EDITOR]).catch(() => {});
   await conn.end();
 }

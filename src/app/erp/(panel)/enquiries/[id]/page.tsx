@@ -8,6 +8,7 @@ import { getSettings } from '@/lib/repos/content';
 import { EnquiryControls, NoteForm } from '@/components/admin/Actions';
 import { ConvertEnquiry } from '@/components/admin/BookingAdmin';
 import { Badge, Card, btn, fmtDate } from '@/components/admin/ui';
+import { LinkedTasks } from '@/components/admin/LinkedTasks';
 
 export const metadata = { title: 'Enquiry' };
 
@@ -87,6 +88,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
             </Card>
           ) : null}
           <Card title="Manage"><EnquiryControls id={e.id} status={e.status} assignedTo={e.assigned_to} users={users} /></Card>
+          <LinkedTasks type="enquiry" id={e.id} label={`enquiry ${e.reference}`} me={me} />
           <Card title="Technical"><p className="break-all text-xs text-ink-500">IP {e.ip || '–'}<br />{e.user_agent || ''}</p></Card>
         </aside>
       </div>

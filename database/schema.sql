@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(190) NOT NULL,
   phone VARCHAR(30) NULL,
   job_title VARCHAR(80) NULL,
+  avatar VARCHAR(500) NULL,
   password_hash VARCHAR(255) NOT NULL,
   pin_hash VARCHAR(255) NULL COMMENT 'bcrypt hash of the optional ERP sign-in PIN',
   role ENUM('super_admin','admin','editor','support','reservations','accounts') NOT NULL DEFAULT 'editor',
@@ -584,6 +585,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   preferred_payment VARCHAR(30) NULL,
   customer_note TEXT NULL,
   internal_note TEXT NULL,
+  trip_plan TEXT NULL,
   invoice_template VARCHAR(20) NULL,
   source VARCHAR(30) NOT NULL DEFAULT 'website',
   locale CHAR(2) NOT NULL DEFAULT 'en',
@@ -741,4 +743,56 @@ CREATE TABLE IF NOT EXISTS expenses (
   KEY idx_expenses_date (spent_on),
   KEY idx_expenses_invoice (invoice_no),
   CONSTRAINT fk_expenses_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 008: team tasks, task comments, staff status updates
+CREATE TABLE IF NOT EXISTS tasks (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title VARCHAR(255) NOT NULL,
+  details TEXT NULL,
+  assigned_to INT UNSIGNED NULL,
+  created_by INT UNSIGNED NULL,
+  priority ENUM('low','normal','high','urgent') NOT NULL DEFAULT 'normal',
+  status ENUM('todo','in_progress','done','cancelled') NOT NULL DEFAULT 'todo',
+  due_date DATE NULL,
+  link_type ENUM('booking','enquiry') NULL COMMENT 'Optional: the booking or enquiry this task is about',
+  link_id INT UNSIGNED NULL,
+  started_at DATETIME NULL,
+  completed_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_tasks_assignee (assigned_to, status, due_date),
+  KEY idx_tasks_link (link_type, link_id),
+  CONSTRAINT fk_tasks_assignee FOREIGN KEY (assigned_to) REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_tasks_creator FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS task_comments (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  task_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NULL,
+  body TEXT NOT NULL,
+  kind ENUM('comment','status','assign') NOT NULL DEFAULT 'comment',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_task_comments (task_id, id),
+  CONSTRAINT fk_task_comments_task FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE,
+  CONSTRAINT fk_task_comments_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS staff_status (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  presence ENUM('office','field','meeting','on_tour','remote','leave','off') NOT NULL DEFAULT 'office',
+  location VARCHAR(160) NULL,
+  note VARCHAR(500) NULL COMMENT 'What I am working on',
+  task_id INT UNSIGNED NULL,
+  lat DECIMAL(9,6) NULL COMMENT 'Only when the staff member chose to share GPS',
+  lng DECIMAL(9,6) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_staff_status_user (user_id, id),
+  CONSTRAINT fk_staff_status_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_staff_status_task FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

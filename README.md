@@ -58,6 +58,7 @@ Open http://localhost:3000 for the site and http://localhost:3000/erp/setup to c
 | [docs/TESTING.md](docs/TESTING.md) | Test coverage and how to run it |
 | [docs/BOOKINGS_PAYMENTS.md](docs/BOOKINGS_PAYMENTS.md) | Booking flow, invoices, payment gateways, staff roles |
 | [docs/MEDIA_OFFERS_MEMORIES.md](docs/MEDIA_OFFERS_MEMORIES.md) | Offers & promo codes, featured video, guest memories, Cloudinary, expenses, customers |
+| [docs/TEAM_TASKS.md](docs/TEAM_TASKS.md) | Team tasks, enquiry assignment, team status board, trip plan and PDF download |
 
 ## Project layout
 

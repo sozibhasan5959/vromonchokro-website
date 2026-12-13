@@ -15,6 +15,7 @@ export function enquiryWhere(f: EnqFilter) {
   if (f.from && /^\d{4}-\d{2}-\d{2}$/.test(f.from)) { where.push('e.created_at >= ?'); params.push(`${f.from} 00:00:00`); }
   if (f.to && /^\d{4}-\d{2}-\d{2}$/.test(f.to)) { where.push('e.created_at <= ?'); params.push(`${f.to} 23:59:59`); }
   if (/^\d+$/.test(f.assigned || '')) { where.push('e.assigned_to = ?'); params.push(Number(f.assigned)); }
+  if (f.assigned === 'none') where.push('e.assigned_to IS NULL');
   return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
 }
 

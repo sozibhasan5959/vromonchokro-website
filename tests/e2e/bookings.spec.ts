@@ -126,10 +126,14 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await expect(page.getByTestId('erp-due')).toHaveText('৳10,998');
 
     await page.goto(page.url() + '/invoice');
-    const sheets = page.getByTestId('invoice-sheets').locator('article');
+    const sheets = page.getByTestId('invoice-sheets').locator('article[data-copy]');
     await expect(sheets).toHaveCount(2);
     await expect(sheets.nth(0)).toHaveAttribute('data-copy', 'customer');
     await expect(sheets.nth(1)).toHaveAttribute('data-copy', 'office');
+    // The tour's full trip details follow the customer copy; "Invoice only" removes them.
+    await expect(page.getByTestId('trip-sheet')).toBeVisible();
+    await page.getByLabel('Trip details page').selectOption('0');
+    await expect(page.getByTestId('trip-sheet')).toHaveCount(0);
     await page.getByLabel('Template').selectOption('modern');
     await expect(sheets.first()).toHaveAttribute('data-template', 'modern');
     await ctx.close();

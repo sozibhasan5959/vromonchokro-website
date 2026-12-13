@@ -4,6 +4,7 @@ import { query } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
 import { Badge, Card, PageTitle, btn, fmtDate, inputCls } from '@/components/admin/ui';
 import { Search } from 'lucide-react';
+import { TeamToday } from '@/components/admin/TeamToday';
 
 export const metadata = { title: 'Dashboard' };
 
@@ -53,6 +54,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <>
       <PageTitle title={`Hello, ${me.name.split(' ')[0]}`} sub="Here is what needs attention today." />
       {denied ? <p className="mb-4 rounded-md bg-ember-50 px-4 py-3 text-sm text-ember-700">Your role does not have access to that section.</p> : null}
+      <TeamToday me={me} />
       {Number(c.upcoming) === 0 ? (
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-sand-300 bg-sand-200/60 px-4 py-3 text-sm text-ink-700">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-ember-600" />

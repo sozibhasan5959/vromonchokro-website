@@ -7,10 +7,11 @@ import { formatMoney, lp } from '@/lib/i18n';
 import { bookingItem, bookingPayments, getBookingByToken, invoiceTotals } from '@/lib/server/bookings';
 import { publicMethods } from '@/lib/server/payments';
 import { payableAmounts, paySettings } from '@/lib/server/booking-pay';
-import { invoiceDefaults, loadInvoiceData } from '@/lib/server/invoice';
-import { Invoice, InvoiceStyles, fmtDay, nights, type Template } from '@/components/invoice/Invoice';
+import { invoiceDefaults, loadInvoiceData, loadTripDetails } from '@/lib/server/invoice';
+import { Invoice, InvoiceStyles, TripSheet, hasTripInfo, fmtDay, nights, type Template } from '@/components/invoice/Invoice';
 import { PaymentPanel } from '@/components/booking/PaymentPanel';
 import { PrintButton } from '@/components/booking/PrintButton';
+import { PdfButton } from '@/components/booking/PdfButton';
 import { cn } from '@/lib/cn';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
   if (!b) notFound();
   const biz = settings.business || {};
   const [item, payments, methods, defaults] = await Promise.all([bookingItem(b, locale), bookingPayments(b.id, true), publicMethods(locale), invoiceDefaults()]);
-  const invData = await loadInvoiceData(b, locale);
+  const [invData, trip] = await Promise.all([loadInvoiceData(b, locale), loadTripDetails(b, locale)]);
   const tot = invoiceTotals(b);
   const cur = b.currency || 'BDT';
   const m = (n: number) => formatMoney(n, cur, locale);
@@ -121,8 +122,18 @@ export default async function BookingPage({ params, searchParams }: Props) {
                 <span className="inline-flex items-center gap-1"><Users aria-hidden className="size-4 text-forest-700" />{b.adults} {t.adultsShort}{b.children ? `, ${b.children} ${t.childrenShort}` : ''}</span>
               </div>
             </div>
-            <PrintButton label={t.printInvoice} />
+            <div className="flex flex-wrap gap-2">
+              <PdfButton label={t.downloadPdf} busyLabel={t.makingPdf} errorText={t.pdfFailed} fileName={`${b.invoice_no}.pdf`} />
+              <PrintButton label={t.printInvoice} />
+            </div>
           </div>
+          {trip.plan ? (
+            <div className="border-b border-dashed border-sand-300 bg-ember-50/60 px-5 py-4 sm:px-6" data-testid="guest-trip-plan">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ember-700">{t.tripPlan}</p>
+              <p className="mt-1 whitespace-pre-line text-sm font-medium text-ink-900">{trip.plan}</p>
+            </div>
+          ) : null}
+          {hasTripInfo(trip) ? <p className="px-5 pt-3 text-xs text-ink-500 sm:px-6">{t.tripPdfNote}</p> : null}
           <div className="grid gap-6 px-5 py-5 sm:grid-cols-2 sm:px-6">
             <div className="text-sm">
               <p className="text-ink-500">{t.billedTo}</p>
@@ -179,6 +190,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
       {/* A4 customer copy, shown only when printing */}
       <div className="print-only print-area">
         <Invoice data={invData} template={(b.invoice_template as Template) || defaults.template} copy="customer" lang={locale} />
+        <TripSheet data={invData} trip={trip} lang={locale} />
       </div>
     </div>
   );

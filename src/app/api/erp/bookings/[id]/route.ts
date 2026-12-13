@@ -67,6 +67,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
       notes.push(`Price updated: total ${Math.max(0, subtotal - discount).toFixed(2)}`);
     }
     if (b.internal_note !== undefined) set('internal_note', cleanText(b.internal_note, 2000) || null);
+    if (b.trip_plan !== undefined) { set('trip_plan', cleanText(b.trip_plan, 4000) || null); notes.push('Trip plan for the guest updated'); }
     if (b.invoice_template !== undefined) { if (b.invoice_template && !TEMPLATES.some((t) => t.v === b.invoice_template)) throw new HttpError(422, 'Unknown template'); set('invoice_template', b.invoice_template || null); }
 
     if (!sets.length) throw new HttpError(400, 'Nothing to update');

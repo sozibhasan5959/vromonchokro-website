@@ -5,6 +5,7 @@ import { Check, Copy, Loader2, MessageCircle, Plus, Printer, RefreshCw, Trash2, 
 import { cn } from '@/lib/cn';
 import { ApiError, useAdmin } from './AdminProvider';
 import { btn, inputCls } from './ui';
+import { PdfButton } from '@/components/booking/PdfButton';
 
 type Staff = { id: number; name: string; role: string; job_title?: string | null };
 const staffLabel = (s: Staff) => `${s.name}${s.job_title ? ` · ${s.job_title}` : ` · ${s.role.replace('_', ' ')}`}`;
@@ -208,6 +209,20 @@ export function InternalNote({ id, value, canEdit }: { id: number; value: string
   );
 }
 
+export function TripPlanForm({ id, value }: { id: number; value: string }) {
+  const { busy, run } = useAct();
+  const [v, setV] = useState(value);
+  return (
+    <form className="space-y-2" data-testid="trip-plan" onSubmit={(e) => { e.preventDefault(); run(`/api/erp/bookings/${id}`, { method: 'PATCH', body: { trip_plan: v } }, 'Trip plan saved. It is on the guest invoice and PDF now.'); }}>
+      <label htmlFor="bk-trip-plan" className="text-sm font-medium text-ink-700">What the guest needs to know</label>
+      <textarea id="bk-trip-plan" rows={5} value={v} onChange={(e) => setV(e.target.value)} maxLength={4000} className={inputCls}
+        placeholder={'Pickup: Sayedabad bus counter, 9:30 PM, 12 Jan\nShip: MV Example, cabin 204\nHotel: Sea Pearl, check-in 12 PM\nGuide: Rahim, 01XXXXXXXXX'} />
+      <p className="text-xs text-ink-500">One item per line. The guest sees this on the &ldquo;Full trip details&rdquo; page of the invoice and in the PDF.</p>
+      <button className={btn.primary} disabled={busy}>Save trip plan</button>
+    </form>
+  );
+}
+
 export function ShareLink({ url, phone, text }: { url: string; phone: string; text: string }) {
   const { toast } = useAdmin();
   const d = phone.replace(/\D/g, '');
@@ -223,9 +238,9 @@ export function ShareLink({ url, phone, text }: { url: string; phone: string; te
   );
 }
 
-export function InvoiceToolbar({ templates, papers, value, bookingId, canEdit }: {
+export function InvoiceToolbar({ templates, papers, value, bookingId, invoiceNo, hasTrip, canEdit }: {
   templates: readonly { v: string; l: string }[]; papers: readonly { v: string; l: string }[];
-  value: { template: string; paper: string; copies: string; lang: string }; bookingId: number; canEdit: boolean;
+  value: { template: string; paper: string; copies: string; lang: string; trip: string }; bookingId: number; invoiceNo: string; hasTrip: boolean; canEdit: boolean;
 }) {
   const router = useRouter();
   const path = usePathname();
@@ -243,9 +258,11 @@ export function InvoiceToolbar({ templates, papers, value, bookingId, canEdit }:
       {sel('Paper size', 'paper', papers)}
       {sel('Copies', 'copies', [{ v: 'both', l: 'Customer + office copy' }, { v: 'customer', l: 'Customer copy only' }, { v: 'office', l: 'Office copy only' }])}
       {sel('Language', 'lang', [{ v: 'en', l: 'English' }, { v: 'bn', l: 'বাংলা' }])}
+      {hasTrip && value.copies !== 'office' ? sel('Trip details page', 'trip', [{ v: '1', l: 'Include full trip details' }, { v: '0', l: 'Invoice only' }]) : null}
       <button type="button" onClick={() => window.print()} className={btn.primary}><Printer className="size-4" />Print</button>
+      <PdfButton label="Download PDF" busyLabel="Making PDF…" fileName={`${invoiceNo}${value.copies === 'office' ? '-office' : ''}.pdf`} className={btn.secondary} />
       {canEdit ? <button type="button" disabled={busy} className={btn.secondary} onClick={() => run(`/api/erp/bookings/${bookingId}`, { method: 'PATCH', body: { invoice_template: value.template } }, 'Template saved for this booking (customer page uses it too)')}>Use this template for this booking</button> : null}
-      <p className="w-full text-xs text-ink-500">In the print window choose your printer (or &quot;Save as PDF&quot;), set margins to &quot;None&quot; or &quot;Default&quot; and turn on &quot;Background graphics&quot; for the coloured template.</p>
+      <p className="w-full text-xs text-ink-500">In the print window choose your printer (or &quot;Save as PDF&quot;), set margins to &quot;None&quot; or &quot;Default&quot; and turn on &quot;Background graphics&quot; for the coloured template. &quot;Download PDF&quot; saves exactly what you see here as a file you can send on WhatsApp or email.</p>
     </div>
   );
 }

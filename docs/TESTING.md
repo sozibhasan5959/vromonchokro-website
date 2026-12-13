@@ -10,8 +10,9 @@ End-to-end tests (Playwright, Chromium) in `tests/e2e/`:
 | `booking.spec.ts` | Client/server validation, enquiry submission with `VC-YYMMDD-XXXX` reference and WhatsApp hand-off, admin finds it, changes status, adds a note, CSV export contains it, contact form message reaches the admin inbox. |
 | `admin.spec.ts` | Redirect to login, wrong password, setup closed once an account exists, CSRF rejection, support role blocked from content and settings, tour draft hidden then published then edited (rich text) then deleted, duplicate/invalid slug errors, blog post publishing, image upload (converted to WebP, served, deleted), fake image rejected, settings change reflected on the site, homepage section reorder recorded in the activity log, SQL backup download. |
 | `responsive.spec.ts` | At 320, 375, 768, 1024 and 1440 px: no horizontal scroll on nine public pages, mobile menu or desktop nav works, admin dashboard fits. |
+| `team.spec.ts` | Owner gives a task to a teammate; a teammate cannot give tasks to others (UI and server); teammate starts the task (team board shows "Working on"), adds a note, finishes it; status update with location shows on the board and profile history; profile photo upload; enquiry assigned from the list (timeline note, "not assigned" filter); trip plan on the invoice's trip details page, task from a booking page, PDF download from the ERP and the guest page (real `%PDF` file). |
 
-Last run: **44 passed** against the production build (`npm run build && npm start`) with the seeded database. Static checks: `npm run typecheck` and `npm run lint` pass with no errors or warnings.
+Last run: **81 passed** against the production build (`npm run build && npm start`) with the seeded database. Static checks: `npm run typecheck` and `npm run lint` pass with no errors or warnings.
 
 ## How to run
 

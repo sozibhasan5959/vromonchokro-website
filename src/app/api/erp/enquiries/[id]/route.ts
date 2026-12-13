@@ -28,6 +28,13 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
     if (b.status !== undefined && b.status !== old.status) {
       await execute('INSERT INTO enquiry_notes (enquiry_id, user_id, note) VALUES (?, ?, ?)', [id, user.id, `Status changed: ${old.status} → ${b.status}`]);
     }
+    if (b.assigned_to !== undefined) {
+      const a = b.assigned_to === null || b.assigned_to === '' ? null : Number(b.assigned_to);
+      if (a !== old.assigned_to) {
+        const who = a ? (await queryOne<{ name: string }>('SELECT name FROM users WHERE id = ?', [a]))?.name : null;
+        await execute('INSERT INTO enquiry_notes (enquiry_id, user_id, note) VALUES (?, ?, ?)', [id, user.id, who ? `Assigned to ${who}` : 'Unassigned']);
+      }
+    }
     await logActivity(user.id, 'update', 'enquiry', String(id), b);
     return json({ ok: true });
   });

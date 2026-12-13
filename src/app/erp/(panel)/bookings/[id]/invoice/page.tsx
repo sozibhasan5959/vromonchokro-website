@@ -3,8 +3,8 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { can, requireUser } from '@/lib/server/auth';
 import { getBooking } from '@/lib/server/bookings';
-import { invoiceDefaults, loadInvoiceData } from '@/lib/server/invoice';
-import { Invoice, InvoiceStyles, PAPERS, TEMPLATES, type InvLang, type Paper, type Template } from '@/components/invoice/Invoice';
+import { invoiceDefaults, loadInvoiceData, loadTripDetails } from '@/lib/server/invoice';
+import { Invoice, InvoiceStyles, TripSheet, hasTripInfo, PAPERS, TEMPLATES, type InvLang, type Paper, type Template } from '@/components/invoice/Invoice';
 import { InvoiceToolbar } from '@/components/admin/BookingAdmin';
 
 export const metadata = { title: 'Invoice' };
@@ -21,14 +21,16 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const paper = (PAPERS.some((p) => p.v === sp.paper) ? sp.paper : def.paper) as Paper;
   const copies = ['both', 'customer', 'office'].includes(sp.copies || '') ? sp.copies! : def.copies;
   const lang: InvLang = sp.lang === 'bn' || sp.lang === 'en' ? sp.lang : b.locale === 'bn' ? 'bn' : 'en';
-  const [customer, office] = await Promise.all([loadInvoiceData(b, lang), loadInvoiceData(b, lang, { office: true })]);
+  const [customer, office, trip] = await Promise.all([loadInvoiceData(b, lang), loadInvoiceData(b, lang, { office: true }), loadTripDetails(b, lang)]);
+  const showTrip = sp.trip !== '0' && copies !== 'office' && hasTripInfo(trip);
   return (
     <>
       <InvoiceStyles paper={paper} />
       <div className="no-print"><Link href={`/erp/bookings/${id}`} className="mb-4 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-900"><ArrowLeft className="size-4" />Back to booking {b.invoice_no}</Link></div>
-      <InvoiceToolbar templates={TEMPLATES} papers={PAPERS} value={{ template, paper, copies, lang }} bookingId={id} canEdit={can.editBookings(me.role)} />
+      <InvoiceToolbar templates={TEMPLATES} papers={PAPERS} value={{ template, paper, copies, lang, trip: sp.trip === '0' ? '0' : '1' }} bookingId={id} invoiceNo={b.invoice_no} hasTrip={hasTripInfo(trip)} canEdit={can.editBookings(me.role)} />
       <div className="inv-wrap print-area" data-testid="invoice-sheets">
         {copies !== 'office' ? <Invoice data={customer} template={template} copy="customer" lang={lang} /> : null}
+        {showTrip ? <TripSheet data={customer} trip={trip} lang={lang} /> : null}
         {copies !== 'customer' ? <Invoice data={office} template={template} copy="office" lang={lang} /> : null}
       </div>
     </>

@@ -83,6 +83,12 @@ export function InvoiceStyles({ paper, screenScale = true }: { paper: Paper; scr
       .inv-sheet h1, .inv-sheet h2, .inv-sheet h3 { font-family: "Bricolage Grotesque Variable", "Hind Siliguri", sans-serif; }
       .inv-sheet table { width: 100%; border-collapse: collapse; }
       .inv-sheet .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .trip-prose { font-size: 0.95em; color: #2b3632; }
+      .trip-prose h1, .trip-prose h2, .trip-prose h3, .trip-prose h4 { font-size: 1.08em; font-weight: 700; color: #0c3326; margin: 3mm 0 1mm; }
+      .trip-prose p { margin: 0 0 1.6mm; }
+      .trip-prose ul, .trip-prose ol { margin: 0 0 2mm 5mm; padding: 0; } .trip-prose ul { list-style: disc; } .trip-prose ol { list-style: decimal; }
+      .trip-prose table { margin: 1mm 0 3mm; font-size: 0.95em; } .trip-prose td, .trip-prose th { border: 0.25mm solid #cfd8d3; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+      .trip-prose th { background: #f3f7f5; } .trip-prose img, .trip-prose iframe, .trip-prose video { display: none; } .trip-prose a { color: #0c3326; }
       .inv-stamp { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%) rotate(-22deg); font-size: ${small ? 46 : 72}pt; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .06; pointer-events: none; white-space: nowrap; }
       ${screenScale ? `@media screen { .inv-sheet { box-shadow: 0 12px 40px -18px rgba(7,31,23,.45); margin: 0 auto 24px; } .inv-wrap { overflow-x: auto; padding: 4px; } }` : ''}
       @media print {
@@ -92,6 +98,7 @@ export function InvoiceStyles({ paper, screenScale = true }: { paper: Paper; scr
         .print-area { position: absolute; inset: 0 auto auto 0; width: ${p.w}mm; }
         .inv-sheet { box-shadow: none !important; margin: 0 !important; break-after: page; page-break-after: always; min-height: ${p.h}mm; height: ${p.h}mm; }
         .inv-sheet:last-child { break-after: auto; page-break-after: auto; }
+        .inv-sheet.trip-sheet { height: auto; overflow: visible; display: block; }
         .no-print { display: none !important; }
         * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       }
@@ -273,6 +280,97 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
           {data.footer} {biz.website ? `· ${biz.website}` : ''}
         </p>
       </div>
+    </article>
+  );
+}
+
+export type TripInfo = {
+  plan: string; summary: string; highlights: string[]; itinerary: { title: string; body: string }[];
+  inclusions: string[]; exclusions: string[]; requirements: string; about: string; url: string;
+};
+
+const TL = {
+  en: { title: 'Full trip details', plan: 'Your trip plan', highlights: 'Highlights', days: 'Day-by-day plan', day: 'Day', inc: 'Included', exc: 'Not included',
+    req: 'Documents needed', about: 'About this package', more: 'Full package page', help: 'Questions during the trip? Call', guest: 'Guest', ref: 'Invoice' },
+  bn: { title: 'ট্রিপের পূর্ণ বিবরণ', plan: 'আপনার ট্রিপ প্ল্যান', highlights: 'হাইলাইটস', days: 'দিনভিত্তিক পরিকল্পনা', day: 'দিন', inc: 'যা অন্তর্ভুক্ত', exc: 'যা অন্তর্ভুক্ত নয়',
+    req: 'প্রয়োজনীয় কাগজপত্র', about: 'প্যাকেজ সম্পর্কে', more: 'প্যাকেজের পূর্ণ পেজ', help: 'ট্রিপের সময় কোনো প্রশ্ন? কল করুন', guest: 'অতিথি', ref: 'ইনভয়েস' },
+};
+
+export function hasTripInfo(t: TripInfo | null | undefined) {
+  return !!t && !!(t.plan || t.summary || t.highlights.length || t.itinerary.length || t.inclusions.length || t.exclusions.length || t.requirements || t.about);
+}
+
+/** Extra sheet after the invoice: the trip plan the office wrote plus the package details. Grows past one page when needed. */
+export function TripSheet({ data, trip, lang }: { data: InvoiceData; trip: TripInfo; lang: InvLang }) {
+  if (!hasTripInfo(trip)) return null;
+  const t = TL[lang];
+  const L0 = L[lang];
+  const { b, item, business: biz } = data;
+  const isStay = ['resort', 'houseboat'].includes(b.item_type);
+  const dates = [fmtDay(b.check_in), fmtDay(b.check_out)].filter(Boolean).join(' – ');
+  const h3: React.CSSProperties = { fontSize: '0.78em', fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: '#0c3326', margin: '0 0 1.5mm' };
+  const section: React.CSSProperties = { marginBottom: '5mm', breakInside: 'avoid' };
+  const list = (items: string[], mark: string, color: string) => (
+    <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{items.map((x, i) => <li key={i} style={{ display: 'flex', gap: '2mm', padding: '0.5mm 0' }}><span style={{ color, fontWeight: 700 }}>{mark}</span><span>{x}</span></li>)}</ul>
+  );
+  return (
+    <article className="inv-sheet trip-sheet" data-testid="trip-sheet">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6mm', paddingBottom: '4mm', borderBottom: '1.2mm solid #0c3326', marginBottom: '5mm' }}>
+        <div>
+          {biz.logo ? <img src={biz.logo} alt={biz.name} style={{ height: '12mm', width: 'auto', objectFit: 'contain' }} /> : <img src="/brand/logo-dark.png" alt={biz.name} style={{ height: '12mm', width: 'auto' }} />}
+          <p style={{ marginTop: '1.5mm', color: '#5d6b65', fontSize: '0.85em' }}>{biz.phone}{biz.website ? ` · ${biz.website}` : ''}</p>
+        </div>
+        <div style={{ textAlign: 'right' }}>
+          <h1 style={{ fontSize: '19pt', fontWeight: 800, color: '#0c3326', margin: 0 }}>{t.title}</h1>
+          <p style={{ color: '#5d6b65', marginTop: '1mm' }}>{t.ref} <b style={{ fontFamily: 'ui-monospace, monospace', color: '#1d2421' }}>{b.invoice_no}</b></p>
+        </div>
+      </div>
+
+      <div style={{ background: '#f3f7f5', borderRadius: '2mm', padding: '3.5mm 4mm', marginBottom: '5mm', display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '4mm' }}>
+        <div>
+          <p style={{ fontSize: '1.25em', fontWeight: 800, color: '#0c3326' }}>{b.item_title || b.destination || L0.types[b.item_type] || ''}</p>
+          <p style={{ color: '#3d4a44' }}>{[item?.location, item?.duration].filter(Boolean).join(' · ')}</p>
+          {trip.summary ? <p style={{ marginTop: '1.5mm', color: '#3d4a44' }}>{trip.summary}</p> : null}
+        </div>
+        <Rows rows={[[t.guest, `${b.name} · ${b.phone}`], [isStay ? `${L0.checkIn} – ${L0.checkOut}` : `${L0.travel}`, dates || L0.toConfirm], [L0.guests, `${b.adults} ${L0.adults}${b.children ? `, ${b.children} ${L0.children}` : ''}`], [L0.rooms, b.rooms]]} />
+      </div>
+
+      {trip.plan ? (
+        <div style={{ ...section, border: '0.5mm solid #d7141a', borderRadius: '2mm', padding: '3.5mm 4mm' }}>
+          <h3 style={{ ...h3, color: '#a50d12' }}>{t.plan}</h3>
+          <p style={{ whiteSpace: 'pre-line', fontWeight: 600 }}>{trip.plan}</p>
+        </div>
+      ) : null}
+
+      {trip.highlights.length ? <div style={section}><h3 style={h3}>{t.highlights}</h3>{list(trip.highlights, '★', '#c48a12')}</div> : null}
+
+      {trip.itinerary.length ? (
+        <div style={section}>
+          <h3 style={h3}>{t.days}</h3>
+          <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {trip.itinerary.map((d, i) => (
+              <li key={i} style={{ display: 'flex', gap: '3mm', padding: '1.5mm 0', borderBottom: '0.25mm solid #e3e8e5', breakInside: 'avoid' }}>
+                <span style={{ flexShrink: 0, width: '14mm', fontWeight: 800, color: '#0c3326' }}>{t.day} {lang === 'bn' ? (i + 1).toLocaleString('bn-BD') : i + 1}</span>
+                <span><b>{d.title}</b>{d.body ? <span style={{ display: 'block', whiteSpace: 'pre-line', color: '#3d4a44' }}>{d.body}</span> : null}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+
+      {trip.inclusions.length || trip.exclusions.length ? (
+        <div style={{ ...section, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6mm' }}>
+          <div>{trip.inclusions.length ? <><h3 style={h3}>{t.inc}</h3>{list(trip.inclusions, '✓', '#167a4a')}</> : null}</div>
+          <div>{trip.exclusions.length ? <><h3 style={h3}>{t.exc}</h3>{list(trip.exclusions, '✕', '#a50d12')}</> : null}</div>
+        </div>
+      ) : null}
+
+      {trip.requirements ? <div style={section}><h3 style={h3}>{t.req}</h3><div className="trip-prose" dangerouslySetInnerHTML={{ __html: trip.requirements }} /></div> : null}
+      {trip.about ? <div style={{ marginBottom: '5mm' }}><h3 style={h3}>{t.about}</h3><div className="trip-prose" dangerouslySetInnerHTML={{ __html: trip.about }} /></div> : null}
+
+      <p style={{ marginTop: '4mm', paddingTop: '2mm', borderTop: '0.3mm solid #e3e8e5', textAlign: 'center', fontSize: '0.85em', color: '#5d6b65' }}>
+        {t.help} <b style={{ color: '#1d2421' }}>{biz.phone}</b>{trip.url ? <> · {t.more}: <span style={{ color: '#0c3326' }}>{trip.url.replace(/^https?:\/\//, '')}</span></> : null}
+      </p>
     </article>
   );
 }

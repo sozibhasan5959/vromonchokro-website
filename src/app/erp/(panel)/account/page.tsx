@@ -10,7 +10,7 @@ export default async function AccountPage() {
   const row = await queryOne<{ has: number }>('SELECT pin_hash IS NOT NULL AS has FROM users WHERE id = ?', [me.id]);
   return (
     <>
-      <PageTitle title="My account" sub={`${me.name} · ${me.email} · ${me.role.replace('_', ' ')}`} />
+      <PageTitle title="My account" sub={`${me.name} · ${me.email} · ${me.role.replace('_', ' ')}`} actions={<a href={`/erp/team/${me.id}`} className="text-sm font-semibold text-forest-800 underline">My profile, photo & status</a>} />
       <div className="space-y-6">
         <Card title="ERP sign-in PIN"><PinForm hasPin={!!row?.has} /></Card>
         <Card title="Change password"><PasswordForm /></Card>

@@ -1,0 +1,57 @@
+# Team tasks, enquiry assignment, team board and trip PDF
+
+Added in round 4. Turn it on by importing `database/migrations/008_tasks_team.sql` in phpMyAdmin
+(safe to run more than once). New installs get the same tables from `database/schema.sql`.
+
+## Who can do what
+
+| Action | Owner (super admin) / Admin | Everyone else on the team |
+|---|---|---|
+| Give a task to anyone | Yes | No, only to themselves |
+| See every task ("Whole team" tab) | Yes | Only tasks given to them or by them |
+| Start / finish a task | If it is theirs | If it is theirs |
+| Edit, re-assign, cancel or delete a task | Yes | Only tasks they created (re-assign needs admin) |
+| Assign an enquiry to a team member | Anyone who can manage enquiries | Same |
+| Post own status (where I am, what I am doing) | Yes | Yes |
+| See the team board | Yes | Yes |
+| See GPS map links | Yes | Only their own |
+
+## Where things are in the ERP
+
+- **Tasks** (`/erp/tasks`, sidebar "My tasks" with a count): give a task, set priority and due date,
+  open a task to start it, add progress notes and mark it done. Overdue tasks are flagged.
+- **Tasks on a booking or enquiry**: the booking and enquiry pages have a Tasks card with
+  "Give a task for this", so the task links back to that booking or enquiry.
+- **Enquiry assignment**: the enquiry list has an "Assigned" drop-down on every row, and a filter
+  for a member or "Not assigned yet". Each change is written to the enquiry timeline.
+- **Team board** (`/erp/team`): one card per person with where they are (office, field work,
+  client meeting, on tour, remote, leave, off), location text, what they are working on, when they
+  last updated, open/overdue task counts, enquiries and bookings they handle. Updates older than
+  8 hours are marked as old. The dashboard shows "My work" and, for owner/admin, "Team right now".
+- **Profile** (`/erp/team/{id}`, also from My account): status form, profile photo, designation,
+  mobile, status history, open tasks and recent work. Starting or finishing a task posts a status
+  automatically ("Working on: …" / "Finished: …").
+
+GPS is optional. The person ticks "Share my GPS location" and the browser asks permission. It only
+works over HTTPS, and only the owner/admin and the person see the map link.
+
+## Trip plan and PDF
+
+- On a booking, fill **Trip plan for the guest** (pickup point and time, hotel or ship, guide
+  contact). It shows on the guest's booking page.
+- The invoice has an extra **Full trip details** page: the trip plan plus the package's highlights,
+  day-by-day plan, what is included and not included, documents needed (visa) and the package
+  description. In the ERP invoice toolbar choose "Include full trip details" or "Invoice only".
+- **Download PDF** (ERP invoice page and the guest's booking page) saves an A4 PDF file directly.
+  The PDF is made in the browser as images of the pages, so Bengali text looks exactly as on screen,
+  but the text in the PDF cannot be selected or searched. Print → "Save as PDF" still works and
+  gives selectable text.
+
+## Tables
+
+- `tasks`: title, details, assigned_to, created_by, priority, status, due_date, optional link to a
+  booking or enquiry, started/completed times.
+- `task_comments`: progress notes and automatic history (status changes, re-assignments).
+- `staff_status`: one row per update (presence, location, note, task, optional lat/lng). The board
+  shows the latest row per person; older rows are the history.
+- New columns: `users.avatar`, `bookings.trip_plan`.

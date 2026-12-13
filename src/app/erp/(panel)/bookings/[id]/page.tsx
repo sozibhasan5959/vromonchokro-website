@@ -7,9 +7,10 @@ import { can, requireUser } from '@/lib/server/auth';
 import { bookingItem, bookingPayments, getBooking, invoiceTotals, staffList } from '@/lib/server/bookings';
 import { publicOrigin } from '@/lib/server/request';
 import { lp } from '@/lib/i18n';
-import { BookingNoteForm, BookingWorkflow, DetailsForm, InternalNote, PaymentActions, PaymentForm, PricingForm, ShareLink } from '@/components/admin/BookingAdmin';
+import { BookingNoteForm, BookingWorkflow, DetailsForm, InternalNote, PaymentActions, PaymentForm, PricingForm, ShareLink, TripPlanForm } from '@/components/admin/BookingAdmin';
 import { Badge, Card, btn, fmtDate } from '@/components/admin/ui';
 import { fmtDay, nights } from '@/components/invoice/Invoice';
+import { LinkedTasks } from '@/components/admin/LinkedTasks';
 
 export const metadata = { title: 'Booking' };
 const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -117,9 +118,11 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
           </Card>
         </div>
         <aside className="space-y-6">
+          <LinkedTasks type="booking" id={id} label={`booking ${b.invoice_no}`} me={me} />
           <Card title="Workflow & staff"><BookingWorkflow id={id} status={b.status} staff={staff} me={me.id} assignedTo={b.assigned_to} receivedBy={b.received_by} confirmedBy={b.confirmed_by} canEdit={canEdit} /></Card>
           <Card title="Price">{b.promo_code ? <p className="mb-3 rounded-md bg-forest-50 px-3 py-2 text-sm text-forest-900" data-testid="booking-promo">Promo code <b className="font-mono">{b.promo_code}</b>{Number(b.discount) ? ' applied to the discount below.' : ' used. Add the discount when you confirm the price.'}</p> : null}<PricingForm id={id} unit={b.unit_price === null ? null : Number(b.unit_price)} qty={Number(b.quantity || 1)} discount={Number(b.discount || 0)} extras={extras} currency={b.currency} priceConfirmed={!!Number(b.price_confirmed)} canEdit={canEdit} /></Card>
           <Card title="Customer link"><p className="mb-2 text-xs text-ink-500">The guest sees status, invoice and payment options here. Anyone with the link can see this booking, so send it only to the guest.</p><ShareLink url={link} phone={b.phone} text={`${b.name}, your booking ${b.invoice_no}:`} /></Card>
+          <Card title="Trip plan for the guest"><TripPlanForm id={id} value={b.trip_plan || ''} /><Link href={`/erp/bookings/${id}/invoice?copies=customer&trip=1`} className="mt-3 inline-block text-sm font-semibold text-forest-800 underline">Preview / download trip PDF</Link></Card>
           <Card title="Office note"><InternalNote id={id} value={b.internal_note || ''} canEdit={canEdit} /></Card>
           <Card title="Technical"><p className="break-all text-xs text-ink-500">IP {b.ip || '–'}<br />{b.user_agent || ''}</p></Card>
         </aside>

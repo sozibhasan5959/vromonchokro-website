@@ -3,6 +3,8 @@ import { Download } from 'lucide-react';
 import { can, requireUser } from '@/lib/server/auth';
 import { ENQ_KINDS, ENQ_STATUSES, listEnquiries } from '@/lib/server/enquiries';
 import { Badge, Empty, PageTitle, Pager, btn, fmtDate, inputCls } from '@/components/admin/ui';
+import { query } from '@/lib/db';
+import { AssignSelect } from '@/components/admin/Actions';
 
 export const metadata = { title: 'Enquiries' };
 type SP = Record<string, string | undefined>;
@@ -10,8 +12,8 @@ type SP = Record<string, string | undefined>;
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const me = await requireUser(can.manageEnquiries);
   const sp = await searchParams;
-  const f = { status: sp.status, kind: sp.kind, q: sp.q, from: sp.from, to: sp.to, assigned: sp.mine ? String(me.id) : undefined };
-  const data = await listEnquiries(f, Number(sp.page) || 1);
+  const f = { status: sp.status, kind: sp.kind, q: sp.q, from: sp.from, to: sp.to, assigned: sp.mine ? String(me.id) : sp.assigned };
+  const [data, users] = await Promise.all([listEnquiries(f, Number(sp.page) || 1), query<{ id: number; name: string }>('SELECT id, name FROM users WHERE is_active = 1 ORDER BY name')]);
   const qs = (extra: SP = {}) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
 
   return (
@@ -35,6 +37,11 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
         </select>
         <label className="text-xs text-ink-500">From<input type="date" name="from" defaultValue={sp.from} className={`${inputCls} block w-auto`} /></label>
         <label className="text-xs text-ink-500">To<input type="date" name="to" defaultValue={sp.to} className={`${inputCls} block w-auto`} /></label>
+        <select name="assigned" defaultValue={sp.assigned || ''} aria-label="Handled by" className={`${inputCls} w-auto`}>
+          <option value="">Anyone</option>
+          <option value="none">Not assigned yet</option>
+          {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+        </select>
         <label className="flex items-center gap-2 px-2 py-2 text-sm"><input type="checkbox" name="mine" value="1" defaultChecked={!!sp.mine} className="accent-forest-700" />Assigned to me</label>
         <button className={btn.secondary}>Filter</button>
         <Link href="/erp/enquiries" className={btn.ghost}>Clear</Link>
@@ -52,7 +59,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
                   <td className="px-3 py-3">{e.name}<div className="text-xs text-ink-500">{e.phone}</div></td>
                   <td className="max-w-[260px] px-3 py-3"><span className="line-clamp-2">{e.item_title || e.destination || '–'}</span><div className="text-xs capitalize text-ink-500">{e.kind}</div></td>
                   <td className="px-3 py-3 whitespace-nowrap">{e.travel_date || '–'}<div className="text-xs text-ink-500">{e.adults} adult{e.adults === 1 ? '' : 's'}{e.children ? `, ${e.children} child` : ''}</div></td>
-                  <td className="px-3 py-3 text-ink-700">{e.assignee || '–'}</td>
+                  <td className="px-3 py-3 text-ink-700"><AssignSelect id={e.id} assignedTo={e.assigned_to ?? null} users={users} /></td>
                   <td className="px-4 py-3"><Badge value={e.status} /></td>
                 </tr>
               ))}

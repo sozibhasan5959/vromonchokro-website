@@ -17,10 +17,13 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const [{ mem }] = await query<{ mem: number }>(
     "SELECT COUNT(*) AS mem FROM memories WHERE status = 'pending'",
   ).catch(() => [{ mem: 0 }]);
+  const [{ tasks }] = await query<{ tasks: number }>(
+    "SELECT COUNT(*) AS tasks FROM tasks WHERE assigned_to = ? AND status IN ('todo','in_progress')", [me.id],
+  ).catch(() => [{ tasks: 0 }]);
   const r = me.role;
   const I = (href: string, label: string, icon: IconKey, badge?: number) => ({ href, label, icon, badge });
   const groups = [
-    { title: 'Overview', items: [I('/erp', 'Dashboard', 'dashboard')] },
+    { title: 'Overview', items: [I('/erp', 'Dashboard', 'dashboard'), I('/erp/tasks', 'My tasks', 'tasks', Number(tasks)), I('/erp/team', 'Team board', 'team')] },
     can.manageBookings(r) && { title: 'Reservations', items: [I('/erp/bookings', 'Bookings & invoices', 'bookings', Number(bk)), I('/erp/bookings/new', 'New booking', 'new-booking'), I('/erp/payments', 'Payments', 'payments', Number(pay)), I('/erp/customers', 'Customers (CRM)', 'customers'), can.verifyPayments(r) && I('/erp/r/expenses', 'Expenses', 'expenses')].filter(Boolean) as ReturnType<typeof I>[] },
     can.manageEnquiries(r) && { title: 'Customers', items: [I('/erp/enquiries', 'Enquiries', 'enquiries', Number(enq)), I('/erp/messages', 'Contact messages', 'messages', Number(msg)), I('/erp/subscribers', 'Newsletter', 'subscribers')] },
     can.manageContent(r) && { title: 'Travel content', items: [I('/erp/r/tours', 'Tour packages', 'tours'), I('/erp/r/events', 'Events', 'events'), I('/erp/r/destinations', 'Destinations', 'destinations'), I('/erp/r/visas', 'Visa services', 'visas'), I('/erp/r/resorts', 'Resorts', 'resorts'), I('/erp/r/houseboats', 'Houseboats', 'houseboats')] },

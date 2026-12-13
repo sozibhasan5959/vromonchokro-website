@@ -45,6 +45,10 @@ export const can = {
   manageUsers: (r: Role) => r === 'super_admin',
   backup: (r: Role) => r === 'super_admin' || r === 'admin',
   viewLogs: (r: Role) => r === 'super_admin' || r === 'admin',
+  /** Head team: give tasks to anyone, see everyone's tasks and GPS location. */
+  assignTasks: (r: Role) => r === 'super_admin' || r === 'admin',
+  /** Every signed-in staff member: own tasks, own status, the team board. */
+  team: (_r: Role) => true,
 };
 
 export async function login(emailRaw: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {

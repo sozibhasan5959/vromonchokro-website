@@ -88,6 +88,12 @@ export function MemoryForm({ t, maxPhotos, videoMb }: { t: Dict; maxPhotos: numb
         <Field label={t.whichTrip} htmlFor="mm-trip"><input id="mm-trip" name="trip" placeholder="Sajek, Sundarbans…" className={inputCls()} /></Field>
         <Field label={`${t.phone} (${t.optionalShort})`} htmlFor="mm-phone" error={msg(fields.phone)}><input id="mm-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" className={inputCls(fields.phone)} /></Field>
       </div>
+      <Field label={t.yourRating} htmlFor="mm-rating">
+        <select id="mm-rating" name="rating" defaultValue="" className={inputCls()}>
+          <option value="">{t.ratingNone}</option>
+          {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{'★'.repeat(n)} {t.ratingOf.replace('{n}', String(n))}</option>)}
+        </select>
+      </Field>
       <Field label={t.yourStory} htmlFor="mm-story"><textarea id="mm-story" name="story" rows={3} maxLength={2000} className={inputCls()} /></Field>
 
       <div>

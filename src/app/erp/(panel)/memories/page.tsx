@@ -42,6 +42,7 @@ export default async function MemoriesAdminPage({ searchParams }: { searchParams
                   </div>
                   <div className="text-right text-xs text-ink-500"><Badge value={m.status} /><br />{fmtDate(m.created_at, true)}{m.source === 'staff' ? ' · added by staff' : ''}{m.reviewer ? <><br />by {m.reviewer}</> : null}</div>
                 </div>
+                {m.rating ? <p className="mt-1 text-sm text-amber-600" data-testid="erp-memory-rating">{'★'.repeat(m.rating)}{'☆'.repeat(5 - m.rating)} <span className="text-ink-500">{m.rating}/5</span></p> : null}
                 {m.story ? <p className="mt-2 whitespace-pre-line text-sm text-ink-700">{m.story}</p> : null}
                 {media.length ? (
                   <div className="mt-3 flex flex-wrap gap-2">

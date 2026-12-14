@@ -95,6 +95,7 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
     await page.locator('#mm-name').fill('E2E Memory Guest');
     await page.locator('#mm-trip').fill('Sajek');
     await page.locator('#mm-story').fill('Clouds below our cottage at sunrise.');
+    await page.locator('#mm-rating').selectOption('5');
     const jpg = await sharp({ create: { width: 900, height: 600, channels: 3, background: { r: 30, g: 110, b: 80 } } }).jpeg().toBuffer();
     await page.getByTestId('memory-files').setInputFiles({ name: 'sajek.jpg', mimeType: 'image/jpeg', buffer: jpg });
     await expect(form.locator('img').first()).toBeVisible();
@@ -108,6 +109,7 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
     await admin.goto('/erp/memories');
     const item = admin.getByTestId('memories-admin').locator('li').filter({ hasText: 'E2E Memory Guest' }).first();
     await expect(item).toContainText('Clouds below our cottage');
+    await expect(item.getByTestId('erp-memory-rating')).toContainText('5/5');
     await item.getByRole('button', { name: 'Approve' }).click();
     await expect(admin.getByText('Approved. It now shows on the website.')).toBeVisible();
     await ctx.close();
@@ -116,6 +118,7 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
     const card = page.getByTestId('memory-card').filter({ hasText: 'E2E Memory Guest' });
     await expect(card).toBeVisible();
     await expect(card.locator('img').first()).toBeVisible();
+    await expect(card.getByTestId('memory-rating')).toHaveAttribute('aria-label', '5 out of 5 stars');
 
     // The resized photo is served with range support (needed for video seeking too).
     const conn = await db();

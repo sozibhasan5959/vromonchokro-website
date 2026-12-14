@@ -51,7 +51,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
       <div className="container-x space-y-14 py-12">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-ink-500" aria-live="polite">{digits(total, locale)} {t.results}</p>
-          {allHref ? <Link href={allHref} className="text-sm font-semibold text-forest-700 underline underline-offset-4 hover:text-forest-900">{locale === 'bn' ? 'সব ধরনের ফলাফল দেখুন' : 'Show results for every service'}</Link> : null}
+          {allHref ? <Link href={allHref} className="text-sm font-semibold text-forest-700 underline underline-offset-4 hover:text-forest-900">{t.searchAllServices}</Link> : null}
         </div>
         {r.tours.length ? <section><h2 className="mb-6 text-2xl font-bold text-forest-950">{t.tours}</h2><div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{r.tours.map((x) => <TourCard key={x.id} tour={x} locale={locale} t={t} />)}</div></section> : null}
         {r.events.length ? <section><h2 className="mb-6 text-2xl font-bold text-forest-950">{t.upcomingEvents}</h2><div className="grid gap-4 md:grid-cols-2">{r.events.map((x) => <EventCard key={x.id} ev={x} locale={locale} t={t} />)}</div></section> : null}

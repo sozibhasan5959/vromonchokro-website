@@ -46,7 +46,7 @@ export function AddMemory() {
       const f = new FormData(e.currentTarget);
       setBusy(true);
       try {
-        await api('/api/erp/memories', { body: { name: f.get('name'), location: f.get('location'), trip: f.get('trip'), story: f.get('story'), social_url: f.get('social_url'), is_featured: f.get('is_featured') === 'on', media } });
+        await api('/api/erp/memories', { body: { name: f.get('name'), location: f.get('location'), trip: f.get('trip'), story: f.get('story'), rating: f.get('rating'), social_url: f.get('social_url'), is_featured: f.get('is_featured') === 'on', media } });
         toast('Memory added and published'); setOpen(false); setMedia([]); router.refresh();
       } catch (err) { toast((err as Error).message, 'error'); } finally { setBusy(false); }
     }}>
@@ -54,6 +54,7 @@ export function AddMemory() {
       <label className="text-sm font-medium">Trip or place<input name="trip" className={`${inputCls} mt-1`} /></label>
       <label className="text-sm font-medium">Guest location<input name="location" className={`${inputCls} mt-1`} /></label>
       <label className="text-sm font-medium">Facebook / Instagram / TikTok / YouTube link<input name="social_url" placeholder="https://www.instagram.com/reel/…" className={`${inputCls} mt-1`} /></label>
+      <label className="text-sm font-medium">Star rating<select name="rating" defaultValue="" className={`${inputCls} mt-1`}><option value="">No rating</option>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} stars</option>)}</select></label>
       <label className="text-sm font-medium md:col-span-2">Story or caption<textarea name="story" rows={2} className={`${inputCls} mt-1`} /></label>
       <div className="md:col-span-2">
         <div className="flex flex-wrap gap-2">

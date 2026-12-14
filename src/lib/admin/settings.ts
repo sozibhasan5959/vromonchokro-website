@@ -118,8 +118,9 @@ export const SETTING_GROUPS: SettingGroup[] = [
     ],
   },
   {
-    key: 'appearance', label: 'Logo intro', description: 'The animated logo (hiker walking over the hills, light sweep and birds) shown while a page opens.',
+    key: 'appearance', label: 'Logo & intro', description: 'The website logo, and the animated logo (hiker walking over the hills, light sweep and birds) shown while a page opens.',
     fields: [
+      { key: 'site_logo', label: 'Website logo (header and footer)', type: 'image', help: 'Use a white or light logo with a transparent background: it sits on the dark green header and footer. Leave empty to keep the built-in logo.' },
       { key: 'intro_mode', label: 'When to show it', type: 'select', half: true, options: [{ v: 'every_load', l: 'Every time a page is opened or refreshed' }, { v: 'session', l: 'Once per visit (first page only)' }, { v: 'off', l: 'Never' }], help: 'Moving between pages inside the site never replays it, so browsing stays fast.' },
     ],
   },

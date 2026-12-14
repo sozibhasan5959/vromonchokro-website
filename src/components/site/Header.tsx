@@ -17,6 +17,7 @@ type Props = {
   whatsapp: string;
   email?: string;
   brand: string;
+  logo?: string;
   announcement?: { text: string; url?: string } | null;
   labels: { menu: string; close: string; planTrip: string; track: string; admin: string; call: string; whatsapp: string; language: string; languageCode: string; skip: string };
 };
@@ -31,7 +32,7 @@ function Badge({ text }: { text?: string }) {
   return <span className="ml-1.5 rounded bg-ember-600 px-1.5 py-[3px] text-[0.6rem] font-bold uppercase leading-none tracking-wider text-white 2xl:text-[0.64rem]">{text}</span>;
 }
 
-export function Header({ locale, items, phone, whatsapp, email, brand, announcement, labels }: Props) {
+export function Header({ locale, items, phone, whatsapp, email, brand, logo, announcement, labels }: Props) {
   const pathname = usePathname() || '/';
   const [open, setOpen] = useState(false);
   const [openSub, setOpenSub] = useState<number | null>(null);
@@ -99,7 +100,7 @@ export function Header({ locale, items, phone, whatsapp, email, brand, announcem
       <header ref={headerRef} className="sticky top-0 z-50 border-b border-sand-200 bg-white">
         <div className="container-wide flex h-[4.5rem] items-center gap-3 lg:h-20 xl:h-24">
           <Link prefetch={false} href={lp(locale, '/')} className="shrink-0 rounded-xl bg-forest-900 px-3 py-1.5 xl:px-3.5 xl:py-2" aria-label={brand}>
-            <Image src="/brand/logo-white.png" alt={brand} width={180} height={76} priority className="h-10 w-auto lg:h-12 xl:h-[3.4rem]" />
+            <Image src={logo || '/brand/logo-white.png'} unoptimized={!!logo} alt={brand} width={180} height={76} priority className="h-10 w-auto lg:h-12 xl:h-[3.4rem]" />
           </Link>
 
           <nav aria-label="Main" className="mx-auto hidden xl:block">

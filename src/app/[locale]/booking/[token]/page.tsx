@@ -14,6 +14,8 @@ import { PrintButton } from '@/components/booking/PrintButton';
 import { PdfButton } from '@/components/booking/PdfButton';
 import { cn } from '@/lib/cn';
 import { queryOne } from '@/lib/db';
+import { checklistFor, listDocs } from '@/lib/server/documents';
+import { DocumentUploader } from '@/components/booking/DocumentUploader';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Booking', robots: { index: false, follow: false } };
@@ -28,7 +30,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
   if (!b) notFound();
   const biz = settings.business || {};
   const [item, payments, methods, defaults] = await Promise.all([bookingItem(b, locale), bookingPayments(b.id, true), publicMethods(locale), invoiceDefaults()]);
-  const [invData, trip] = await Promise.all([loadInvoiceData(b, locale), loadTripDetails(b, locale)]);
+  const [invData, trip, docItems, docs] = await Promise.all([loadInvoiceData(b, locale), loadTripDetails(b, locale), checklistFor(b).catch(() => []), listDocs(b.id).catch(() => [])]);
   const tot = invoiceTotals(b);
   const cur = b.currency || 'BDT';
   const m = (n: number) => formatMoney(n, cur, locale);
@@ -120,6 +122,12 @@ export default async function BookingPage({ params, searchParams }: Props) {
             </ol>
           ) : null}
         </section>
+
+        {docItems.length || docs.length || b.item_type === 'visa' ? (
+          <DocumentUploader token={b.token} t={t} closed={st === 'cancelled'}
+            items={docItems.map((i) => ({ key: i.key, label: locale === 'en' ? i.label_en : i.label_bn, note: locale === 'en' ? i.note_en : i.note_bn, required: i.required }))}
+            docs={docs.map((d) => ({ id: d.id, item_key: d.item_key, original_name: d.original_name, size: d.size, uploaded_by: d.uploaded_by, created_at: String(d.created_at) }))} />
+        ) : null}
 
         {/* Compact customer receipt (screen design, separate from the printed A4 invoice) */}
         <section className="mt-6 overflow-hidden rounded-2xl border border-sand-200 bg-white" aria-label={t.yourInvoice}>

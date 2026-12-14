@@ -12,6 +12,8 @@ import { Badge, Card, btn, fmtDate } from '@/components/admin/ui';
 import { fmtDay, nights } from '@/components/invoice/Invoice';
 import { LinkedTasks } from '@/components/admin/LinkedTasks';
 import { SheetBadge, SheetRetry } from '@/components/admin/AvailabilityAdmin';
+import { BookingDocs } from '@/components/admin/BookingDocs';
+import { checklistFor, listDocs, parseDocItems } from '@/lib/server/documents';
 
 export const metadata = { title: 'Booking' };
 const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -30,6 +32,8 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
     b.enquiry_id ? queryOne<{ id: number; reference: string }>('SELECT id, reference FROM enquiries WHERE id = ?', [b.enquiry_id]) : Promise.resolve(null),
     publicOrigin(),
   ]);
+  const [docItems, docs] = await Promise.all([checklistFor(b).catch(() => []), listDocs(id).catch(() => [])]);
+  const extraKeys = new Set(parseDocItems(b.doc_items, 'x').map((x) => x.key));
   const tot = invoiceTotals(b);
   const canEdit = can.editBookings(me.role);
   const canVerify = can.verifyPayments(me.role);
@@ -109,6 +113,11 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
               </div>
             ) : <p className="mb-4 text-sm text-ink-500">No payments yet.</p>}
             {b.status !== 'cancelled' ? <details className="rounded-lg border border-ink-100 p-4" open={!payments.length}><summary className="cursor-pointer text-sm font-semibold">Record a payment</summary><div className="mt-4"><PaymentForm id={id} staff={staff} me={me.id} canVerify={canVerify} due={tot.due} /></div></details> : null}
+          </Card>
+          <Card title={`Customer documents${docs.length ? ` (${docs.length})` : ''}`}>
+            <BookingDocs id={id} canEdit={canEdit} source={b.item_type && b.item_type !== 'custom' ? b.item_type : null}
+              items={docItems.map((i) => ({ ...i, extra: extraKeys.has(i.key) }))}
+              docs={docs.map((d) => ({ ...d, created_at: String(d.created_at) }))} />
           </Card>
           <Card title="Timeline & notes">
             <BookingNoteForm id={id} />

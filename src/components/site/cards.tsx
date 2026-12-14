@@ -24,7 +24,6 @@ const catLabel = (c: string, t: Dict) => (c === 'international' ? t.internationa
 export function TourCard({ tour, locale, t, priority }: { tour: Row; locale: Locale; t: Dict; priority?: boolean }) {
   const title = pick(tour, 'title', locale);
   const href = lp(locale, `/tours/${tour.slug}`);
-  const bn = locale === 'bn';
   const price = formatMoney(tour.price_from, tour.currency, locale);
   const place = pick(tour, 'dest', locale) || pick(tour, 'location', locale);
   const duration = pick(tour, 'duration', locale);
@@ -33,7 +32,7 @@ export function TourCard({ tour, locale, t, priority }: { tour: Row; locale: Loc
       <div className="relative">
         <Img src={tour.cover_image} alt={title} sizes="(min-width:1024px) 30vw, (min-width:640px) 45vw, 90vw" priority={priority} className="aspect-[4/3]" imgClassName="transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.05]" />
         <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
-          {Number(tour.is_featured) ? <span className="rounded-full bg-ember-600 px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wide text-white shadow">★ {bn ? 'সেরা পছন্দ' : 'Top choice'}</span> : <span />}
+          {Number(tour.is_featured) ? <span className="rounded-full bg-ember-600 px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wide text-white shadow">★ {t.cardTopChoice}</span> : <span />}
           <span className="rounded-full bg-white/95 px-2.5 py-1 text-[0.7rem] font-semibold text-forest-800">{catLabel(tour.category, t)}</span>
         </div>
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
@@ -49,13 +48,13 @@ export function TourCard({ tour, locale, t, priority }: { tour: Row; locale: Loc
         {pick(tour, 'summary', locale) ? <p className="mt-2 line-clamp-2 text-sm text-ink-500">{pick(tour, 'summary', locale)}</p> : null}
         <div className="mt-auto pt-4"><div className="flex flex-wrap items-end justify-between gap-3 border-t border-sand-200 pt-4">
           <div className="min-w-0">
-            <p className="text-[0.65rem] font-bold uppercase tracking-wider text-ink-500">{bn ? 'শুরু' : 'Starting from'}</p>
-            {price ? <p className="font-display text-xl font-bold leading-tight text-ember-600">{price}</p> : <p className="font-semibold text-ink-700">{bn ? 'দাম জানতে কল করুন' : 'Call for price'}</p>}
+            <p className="text-[0.65rem] font-bold uppercase tracking-wider text-ink-500">{t.cardFrom}</p>
+            {price ? <p className="font-display text-xl font-bold leading-tight text-ember-600">{price}</p> : <p className="font-semibold text-ink-700">{t.cardCallPrice}</p>}
             {pick(tour, 'price_note', locale) ? <p className="truncate text-[0.7rem] text-ink-500">{pick(tour, 'price_note', locale)}</p> : null}
           </div>
           <div className="relative z-10 flex shrink-0 gap-2">
             <Link href={href} className="hidden rounded-lg border border-sand-200 px-3 py-2 text-sm font-semibold text-ink-900 transition-colors hover:border-forest-600 hover:text-forest-700 sm:inline-flex">{t.details} <ArrowRight aria-hidden className="ml-1 size-4" /></Link>
-            <Link href={`${href}#enquire`} className="rounded-lg bg-forest-800 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-forest-900">{bn ? 'বুক করুন' : 'Book now'}</Link>
+            <Link href={`${href}#enquire`} className="rounded-lg bg-forest-800 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-forest-900">{t.cardBookNow}</Link>
           </div>
         </div></div>
       </div>
@@ -133,7 +132,7 @@ export function EventCard({ ev, locale, t }: { ev: Row; locale: Locale; t: Dict 
   );
 }
 
-export function DestinationTile({ d, locale, className, sizes = '(min-width:1024px) 22vw, 60vw' }: { d: Row; locale: Locale; t?: Dict; className?: string; sizes?: string }) {
+export function DestinationTile({ d, locale, t, className, sizes = '(min-width:1024px) 22vw, 60vw' }: { d: Row; locale: Locale; t?: Dict; className?: string; sizes?: string }) {
   const name = pick(d, 'name', locale);
   return (
     <article className={cn('group relative isolate overflow-hidden rounded-[var(--radius-card)] text-white', className)}>
@@ -143,7 +142,7 @@ export function DestinationTile({ d, locale, className, sizes = '(min-width:1024
         <h3 className="text-xl font-bold md:text-2xl">
           <Link href={lp(locale, `/destinations/${d.slug}`)} className="after:absolute after:inset-0">{name}</Link>
         </h3>
-        {Number(d.tour_count) > 0 ? <p className="text-sm text-forest-100">{digits(d.tour_count, locale)} {locale === 'bn' ? 'টি ট্যুর' : Number(d.tour_count) === 1 ? 'tour' : 'tours'}</p> : null}
+        {Number(d.tour_count) > 0 ? <p className="text-sm text-forest-100">{(Number(d.tour_count) === 1 && t ? t.cardTourOne : t ? t.cardTourMany : '{n}').replace('{n}', digits(d.tour_count, locale))}</p> : null}
         {pick(d, 'summary', locale) ? <p className="mt-1 line-clamp-2 text-sm text-white/80 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">{pick(d, 'summary', locale)}</p> : null}
       </div>
     </article>

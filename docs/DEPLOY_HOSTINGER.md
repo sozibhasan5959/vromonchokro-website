@@ -34,6 +34,7 @@ Set these in hPanel > Node.js app > Environment variables (or in a `.env` file o
 | `SITE_URL` | `https://vromonchokro.com` | No trailing slash. Used for canonical URLs, sitemap and the CSRF origin check. Use the staging URL while staging. |
 | `ADMIN_SETUP_TOKEN` | *(48 random hex chars)* | Only for the first admin account. Remove after setup. |
 | `UPLOAD_DIR` | `/home/<user>/vromonchokro-uploads` | Absolute path outside the app folder so redeploys never delete uploads. |
+| `PRIVATE_DIR` | `/home/<user>/vromonchokro-private` | Optional. Customer documents (passport copies etc.) are stored here, never under `/uploads`, and only logged-in staff can open them. Default: a `private-documents` folder next to `UPLOAD_DIR`. Keep it outside the app folder and outside `public_html`. |
 | `UPLOAD_MAX_MB` | `8` | |
 | `NODE_ENV` | `production` | Usually set by Hostinger. Enables secure cookies and HSTS. |
 | `PORT` | *(set by Hostinger)* | `npm start` honours it. |
@@ -90,7 +91,7 @@ It prompts for the password. Create separate accounts for each staff member unde
 
 ## 7. Uploads
 
-Uploaded images are written to `UPLOAD_DIR` and served by the app at `/uploads/...`. Images imported from the old site ship in `public/seed/`. Back up `UPLOAD_DIR` together with the database (see BACKUP_RESTORE.md).
+Uploaded images are written to `UPLOAD_DIR` and served by the app at `/uploads/...`. Images imported from the old site ship in `public/seed/`. Back up `UPLOAD_DIR` and the private documents folder (`PRIVATE_DIR`) together with the database (see BACKUP_RESTORE.md). The private folder holds guests' passport copies: keep backups of it private.
 
 ## 8. After the first deploy
 
@@ -101,7 +102,7 @@ Uploaded images are written to `UPLOAD_DIR` and served by the app at `/uploads/.
 
 ## 9. Updating
 
-Push to the deployment branch (or upload the new build), then run `npm run db:migrate` if the release added a migration, and restart the app. Migrations only add; they never drop data.
+Push to the deployment branch (or upload the new build), then restart the app. Migrations from `011` onward are applied automatically when the app starts (recorded in `schema_migrations`, one server at a time), so no SSH step is needed for them; the app log shows `[migrate] applied ...`. Older migrations (001 to 010) still need `npm run db:migrate` on a fresh database. Migrations only add; they never drop data.
 
 ## 10. Troubleshooting
 

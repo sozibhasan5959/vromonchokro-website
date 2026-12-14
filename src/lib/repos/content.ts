@@ -231,7 +231,7 @@ export const listOffers = cached(
 export const listMemories = cached(
   async (limit: number = 60) =>
     query<Row>(
-      `SELECT id, name, location, trip, story, media_json, social_url, is_featured, created_at FROM memories
+      `SELECT id, name, location, trip, story, rating, media_json, social_url, is_featured, created_at FROM memories
         WHERE status = 'approved' ORDER BY is_featured DESC, sort_order, id DESC LIMIT ${Math.min(200, Math.max(1, Math.floor(Number(limit) || 60)))}`,
     ).catch(() => [] as Row[]),
   'memories',

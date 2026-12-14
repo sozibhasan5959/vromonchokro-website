@@ -1,4 +1,4 @@
-import { ExternalLink, Images, MapPin, Quote } from 'lucide-react';
+import { ExternalLink, Images, MapPin, Quote, Star } from 'lucide-react';
 import { Img } from './Img';
 import { ReelTile } from './VideoPlayer';
 import { parseJson, type Locale } from '@/lib/i18n';
@@ -44,6 +44,11 @@ export function MemoryCard({ m, t, compact, className }: { m: Row; locale: Local
         </div>
       ) : null}
       <div className="space-y-2 p-4">
+        {Number(m.rating) >= 1 ? (
+          <p data-testid="memory-rating" className="flex gap-0.5 text-ember-500" role="img" aria-label={t.ratingOf.replace('{n}', String(m.rating))}>
+            {[1, 2, 3, 4, 5].map((n) => <Star key={n} aria-hidden className={cn('size-4', n <= Number(m.rating) ? 'fill-current' : 'text-sand-300')} />)}
+          </p>
+        ) : null}
         {m.story && !compact ? <p className="flex gap-2 text-sm leading-relaxed text-ink-700"><Quote aria-hidden className="mt-0.5 size-4 shrink-0 text-ember-500" /><span className="line-clamp-5">{m.story}</span></p> : null}
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">

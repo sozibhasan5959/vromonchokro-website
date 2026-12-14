@@ -48,6 +48,7 @@ export default async function SiteLayout({ children, params }: { children: React
   const [s, menu] = await Promise.all([getSettings(), getMenu()]);
   const t = getDict(locale, s.ui_text?.[locale]);
   const b = s.business || {};
+  const siteLogo = typeof s.appearance?.site_logo === 'string' && /^(\/uploads\/|https:\/\/)/.test(s.appearance.site_logo) ? s.appearance.site_logo : undefined;
   const gaId: string | undefined = s.seo?.google_analytics_id && /^G-[A-Z0-9]+$/.test(s.seo.google_analytics_id) ? s.seo.google_analytics_id : undefined;
   const ann = s.announcement?.enabled ? { text: pick(s.announcement, 'text', locale), url: s.announcement.url } : null;
 
@@ -62,16 +63,17 @@ export default async function SiteLayout({ children, params }: { children: React
           whatsapp={b.whatsapp || ''}
           email={b.email || ''}
           brand={pick(b, 'name', locale)}
+          logo={siteLogo}
           announcement={ann}
           labels={{ menu: t.menu, close: t.close, planTrip: t.bookATrip, track: t.myBooking, admin: t.adminPortal, call: t.call, whatsapp: t.whatsapp, language: t.language, languageCode: t.languageCode, skip: t.skip }}
         />
         <main id="main">{children}</main>
-        <Footer locale={locale} t={t} menu={menu} business={b} social={s.social || {}} footer={s.footer || {}} />
+        <Footer locale={locale} t={t} menu={menu} business={b} social={s.social || {}} footer={s.footer || {}} logo={siteLogo} />
         <ContactStack
           phone={b.phone_primary || ''}
           whatsapp={b.whatsapp || ''}
           facebook={s.social?.facebook}
-          labels={{ call: locale === 'bn' ? 'হটলাইন' : 'Hotline', messenger: locale === 'bn' ? 'মেসেঞ্জারে কথা বলুন' : 'Messenger chat', whatsapp: locale === 'bn' ? 'WhatsApp বুকিং' : 'WhatsApp booking', online: locale === 'bn' ? 'সরাসরি কথা বলুন' : 'Chat with us' }}
+          labels={{ call: t.fabHotline, messenger: t.fabMessenger, whatsapp: t.fabWhatsapp, online: t.fabOnline }}
         />
         {gaId ? (
           <>

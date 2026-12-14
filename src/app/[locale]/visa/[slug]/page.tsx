@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { parseDocItems } from '@/lib/server/documents';
 import { notFound } from 'next/navigation';
 import { Clock, Globe2, Wallet } from 'lucide-react';
 import { Html, JsonLd, breadcrumbLd } from '@/components/site/misc';
@@ -33,6 +34,7 @@ export default async function VisaDetail({ params }: Props) {
   const crumbs = [{ label: t.breadcrumbHome, href: '/' }, { label: t.visa, href: '/visa' }, { label: title }];
   const others = (await listVisas()).filter((o) => o.id !== v.id).slice(0, 4);
   const req = pick(v, 'requirements', locale);
+  const docList = parseDocItems(v.doc_items);
   const country = pick(v, 'country', locale);
   const fee = formatMoney(v.fee as number, v.currency, locale);
   return (
@@ -51,6 +53,15 @@ export default async function VisaDetail({ params }: Props) {
           <PvSection title={t.requiredDocs}>
             {isFallback(v, 'requirements', locale) ? <p className="mb-4 text-sm text-ink-500">{t.translationNote}</p> : null}
             <Html html={req} />
+          </PvSection>
+        ) : null}
+        {docList.length ? (
+          <PvSection title={t.docsBeforeBooking}>
+            <ul className="space-y-2" data-testid="visa-doc-list">
+              {docList.map((d) => (
+                <li key={d.key} className="flex gap-2"><span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-forest-700" /><span><b className="font-semibold text-ink-900">{locale === 'en' ? d.label_en : d.label_bn}</b>{d.required ? '' : ` (${t.docOptional})`}{(locale === 'en' ? d.note_en : d.note_bn) ? <span className="text-ink-500"> · {locale === 'en' ? d.note_en : d.note_bn}</span> : null}</span></li>
+              ))}
+            </ul>
           </PvSection>
         ) : null}
         {pick(v, 'content', locale) ? <PvSection><Html html={pick(v, 'content', locale)} /></PvSection> : null}

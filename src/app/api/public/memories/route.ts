@@ -50,8 +50,8 @@ export function POST(req: Request) {
       for (const img of images) { const url = await saveGuestImage(img); saved.push(url); media.push({ type: 'image', url }); }
       for (const v of videos) { const r = await saveVideoFile(v, { maxBytes: videoMb * 1048576, folder: 'memories' }); saved.push(r.path); media.push({ type: 'video', url: r.path }); }
       await execute(
-        'INSERT INTO memories (name, phone, email, location, trip, story, media_json, social_url, status, source, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, \'pending\', \'guest\', ?)',
-        [name, phone || null, email || null, cleanText(f('location'), 120) || null, cleanText(f('trip'), 160) || null, cleanText(f('story'), 2000) || null,
+        'INSERT INTO memories (name, phone, email, location, trip, story, rating, media_json, social_url, status, source, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, \'pending\', \'guest\', ?)',
+        [name, phone || null, email || null, cleanText(f('location'), 120) || null, cleanText(f('trip'), 160) || null, cleanText(f('story'), 2000) || null, ratingOf(f('rating')),
           media.length ? JSON.stringify(media) : null, social || null, ip],
       );
     } catch (e) {
@@ -61,4 +61,10 @@ export function POST(req: Request) {
     }
     return json({ ok: true }, 201);
   });
+}
+
+/** Optional 1–5 star rating; anything else is stored as no rating. */
+function ratingOf(v: unknown): number | null {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
 }

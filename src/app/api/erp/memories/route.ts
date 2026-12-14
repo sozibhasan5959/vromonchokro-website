@@ -5,6 +5,8 @@ import { can, logActivity } from '@/lib/server/auth';
 import { readJson } from '@/lib/server/admin-resource';
 import { cleanText } from '@/lib/server/sanitize';
 
+/** Optional 1–5 star rating; anything else means no rating. */
+const starRating = (v: unknown) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
 const ok = (u: string) => /^\/(uploads|seed)\/[^\s<>"']+$/.test(u) || /^https:\/\/[^\s<>"']+$/.test(u);
 
 /** Staff add a memory themselves (e.g. a guest's Facebook reel), published straight away. */
@@ -20,8 +22,8 @@ export function POST(req: Request) {
     if (social && !/^https:\/\/[^\s<>"']{4,490}$/.test(social)) throw new HttpError(422, 'Invalid link', { social_url: 'Paste a full https:// link' });
     if (!media.length && !social) throw new HttpError(422, 'Add a photo, a video or a post link', { media: 'Required' });
     const res = await execute(
-      "INSERT INTO memories (name, location, trip, story, media_json, social_url, status, is_featured, source, reviewed_by, reviewed_at) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, 'staff', ?, NOW())",
-      [name, cleanText(b.location, 120) || null, cleanText(b.trip, 160) || null, cleanText(b.story, 2000) || null, media.length ? JSON.stringify(media) : null, social || null, b.is_featured ? 1 : 0, user.id],
+      "INSERT INTO memories (name, location, trip, story, rating, media_json, social_url, status, is_featured, source, reviewed_by, reviewed_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'approved', ?, 'staff', ?, NOW())",
+      [name, cleanText(b.location, 120) || null, cleanText(b.trip, 160) || null, cleanText(b.story, 2000) || null, starRating(b.rating), media.length ? JSON.stringify(media) : null, social || null, b.is_featured ? 1 : 0, user.id],
     );
     revalidateTag('content');
     await logActivity(user.id, 'create', 'memory', String(res.insertId));

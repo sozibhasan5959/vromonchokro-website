@@ -7,9 +7,9 @@ import type { Dict } from '@/lib/dictionary';
 import type { Row } from '@/lib/repos/content';
 import { DeveloperCredit } from './developer-credit/DeveloperCredit';
 
-type Props = { locale: Locale; t: Dict; menu: Record<string, Row[]>; business: Row; social: Row; footer: Row };
+type Props = { locale: Locale; t: Dict; menu: Record<string, Row[]>; business: Row; social: Row; footer: Row; logo?: string };
 
-export function Footer({ locale, t, menu, business, social, footer }: Props) {
+export function Footer({ locale, t, menu, business, social, footer, logo }: Props) {
   const col = (key: string, title: string) =>
     menu[key]?.length ? (
       <div>
@@ -34,7 +34,7 @@ export function Footer({ locale, t, menu, business, social, footer }: Props) {
     <footer className="bg-forest-950 text-white">
       <div className="container-x grid gap-12 py-16 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.4fr]">
         <div>
-          <Image src="/brand/logo-white.png" alt={pick(business, 'name', locale)} width={180} height={76} className="h-14 w-auto" />
+          <Image src={logo || '/brand/logo-white.png'} unoptimized={!!logo} alt={pick(business, 'name', locale)} width={180} height={76} className="h-14 w-auto" />
           <p className="mt-5 max-w-xs text-white/70">{pick(footer, 'about', locale)}</p>
           {socials.length ? (
             <ul className="mt-6 flex gap-2" aria-label={t.followUs}>

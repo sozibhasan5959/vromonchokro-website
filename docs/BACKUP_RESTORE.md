@@ -4,8 +4,9 @@ Two things hold the site's data:
 
 1. **The MySQL database:** all content, enquiries, settings, users (password hashes), menus and redirects.
 2. **The uploads folder** (`UPLOAD_DIR`): images uploaded through the admin. Images imported from the old site live in the repository under `public/seed/` and are restored with the code.
+3. **The private documents folder** (`PRIVATE_DIR`, default `private-documents` next to `UPLOAD_DIR`): passport copies and other papers guests upload on their booking page. The database only lists them; the files live here.
 
-Back up both. Treat every backup as confidential: it contains customer names and phone numbers.
+Back up all three. Treat every backup as confidential: it contains customer names, phone numbers and identity documents.
 
 ## Backing up
 
@@ -25,6 +26,7 @@ mysqldump --single-transaction --default-character-set=utf8mb4 -u "$DB_USER" -p 
 
 ```bash
 tar -czf uploads-$(date +%F).tar.gz -C "$(dirname "$UPLOAD_DIR")" "$(basename "$UPLOAD_DIR")"
+tar -czf private-docs-$(date +%F).tar.gz -C "$(dirname "$PRIVATE_DIR")" "$(basename "$PRIVATE_DIR")"
 ```
 
 Suggested routine: weekly download from the admin plus Hostinger's own backups, and a copy before every release that contains a migration.

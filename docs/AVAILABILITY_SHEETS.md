@@ -1,11 +1,11 @@
 # Room availability from partner Google Sheets
 
-Resorts and houseboats keep their bookings in Google Sheets. The website reads those sheets, shows guests which room is free on which day, lets them book and pay online without a staff member, and (if allowed) writes the paid booking back into the partner's sheet.
+Resorts and houseboats keep their bookings in Google Sheets. The website reads those sheets, shows guests which room is free on which day, lets them book and pay online without a staff member, and (optionally, with a Google service account) writes the paid booking back into the partner's sheet.
 
 ## How it works
 
 1. **Rooms.** In ERP > Room availability, open a property and add its rooms (or cabins). `Units` is how many identical rooms of that type exist. `Name in sheet` is how the resort writes it (several names: `Deluxe 1, Deluxe 2`; `Deluxe 3` also matches `Deluxe`).
-2. **Sheet.** Paste the partner's sheet link, pick the layout, press **Test** to see what would be read (rooms found, names that match no room, booked nights in the next 14 days), then **Save and sync**.
+2. **Sheet.** Paste the partner's sheet link (shared as "Anyone with the link > Viewer"), pick the layout, press **Test** to see what would be read (rooms found, names that match no room, booked nights in the next 14 days), then **Save and sync**.
 3. **Calendar.** A room-night is taken when the sheet marks it, when staff block it in the ERP, or when a website booking holds it. The ERP shows S (sheet), W (website) and M (manual) per day. Click a day (and a later day for a range) to block or free it.
 4. **Guests.** The resort/houseboat page shows a "Which rooms are free" box with the rooms, a two-month calendar and the total. **Book and pay** creates the booking and holds the room for **30 minutes**.
 5. **Payment.** Before sending the guest to SSLCommerz/EPS the server reads the sheet again. If the resort filled the room meanwhile, the guest is told and no money is taken. When money arrives (gateway, or a bKash payment staff verify), the server checks the sheet one more time, **confirms the booking automatically** and writes it into the sheet.
@@ -25,36 +25,51 @@ Resorts and houseboats keep their bookings in Google Sheets. The website reads t
 - In a booking list, rows whose status contains `cancel` or `বাতিল` are ignored. Check-out day is not a booked night.
 - Our own bookings in the sheet (cells/rows with our invoice number) are never counted twice.
 
-## What each resort must do
+## Easiest setup: share by link (no Google Cloud)
 
-- **Read only:** share the sheet with the service-account email shown in ERP > Room availability, as **Viewer**. (With only an API key, the sheet must be "Anyone with the link can view" instead.)
-- **Bookings written into their sheet:** share as **Editor**. If they will not give Editor access, choose "Add a row to a booking list" and point it at a sheet the agency owns, then tell the resort from there.
-- Keep room names the same as in the ERP, keep dates as real dates, and do not rename the tab without telling the agency.
+This is the default and needs nothing from Google Cloud, no JSON file and no environment variable.
 
-The agency's own Google login having "view access" is not enough: the server cannot use a person's login. It needs the sheet shared with the service account (or public view).
+1. The resort opens its sheet > **Share** > General access > **Anyone with the link** > **Viewer**.
+2. They open the tab that has the bookings and copy the link from the address bar (it ends in `#gid=...`, which tells us the tab).
+3. In ERP > Room availability > the property: add the rooms, paste the link, press **Test**, then **Save and sync**.
 
-## One-time Google setup (about 10 minutes)
+Limits of link mode:
+
+- **Read only.** The website cannot write paid bookings into the resort's sheet. The booking page and list show an amber **Tell the resort** badge; staff call or WhatsApp the resort, who mark the room themselves.
+- Anyone who has the link can read the sheet. Ask the resort to keep guest phone numbers out of that tab, or to use a separate tab/sheet for the website.
+- The sheet is read as plain text (CSV), so dates are read as typed. Day-first (`13/12/2026`) is assumed; a sheet typed month-first (`12/13/2026`) is detected automatically.
+
+## Optional: write bookings into the resort's sheet (service account)
+
+Only needed if the website should mark paid bookings in the resort's sheet by itself.
 
 1. Go to console.cloud.google.com, create a project (e.g. "vromonchokro-sheets").
 2. APIs & Services > Library > **Google Sheets API** > Enable.
 3. IAM & Admin > Service accounts > Create. No roles needed. Open it > Keys > Add key > JSON. A `.json` file downloads.
-4. Either:
-   - **Recommended on Hostinger:** add an environment variable `GOOGLE_SERVICE_ACCOUNT_JSON` with the whole file content (or its base64), then Redeploy; or
-   - paste the file content in ERP > Room availability > Connect Google (needs `PAYMENT_ENCRYPTION_KEY` to be set; the key is stored encrypted and never shown again).
-5. Copy the service-account email from the ERP and send it to each resort to share their sheet.
+4. ERP > Room availability > **Optional: write bookings into resort sheets** > paste the file content > Save. (Or set `GOOGLE_SERVICE_ACCOUNT_JSON` on Hostinger and Redeploy.)
+5. Each resort shares its sheet with the service-account email shown in the ERP as **Editor**. A sheet that is only shared by link still works for reading; only the writing is skipped.
+
+The key saved in the ERP is encrypted with `PAYMENT_ENCRYPTION_KEY` if it is set, otherwise with a key derived from the database login. **If you change the database password (or user/name) and do not set `PAYMENT_ENCRYPTION_KEY`, paste the Google JSON again.**
 
 Never commit the JSON key, paste it in chat, or put it in client code. If it leaks, delete the key in Google Cloud and create a new one.
 
+## What each resort must do
+
+- Keep room names the same as in the ERP, keep dates in one column/row, and do not delete or reorder tabs without telling the agency (the link points at a tab).
+- Our own bookings in the sheet (cells/rows with our invoice number) are never counted twice.
+
 ## Environment variables
+
+None are required for link mode.
 
 | Variable | Needed | What |
 |---|---|---|
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | Recommended | Service account key (JSON or base64). Overrides a key saved in the ERP. |
-| `GOOGLE_SHEETS_API_KEY` | Optional | Read-only alternative for public sheets. |
-| `PAYMENT_ENCRYPTION_KEY` | Already used for gateways | Also encrypts a Google key saved in the ERP. |
-| `CRON_SECRET` | Optional | 16+ random characters. Enables `GET /api/cron/stay-sync?key=...` for a Hostinger cron job (every 5-10 min). |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | Optional | Service account key (JSON or base64), for writing into sheets. Overrides a key saved in the ERP. |
+| `GOOGLE_SHEETS_API_KEY` | Optional | Not needed any more (link mode reads public sheets without it). |
+| `PAYMENT_ENCRYPTION_KEY` | Optional here | If set, encrypts a Google key saved in the ERP. |
+| `CRON_SECRET` | Optional | 16+ random characters. Enables `GET /api/cron/stay-sync?key=...` for a Hostinger cron job (every 5-10 min). Without it, sheets sync when someone opens a resort page or the ERP. |
 
-`SHEETS_API_BASE` and `GOOGLE_TOKEN_URL` exist only for automated tests (they point the app at a fake Google). Never set them on Hostinger.
+`SHEETS_API_BASE`, `GOOGLE_TOKEN_URL` and `SHEETS_PUBLIC_BASE` exist only for automated tests (they point the app at a fake Google). Never set them on Hostinger.
 
 ## Freshness and the double-booking window
 

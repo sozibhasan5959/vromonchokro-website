@@ -6,7 +6,7 @@ import type { RowDataPacket } from 'mysql2';
 import { expect, test } from './fixtures';
 import { db, STATE } from './db';
 import { books, serial, startMockSheets } from './mock-sheets';
-import { parseSheet, parseDate } from '../../src/lib/stay-parse';
+import { parseSheet, parseDate, dateOrder } from '../../src/lib/stay-parse';
 
 /**
  * Room availability from partner Google Sheets + instant booking.
@@ -34,6 +34,10 @@ test.describe('sheet parser', () => {
     expect(parseDate('13 ডিসেম্বর 2026')).toBe('2026-12-13');
     expect(parseDate('31/02/2026')).toBeNull();
     expect(parseDate('Deluxe')).toBeNull();
+    // A sheet typed month-first (12/13/2026) is detected from its dates.
+    expect(dateOrder([['12/13/2026'], ['12/14/2026']])).toBe('mdy');
+    expect(dateOrder([['13/12/2026'], ['01/02/2027']])).toBe('dmy');
+    expect(parseDate('12/13/2026', 'mdy')).toBe('2026-12-13');
   });
 
   test('three layouts, free words, numbered labels and unknown rooms', () => {
@@ -62,6 +66,7 @@ test.describe('sheet parser', () => {
 
 const SHEET_A = 'e2eSheetResortAAAAAAAAAA';
 const SHEET_B = 'e2eSheetBoatBBBBBBBBBBBB';
+const SHEET_C = 'e2eSheetLinkCCCCCCCCCCCC';
 const RESORT = 'tulip-garden-resort-sajek';
 const BOAT = 'water-inn-luxury-ac-houseboat';
 
@@ -333,5 +338,24 @@ test.describe.serial('room availability from Google Sheets', () => {
     await c3.end();
     expect(n.n).toBe(0);
     expect(await freeOf(BOAT, ids.deluxe, D(12))).toBe(0);
+  });
+
+  test('a sheet shared only by link is read without Google setup (tab from the link, month-first dates)', async () => {
+    const mdy = (d: string) => `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)}`;
+    const grid: string[][] = [['Date', 'Deluxe']];
+    for (let i = 0; i <= 40; i++) grid.push([mdy(D(i)), i === 20 ? 'Booked' : '']);
+    // Not shared with the service account (API 403) and not yet public.
+    books[SHEET_C] = { writable: false, apiDenied: true, public: false, tabs: { Notes: [['nothing here']], Calendar: grid } };
+    const link = `https://docs.google.com/spreadsheets/d/${SHEET_C}/edit#gid=1`;
+    const src = { action: 'source', spreadsheet: link, sheet_name: '', layout: 'dates_rows', header_row: 1, write_mode: 'none', sync_minutes: 10 };
+    const bad = await admin.post(`/api/erp/availability/${ids.boat}`, { data: { ...src, action: 'test' } });
+    expect(bad.ok()).toBeFalsy();
+    expect(JSON.stringify(await bad.json())).toContain('Anyone with the link');
+
+    books[SHEET_C].public = true; // Share > Anyone with the link > Viewer
+    const saved = await erp(`/api/erp/availability/${ids.boat}`, src);
+    expect(saved.sync.ok).toBe(true);
+    expect(await freeOf(BOAT, ids.deluxe, D(20))).toBe(0);
+    expect(await freeOf(BOAT, ids.deluxe, D(21))).toBe(1);
   });
 });

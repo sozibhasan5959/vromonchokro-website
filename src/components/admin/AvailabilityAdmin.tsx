@@ -52,11 +52,15 @@ export function GoogleConnection({ info, canEdit }: { info: Connection; canEdit:
       ) : info.mode === 'api_key' ? (
         <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-900">Connected with an API key{info.fromEnv ? ' (server environment)' : ''}: <b>read-only</b>, and only for sheets set to &quot;Anyone with the link can view&quot;. To write bookings into partner sheets, add a service account.</p>
       ) : (
-        <p className="rounded-lg bg-ember-50 p-4 text-sm text-ember-800">Google is not connected. The calendar still works with rooms, manual blocks and website bookings; partner sheets cannot be read until you connect.</p>
+        <div className="rounded-lg bg-forest-50 p-4 text-sm text-forest-900" data-testid="link-mode">
+          <p className="font-semibold">No Google setup needed to read availability.</p>
+          <p className="mt-2">Ask the resort to open their sheet and press <b>Share &gt; General access &gt; Anyone with the link &gt; Viewer</b>. Then open the property here and paste the sheet link (open the right tab first). That is all.</p>
+          <p className="mt-2 text-forest-800">Read-only: website bookings are not written into their sheet; the booking shows here and staff tell the resort. To write bookings automatically, connect a service account below (optional, one time).</p>
+        </div>
       )}
       {canEdit && !info.fromEnv ? (
         <details className="rounded-lg border border-ink-100 p-4">
-          <summary className="cursor-pointer text-sm font-semibold text-forest-900">{info.mode === 'none' ? 'Connect Google' : 'Change the Google connection'}</summary>
+          <summary className="cursor-pointer text-sm font-semibold text-forest-900">{info.mode === 'none' ? 'Optional: write bookings into resort sheets (service account)' : 'Change the Google connection'}</summary>
           {!info.encryption ? (
             <div className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-900" data-testid="key-status">
               {!info.keyPresent
@@ -278,7 +282,8 @@ function SheetSource({ source: s, url, canEdit, google }: { source: SourceRow | 
   let lc: Record<string, string> = {};
   try { lc = JSON.parse(s?.list_columns || '{}'); } catch { /* empty */ }
   const body = (form: HTMLFormElement) => Object.fromEntries(new FormData(form));
-  const sheetUrl = (id: string | null) => (id ? `https://docs.google.com/spreadsheets/d/${id}/edit` : '');
+  const sheetUrl = (id: string | null, gid?: string) => (id ? `https://docs.google.com/spreadsheets/d/${id}/edit${gid ? `#gid=${gid}` : ''}` : '');
+  const canWrite = google === 'service_account';
 
   return (
     <section className="rounded-xl border border-ink-100 bg-white p-5" data-testid="sheet-source">
@@ -289,12 +294,11 @@ function SheetSource({ source: s, url, canEdit, google }: { source: SourceRow | 
           <p className="mt-1 text-xs opacity-80">Checked {s.last_synced_at || 'never'} · last success {s.last_ok_at || 'never'} · every {s.sync_minutes} min while people browse{s.enabled ? '' : ' · PAUSED'}</p>
         </div>
       ) : <p className="mb-4 text-sm text-ink-700">No sheet connected. Without one, the calendar shows only manual blocks and website bookings.</p>}
-      {google === 'none' ? <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Connect Google first on the Room availability page.</p> : null}
       {canEdit ? (
         <form onSubmit={async (e) => { e.preventDefault(); const d = await run<{ sync: { ok: boolean; summary: string } | null }>('save', url, { method: 'POST', body: { action: 'source', ...body(e.currentTarget), enabled: (e.currentTarget.elements.namedItem('enabled') as HTMLInputElement).checked } }, (x) => x.sync ? (x.sync.ok ? `Saved. ${x.sync.summary}` : `Saved, but sync failed: ${x.sync.summary}`) : 'Saved'); if (d) setTest(null); }}>
           <div className="grid gap-4 sm:grid-cols-6">
-            <label className="sm:col-span-4"><Label hint="The resort shares it with the service account email (Viewer to read, Editor to write).">Sheet link</Label><input name="spreadsheet" className={inputCls} defaultValue={sheetUrl(s?.spreadsheet_id || null)} required placeholder="https://docs.google.com/spreadsheets/d/..." /></label>
-            <label className="sm:col-span-2"><Label hint="Empty = first tab">Tab name</Label><input name="sheet_name" className={inputCls} defaultValue={s?.sheet_name || ''} maxLength={120} /></label>
+            <label className="sm:col-span-4"><Label hint={canWrite ? 'Open the right tab, copy the link. The resort shares the sheet with the service account email, or as "Anyone with the link > Viewer".' : 'Open the right tab, copy the browser link. The resort sets Share > "Anyone with the link" > Viewer.'}>Sheet link</Label><input name="spreadsheet" className={inputCls} defaultValue={sheetUrl(s?.spreadsheet_id || null, lc._gid)} required placeholder="https://docs.google.com/spreadsheets/d/..." /></label>
+            <label className="sm:col-span-2"><Label hint={canWrite ? 'Empty = first tab' : 'Not needed: the link picks the tab'}>Tab name</Label><input name="sheet_name" className={inputCls} defaultValue={s?.sheet_name || ''} maxLength={120} /></label>
             <label className="sm:col-span-3"><Label>How the sheet is laid out</Label>
               <select name="layout" className={inputCls} value={layout} onChange={(e) => setLayout(e.target.value)}>
                 <option value="dates_rows">Dates down the side, one column per room</option>
@@ -313,11 +317,11 @@ function SheetSource({ source: s, url, canEdit, google }: { source: SourceRow | 
             ) : null}
             <label className="sm:col-span-3"><Label hint={layout === 'booking_list' ? 'Status values that count as booked. Empty = every row counts unless cancelled.' : 'Empty = any filled cell is booked.'}>Words that mean booked</Label><input name="booked_words" className={inputCls} defaultValue={s?.booked_words || ''} placeholder="booked, confirmed, বুকড" /></label>
             <label className="sm:col-span-3"><Label hint="Default: available, free, vacant, ফাঁকা, খালি, -">Words that mean free</Label><input name="free_words" className={inputCls} defaultValue={s?.free_words || ''} /></label>
-            <label className="sm:col-span-3"><Label hint="Needs a service account with Editor access.">When a guest pays online</Label>
+            <label className="sm:col-span-3"><Label hint={canWrite ? 'The resort must give the service account Editor access.' : 'Writing needs the optional service account (Room availability page).'}>When a guest pays online</Label>
               <select name="write_mode" className={inputCls} value={writeMode} onChange={(e) => setWriteMode(e.target.value)}>
                 <option value="none">Don&apos;t write to the sheet (staff tell the resort)</option>
-                <option value="mark_cell" disabled={layout === 'booking_list'}>Write the booking into the room&apos;s empty cells</option>
-                <option value="append_row">Add a row to a booking list</option>
+                <option value="mark_cell" disabled={layout === 'booking_list' || !canWrite}>Write the booking into the room&apos;s empty cells</option>
+                <option value="append_row" disabled={!canWrite}>Add a row to a booking list</option>
               </select></label>
             {writeMode === 'append_row' ? (
               <>
@@ -363,7 +367,8 @@ export function SheetRetry({ id, status }: { id: number; status: string }) {
   );
 }
 
-export function SheetBadge({ s }: { s: string }) {
+export function SheetBadge({ s, note }: { s: string; note?: string | null }) {
+  if (s === 'done' && note?.startsWith('Not written')) return <span className="inline-block whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Tell the resort</span>;
   const map: Record<string, [string, string]> = {
     none: ['Not yet', 'bg-sand-200 text-ink-700'], pending: ['Writing…', 'bg-river-100 text-river-800'], done: ['Done', 'bg-forest-100 text-forest-800'],
     failed: ['Write failed', 'bg-ember-50 text-ember-700'], conflict: ['CONFLICT', 'bg-ember-600 text-white'],

@@ -11,7 +11,7 @@
 export type Layout = 'dates_rows' | 'dates_cols' | 'booking_list';
 export type Cell = string | number | boolean | null | undefined;
 export type RoomLabel = { id: number; name_bn: string; name_en: string | null; sheet_label: string | null };
-export type ListColumns = { room?: string; check_in?: string; check_out?: string; status?: string };
+export type ListColumns = { room?: string; check_in?: string; check_out?: string; status?: string; _gid?: string };
 export type ParseConfig = {
   layout: Layout; header_row: number; list_columns?: ListColumns | null;
   booked_words?: string | null; free_words?: string | null;
@@ -48,8 +48,9 @@ function ymd(y: number, m: number, d: number): string | null {
   return dt.getUTCMonth() === m - 1 ? `${y}-${pad(m)}-${pad(d)}` : null;
 }
 
-/** A sheet cell → 'YYYY-MM-DD'. Real date cells arrive as serial numbers; typed dates are read day-first (13/12/2026). */
-export function parseDate(v: Cell): string | null {
+/** A sheet cell → 'YYYY-MM-DD'. Real date cells arrive as serial numbers; typed dates are read day-first (13/12/2026)
+ * unless `order` says the sheet writes month first (12/13/2026, a US-locale sheet). */
+export function parseDate(v: Cell, order: 'dmy' | 'mdy' = 'dmy'): string | null {
   if (typeof v === 'number') {
     if (v < 36000 || v > 80000) return null; // 1998..2119
     const dt = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
@@ -61,12 +62,25 @@ export function parseDate(v: Cell): string | null {
   let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   if (m) return ymd(+m[1], +m[2], +m[3]);
   m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b/);
-  if (m) return ymd(+m[3], +m[2], +m[1]);
+  if (m) return order === 'mdy' ? ymd(+m[3], +m[1], +m[2]) : ymd(+m[3], +m[2], +m[1]);
   m = s.match(/^(?:[a-z]+ )?(\d{1,2})[ -]([a-zঀ-৿]+)[ -](\d{2,4})\b/);
   if (m && MONTHS[m[2]] !== undefined) return ymd(+m[3], MONTHS[m[2]], +m[1]);
   m = s.match(/^(?:[a-z]+ )?([a-z]+) (\d{1,2}) (\d{4})\b/);
   if (m && MONTHS[m[1]] !== undefined) return ymd(+m[3], MONTHS[m[1]], +m[2]);
   return null;
+}
+
+/** Does this sheet write 12/13/2026 (month first) or 13/12/2026? Decided by any number above 12. Default day first. */
+export function dateOrder(values: Cell[][]): 'dmy' | 'mdy' {
+  let dmy = 0, mdy = 0, seen = 0;
+  for (const row of values) for (const c of row || []) {
+    if (typeof c !== 'string') continue;
+    const m = toAsciiDigits(c).trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}/);
+    if (!m) continue;
+    if (+m[1] > 12) dmy++; else if (+m[2] > 12) mdy++;
+    if (++seen > 2000) break;
+  }
+  return mdy > 0 && dmy === 0 ? 'mdy' : 'dmy';
 }
 
 export function addDays(day: string, n: number) {
@@ -111,7 +125,7 @@ function roomMatcher(rooms: RoomLabel[]) {
   };
 }
 
-const ALIASES: Record<keyof ListColumns | 'guest' | 'phone' | 'note', string[]> = {
+const ALIASES: Record<'room' | 'check_in' | 'check_out' | 'status' | 'guest' | 'phone' | 'note', string[]> = {
   room: ['room', 'room name', 'room no', 'room type', 'cabin', 'unit', 'রুম', 'কেবিন', 'রুম নং', 'কক্ষ'],
   check_in: ['check in', 'check-in', 'checkin', 'from', 'arrival', 'start', 'চেক ইন', 'চেক-ইন', 'আগমন', 'শুরু'],
   check_out: ['check out', 'check-out', 'checkout', 'to', 'departure', 'end', 'চেক আউট', 'চেক-আউট', 'প্রস্থান', 'শেষ'],
@@ -136,6 +150,8 @@ function findCol(header: Cell[], wanted: string | undefined, aliases: string[]):
 export function parseSheet(values: Cell[][], cfg: ParseConfig, rooms: RoomLabel[], from: string, to: string): ParseResult {
   const res: ParseResult = { blocks: [], unmatched: [], matched: {}, rows: 0, badDates: 0, grid: null, error: null };
   const match = roomMatcher(rooms);
+  const order = dateOrder(values);
+  const pd = (v: Cell) => parseDate(v, order);
   const h = Math.max(0, (cfg.header_row || 1) - 1);
   const header = values[h] || [];
   const unmatched = new Set<string>();
@@ -149,7 +165,7 @@ export function parseSheet(values: Cell[][], cfg: ParseConfig, rooms: RoomLabel[
     // The date column: whichever of the first three columns holds the most dates.
     let dateCol = 0, best = -1;
     for (let c = 0; c < 3; c++) {
-      const n = values.slice(h + 1, h + 40).filter((r) => parseDate(r?.[c]) !== null).length;
+      const n = values.slice(h + 1, h + 40).filter((r) => pd(r?.[c]) !== null).length;
       if (n > best) { best = n; dateCol = c; }
     }
     if (best <= 0) { res.error = 'No dates found in the first columns below the header row.'; return res; }
@@ -162,7 +178,7 @@ export function parseSheet(values: Cell[][], cfg: ParseConfig, rooms: RoomLabel[
     });
     const dates: Record<string, number> = {};
     for (let r = h + 1; r < values.length; r++) {
-      const day = parseDate(values[r]?.[dateCol]);
+      const day = pd(values[r]?.[dateCol]);
       if (!day) { if (values[r]?.some((x) => norm(x))) res.badDates++; continue; }
       res.rows++;
       if (!inRange(day)) continue;
@@ -172,7 +188,7 @@ export function parseSheet(values: Cell[][], cfg: ParseConfig, rooms: RoomLabel[
     res.grid = { layout: 'dates_rows', dates, rooms: roomCols };
   } else if (cfg.layout === 'dates_cols') {
     const dateCols: [number, string][] = [];
-    header.forEach((v, c) => { const d = parseDate(v); if (d) dateCols.push([c, d]); });
+    header.forEach((v, c) => { const d = pd(v); if (d) dateCols.push([c, d]); });
     if (!dateCols.length) { res.error = 'No dates found in the header row.'; return res; }
     const firstDateCol = dateCols[0][0];
     const roomRows: Record<string, number[]> = {};
@@ -206,7 +222,7 @@ export function parseSheet(values: Cell[][], cfg: ParseConfig, rooms: RoomLabel[
     for (let r = h + 1; r < values.length; r++) {
       const row = values[r] || [];
       if (!row.some((x) => norm(x))) continue;
-      const ci = parseDate(row[cols.check_in]);
+      const ci = pd(row[cols.check_in]);
       if (!ci) { res.badDates++; continue; }
       res.rows++;
       const id = match(row[cols.room]);
@@ -217,7 +233,7 @@ export function parseSheet(values: Cell[][], cfg: ParseConfig, rooms: RoomLabel[
         if (st && cancelWords.some((w) => st.includes(w))) continue;
         if (booked.length && !booked.some((w) => st.includes(w))) continue;
       }
-      let co = cols.check_out >= 0 ? parseDate(row[cols.check_out]) : null;
+      let co = cols.check_out >= 0 ? pd(row[cols.check_out]) : null;
       if (!co || co <= ci) co = addDays(ci, 1);
       const inv = row.map((x) => String(x ?? '')).join(' ');
       for (const d of nightsOf(ci, co)) if (inRange(d)) push(id, d, inv);

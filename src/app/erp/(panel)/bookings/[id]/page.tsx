@@ -127,7 +127,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
               <div data-testid="room-sheet">
                 <p className="text-sm text-ink-700">Instant room booking{room ? <>: <b>{room.name}</b> at <Link className="underline" href={`/erp/availability/${room.property_id}`}>{room.property}</Link></> : null}.</p>
                 {b.hold_expires_at && b.status === 'pending' ? <p className="mt-1 text-xs text-ink-500">Held for online payment until {fmtDate(b.hold_expires_at, true)}.</p> : null}
-                <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">Partner sheet: <SheetBadge s={b.sheet_status || 'none'} /></p>
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">Partner sheet: <SheetBadge s={b.sheet_status || 'none'} note={b.sheet_error} /></p>
                 {b.sheet_error ? <p className={`mt-2 rounded-md px-3 py-2 text-sm ${b.sheet_status === 'conflict' ? 'bg-ember-50 font-semibold text-ember-800' : 'bg-sand-100 text-ink-700'}`}>{b.sheet_error}</p> : null}
                 {b.sheet_status === 'conflict' ? <p className="mt-2 text-xs text-ink-700">The resort filled this room in their sheet before our booking was written. Call the resort: move the guest to another room/date or refund.</p> : null}
                 {canEdit ? <div className="mt-3"><SheetRetry id={id} status={b.sheet_status} /></div> : null}

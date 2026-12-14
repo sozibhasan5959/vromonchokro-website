@@ -6,7 +6,8 @@ import http from 'node:http';
  * Supports exactly the calls src/lib/server/google-sheets.ts makes.
  */
 type Cell = string | number | boolean;
-type Book = { tabs: Record<string, Cell[][]>; writable: boolean };
+/** public: readable by link (CSV export); apiDenied: not shared with the service account (API answers 403). */
+type Book = { tabs: Record<string, Cell[][]>; writable: boolean; public?: boolean; apiDenied?: boolean };
 export const books: Record<string, Book> = {};
 export const calls: { method: string; path: string }[] = [];
 
@@ -43,19 +44,30 @@ export function startMockSheets(port = 3999): Promise<http.Server> {
           if (assertion.split('.').length !== 3) return send(res, 400, { error: 'invalid_grant' });
           return send(res, 200, { access_token: 'mock-token', expires_in: 3600, token_type: 'Bearer' });
         }
+        const exp = url.pathname.match(/^\/spreadsheets\/d\/([^/]+)\/export$/);
+        if (exp) {
+          const b = books[decodeURIComponent(exp[1])];
+          if (!b?.public) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<html>Sign in</html>'); }
+          const tab = Object.values(b.tabs)[Number(url.searchParams.get('gid') || 0)];
+          if (!tab) { res.writeHead(400, { 'Content-Type': 'text/html' }); return res.end('bad gid'); }
+          const esc = (v: Cell) => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+          res.writeHead(200, { 'Content-Type': 'text/csv' });
+          return res.end(tab.map((r) => r.map(esc).join(',')).join('\n'));
+        }
         const authed = req.headers.authorization === 'Bearer mock-token' || url.searchParams.get('key');
         if (!authed) return send(res, 401, { error: { message: 'unauthenticated' } });
         const m = url.pathname.match(/^\/v4\/spreadsheets\/([^/]+)(?:\/values(?::(batchGet|batchUpdate)|\/(.+)))?$/);
         if (!m) return send(res, 404, { error: { message: 'not found' } });
         const book = books[decodeURIComponent(m[1])];
         if (!book) return send(res, 404, { error: { message: 'Requested entity was not found' } });
+        if (book.apiDenied) return send(res, 403, { error: { message: 'The caller does not have permission' } });
         const write = req.method === 'POST';
         if (write && (!book.writable || url.searchParams.get('key'))) return send(res, 403, { error: { message: 'The caller does not have permission' } });
         const body = raw ? JSON.parse(raw) : {};
         const formatted = url.searchParams.get('valueRenderOption') === 'FORMATTED_VALUE';
         const fmt = (v: Cell | undefined) => (v === undefined ? undefined : formatted ? String(v) : v);
 
-        if (!m[2] && !m[3]) return send(res, 200, { sheets: Object.keys(book.tabs).map((title) => ({ properties: { title } })) });
+        if (!m[2] && !m[3]) return send(res, 200, { sheets: Object.keys(book.tabs).map((title, i) => ({ properties: { title, sheetId: i } })) });
         if (m[2] === 'batchGet') {
           const ranges = url.searchParams.getAll('ranges');
           return send(res, 200, {

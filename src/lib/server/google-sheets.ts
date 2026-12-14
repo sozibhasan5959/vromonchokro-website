@@ -17,6 +17,7 @@ import { encryptionStatus, open, seal } from './secret-box';
 const API = () => (process.env.SHEETS_API_BASE || 'https://sheets.googleapis.com').replace(/\/$/, '');
 const TOKEN_URL = () => process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+const DOCS = () => (process.env.SHEETS_PUBLIC_BASE || 'https://docs.google.com').replace(/\/$/, '');
 
 type ServiceAccount = { client_email: string; private_key: string };
 type Creds = { kind: 'service_account'; sa: ServiceAccount } | { kind: 'api_key'; key: string };
@@ -128,14 +129,77 @@ export function spreadsheetIdFrom(input: string): string | null {
 
 const quoteTab = (t: string) => `'${t.replace(/'/g, "''")}'`;
 
+/** Tab names. Empty when there is no Google key (link-only sheets do not expose them). */
 export async function sheetTitles(spreadsheetId: string): Promise<string[]> {
+  if (!(await loadCreds())) return [];
   const j = await call(`/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties.title`);
   return (j.sheets || []).map((s: any) => String(s.properties?.title || '')).filter(Boolean);
 }
 
+/** The tab id in a sheet link: ...#gid=123 or ?gid=123. */
+export function gidFrom(input: string): string | null {
+  return String(input || '').match(/[#?&]gid=(\d{1,12})/)?.[1] ?? null;
+}
+
+/** Minimal RFC 4180 CSV parser (quoted fields, "" escapes, line breaks inside quotes). */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') q = false;
+      else cell += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+/**
+ * Read a tab of a sheet shared as "Anyone with the link can view": no Google Cloud setup at all.
+ * Values arrive as the sheet shows them (text), which the parser reads, dates included.
+ */
+export async function readPublicTab(spreadsheetId: string, gid?: string | null): Promise<{ tab: string; values: string[][] }> {
+  const res = await fetch(`${DOCS()}/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/export?format=csv&gid=${encodeURIComponent(gid || '0')}`, {
+    redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { Accept: 'text/csv' },
+  });
+  const type = res.headers.get('content-type') || '';
+  if (!res.ok || type.includes('text/html')) {
+    throw new SheetsError('Could not open the sheet by its link. In Google Sheets press Share > General access > "Anyone with the link" > Viewer, then paste the link again (open the right tab first, so the link ends with its gid).', res.status || 403);
+  }
+  return { tab: gid && gid !== '0' ? `tab gid ${gid}` : 'first tab', values: parseCsv(await res.text()) };
+}
+
 /** All values of a tab. Dates come back as serial numbers when the cells are real dates. */
-export async function readTab(spreadsheetId: string, tab?: string | null): Promise<{ tab: string; values: (string | number)[][] }> {
-  const name = tab || (await sheetTitles(spreadsheetId))[0];
+export async function readTab(spreadsheetId: string, tab?: string | null, opts: { gid?: string | null } = {}): Promise<{ tab: string; values: (string | number)[][] }> {
+  // No Google key at all: read by link.
+  if (!(await loadCreds())) return readPublicTab(spreadsheetId, opts.gid);
+  try {
+    return await readTabApi(spreadsheetId, tab, opts.gid);
+  } catch (e) {
+    // Not shared with our service account, but maybe shared by link.
+    if (e instanceof SheetsError && (e.status === 403 || e.status === 404)) {
+      try { return await readPublicTab(spreadsheetId, opts.gid); } catch { /* report the API error */ }
+    }
+    throw e;
+  }
+}
+
+async function readTabApi(spreadsheetId: string, tab?: string | null, gid?: string | null): Promise<{ tab: string; values: (string | number)[][] }> {
+  let name = tab;
+  if (!name) {
+    // No tab name typed: use the tab the pasted link points at, else the first tab.
+    const j = await call(`/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=sheets.properties(sheetId,title)`);
+    const tabs = (j.sheets || []).map((s: any) => ({ id: String(s.properties?.sheetId ?? ''), title: String(s.properties?.title || '') })).filter((t: { title: string }) => t.title);
+    name = (gid && tabs.find((t: { id: string }) => t.id === gid)?.title) || tabs[0]?.title;
+  }
   if (!name) throw new SheetsError('The spreadsheet has no tabs.');
   const j = await call(`/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(quoteTab(name))}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&majorDimension=ROWS`);
   return { tab: name, values: (j.values || []) as (string | number)[][] };

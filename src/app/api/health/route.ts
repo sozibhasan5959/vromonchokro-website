@@ -11,6 +11,8 @@ export async function GET() {
     DB_PASSWORD: !!process.env.DB_PASSWORD,
     DB_NAME: !!process.env.DB_NAME,
     SITE_URL: !!process.env.SITE_URL,
+    PAYMENT_ENCRYPTION_KEY: !!process.env.PAYMENT_ENCRYPTION_KEY,
+    GOOGLE_SERVICE_ACCOUNT_JSON: !!process.env.GOOGLE_SERVICE_ACCOUNT_JSON,
   };
   try {
     const [{ n: settings }] = await query<{ n: number }>('SELECT COUNT(*) n FROM settings');

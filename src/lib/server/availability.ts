@@ -3,7 +3,7 @@ import type { PoolConnection } from 'mysql2/promise';
 import { execute, query, queryOne, transaction } from '../db';
 import { dhakaToday } from '../dates';
 import { addDays, nightsOf, parseSheet, INVOICE_RE, type GridMap, type Layout, type ListColumns, type ParseResult } from '../stay-parse';
-import { a1, appendRow, readCells, readTab, sheetTitles, writeCells } from './google-sheets';
+import { a1, appendRow, connectionInfo, readCells, readTab, sheetTitles, writeCells } from './google-sheets';
 import { addBookingNote, createBooking, getBooking, resolveBookable, type Booking } from './bookings';
 import { HttpError } from './api';
 
@@ -52,7 +52,7 @@ export type SyncResult = { ok: boolean; summary: string; error?: string; unmatch
 
 /** Read and parse a source without saving anything (used by "Test" in the ERP and by sync). */
 export async function readSource(src: Pick<Source, 'spreadsheet_id' | 'sheet_name' | 'layout' | 'header_row' | 'list_columns' | 'booked_words' | 'free_words'>, rooms: Room[]) {
-  const { tab, values } = await readTab(src.spreadsheet_id, src.sheet_name);
+  const { tab, values } = await readTab(src.spreadsheet_id, src.sheet_name, { gid: listColumnsOf(src)._gid });
   const today = dhakaToday();
   const parsed = parseSheet(values, { ...src, list_columns: listColumnsOf(src) }, rooms, addDays(today, -1), addDays(today, HORIZON_DAYS));
   return { tab, values, parsed };
@@ -295,7 +295,11 @@ const roomLabel = (r: Room) => (r.sheet_label ? r.sheet_label.split(/[,\n]/)[0].
 async function writeBack(bookingId: number, room: Room, src: Source | null) {
   const b = (await getBooking(bookingId))!;
   if (!src || !src.enabled || src.write_mode === 'none') {
-    await execute("UPDATE bookings SET sheet_status = 'done', sheet_error = ? WHERE id = ?", ['Not written: write-back is off for this property', b.id]);
+    await execute("UPDATE bookings SET sheet_status = 'done', sheet_error = ? WHERE id = ?", ['Not written: write-back is off for this property. Tell the resort.', b.id]);
+    return;
+  }
+  if (!(await connectionInfo()).canWrite) {
+    await execute("UPDATE bookings SET sheet_status = 'done', sheet_error = ? WHERE id = ?", ['Not written: the sheet is read-only for the website (shared by link). Tell the resort.', b.id]);
     return;
   }
   const ci = String(b.check_in).slice(0, 10), co = String(b.check_out).slice(0, 10);
@@ -372,7 +376,7 @@ export async function releaseStay(bookingId: number) {
   if (!b?.room_id || b.sheet_status !== 'done') return;
   const room = await queryOne<Room>('SELECT * FROM property_rooms WHERE id = ?', [b.room_id]);
   const src = room ? await loadSource(room.property_id) : null;
-  if (!room || !src?.enabled || src.write_mode === 'none') return;
+  if (!room || !src?.enabled || src.write_mode === 'none' || !(await connectionInfo()).canWrite) return;
   try {
     if (src.write_mode === 'mark_cell') {
       const grid = gridOf(src);

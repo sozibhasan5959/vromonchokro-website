@@ -73,7 +73,7 @@ export default async function PropertyAvailability({ params, searchParams }: { p
                     <td className="py-2 pr-3"><Link className="font-mono font-semibold text-forest-800 underline" href={`/erp/bookings/${b.id}`}>{b.invoice_no}</Link></td>
                     <td className="pr-3">{b.name}</td><td className="pr-3">{b.room}</td><td className="whitespace-nowrap pr-3">{String(b.check_in).slice(5, 10)} → {String(b.check_out).slice(5, 10)}</td>
                     <td className="pr-3"><Badge value={b.status} /></td><td className="pr-3"><Badge value={b.payment_status} /></td>
-                    <td title={b.sheet_error || ''}><SheetBadge s={b.sheet_status} /></td>
+                    <td title={b.sheet_error || ''}><SheetBadge s={b.sheet_status} note={b.sheet_error} /></td>
                   </tr>
                 ))}
               </tbody>

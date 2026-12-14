@@ -6,7 +6,7 @@ import { cleanText } from '@/lib/server/sanitize';
 import { dhakaToday } from '@/lib/dates';
 import { addDays, nightsOf } from '@/lib/stay-parse';
 import { listRooms, readSource, syncProperty } from '@/lib/server/availability';
-import { sheetTitles, spreadsheetIdFrom, SheetsError } from '@/lib/server/google-sheets';
+import { gidFrom, sheetTitles, spreadsheetIdFrom, SheetsError } from '@/lib/server/google-sheets';
 
 const LAYOUTS = ['dates_rows', 'dates_cols', 'booking_list'] as const;
 const WRITE_MODES = ['none', 'mark_cell', 'append_row'] as const;
@@ -31,7 +31,8 @@ function sourceFrom(b: Record<string, any>) {
   const wsid = b.write_spreadsheet ? spreadsheetIdFrom(b.write_spreadsheet) : null;
   if (b.write_spreadsheet && !wsid) throw new HttpError(422, 'The "write to" sheet link is not a Google Sheet link');
   if (write_mode === 'mark_cell' && layout === 'booking_list') throw new HttpError(422, 'Mark-cell needs a date grid. For a booking list, use "add a row".');
-  const lc = { room: cleanText(b.col_room, 60), check_in: cleanText(b.col_check_in, 60), check_out: cleanText(b.col_check_out, 60), status: cleanText(b.col_status, 60) };
+  // _gid: which tab the pasted link points at (used when the sheet is read by its link).
+  const lc = { room: cleanText(b.col_room, 60), check_in: cleanText(b.col_check_in, 60), check_out: cleanText(b.col_check_out, 60), status: cleanText(b.col_status, 60), _gid: gidFrom(b.spreadsheet) || '' };
   return {
     enabled: b.enabled === false || b.enabled === 0 ? 0 : 1, spreadsheet_id: sid, sheet_name: cleanText(b.sheet_name, 120) || null, layout,
     header_row: num(b.header_row || 1, 1, 50, 'Header row')!, list_columns: JSON.stringify(Object.fromEntries(Object.entries(lc).filter(([, v]) => v))),
@@ -129,8 +130,9 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
           // Read the sheet with the settings in the form, without saving: shows what would be imported.
           const s = sourceFrom(b);
           const rooms = await listRooms(pid);
-          const tabs = await sheetTitles(s.spreadsheet_id);
-          if (s.sheet_name && !tabs.includes(s.sheet_name)) throw new HttpError(422, `No tab named "${s.sheet_name}". Tabs: ${tabs.join(', ')}`);
+          // Not shared with our Google account: the link read below may still work.
+          const tabs = await sheetTitles(s.spreadsheet_id).catch(() => [] as string[]);
+          if (s.sheet_name && tabs.length && !tabs.includes(s.sheet_name)) throw new HttpError(422, `No tab named "${s.sheet_name}". Tabs: ${tabs.join(', ')}`);
           const { tab, values, parsed } = await readSource(s, rooms);
           const today = dhakaToday();
           const next = parsed.blocks.filter((x) => x.day >= today && x.day <= addDays(today, 13));

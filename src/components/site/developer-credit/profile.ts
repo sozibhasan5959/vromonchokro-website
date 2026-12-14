@@ -1,0 +1,26 @@
+/** Sozib Hasan's developer profile, shown in the footer popup. Edit here to update every place it appears. */
+export const DEV = {
+  name: 'Sozib Hasan',
+  role: 'FOUNDER & DEVELOPER',
+  title: 'Full Stack Developer & Digital Solutions Expert',
+  location: 'Bangladesh',
+  photo: 'https://res.cloudinary.com/dbtqslvpd/image/upload/f_jpg,q_auto,w_320/v1795011090/IMG_3779_m6k9yf.heic',
+  intro: 'I build modern websites, intelligent AI-powered applications, custom software and scalable digital solutions that help businesses grow.',
+  stats: [['620+', 'Projects'], ['250+', 'Clients'], ['5Y 6M', 'Experience']],
+  skills: ['WordPress', 'WooCommerce', 'eCommerce', 'React.js', 'Next.js', 'Node.js', 'TypeScript', 'JavaScript', 'HTML5', 'CSS3', 'Tailwind CSS', 'PHP', 'MySQL', 'PostgreSQL', 'Supabase', 'Firebase', 'REST API', 'Git & GitHub', 'Vercel', 'Cloudinary'],
+  services: [
+    ['✦', 'AI Automation', 'AI agents & intelligent workflows'],
+    ['⌘', 'AI Website Development', 'AI-powered web solutions'],
+    ['▣', 'Custom Website Development', 'Business websites & eCommerce'],
+    ['◇', 'Custom Software Solutions', 'ERP, POS, CRM & business systems'],
+    ['↗', 'SaaS & Web Applications', 'Scalable cloud applications'],
+    ['◎', 'SEO & Digital Growth', 'Technical SEO & link building'],
+    ['▤', 'eCommerce Solutions', 'Online stores & integrations'],
+    ['✧', 'UI/UX & Web Design', 'Modern responsive interfaces'],
+  ],
+  phone: '+8801750585959',
+  email: 'sozibhasan5959@gmail.com',
+  whatsapp: 'https://wa.me/8801750585959',
+  facebook: 'https://www.facebook.com/share/1EAkoErhMY/?mibextid=wwXIfr',
+  portfolio: 'https://sozibhasan.com/',
+} as const;

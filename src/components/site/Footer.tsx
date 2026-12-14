@@ -5,6 +5,7 @@ import { FacebookIcon as Facebook, InstagramIcon as Instagram, YoutubeIcon as Yo
 import { digits, lp, pick, type Locale } from '@/lib/i18n';
 import type { Dict } from '@/lib/dictionary';
 import type { Row } from '@/lib/repos/content';
+import { DeveloperCredit } from './developer-credit/DeveloperCredit';
 
 type Props = { locale: Locale; t: Dict; menu: Record<string, Row[]>; business: Row; social: Row; footer: Row };
 
@@ -66,7 +67,11 @@ export function Footer({ locale, t, menu, business, social, footer }: Props) {
       </div>
       <div className="border-t border-white/10">
         <div className="container-x flex flex-col gap-3 py-6 text-sm text-white/60 md:flex-row md:items-center md:justify-between">
-          <p>© {digits(year, locale)} {pick(footer, 'copyright', locale)}</p>
+          <div className="flex flex-col items-center gap-2 text-center sm:flex-row sm:flex-wrap sm:text-left md:items-center">
+            <p>© {digits(year, locale)} {pick(footer, 'copyright', locale)}</p>
+            <span aria-hidden className="hidden text-white/25 sm:inline">|</span>
+            <DeveloperCredit />
+          </div>
           <ul className="flex gap-5">
             {(menu.footer_legal || []).map((m) => (
               <li key={m.id}><Link prefetch={false} href={lp(locale, m.url)} className="hover:text-white">{pick(m, 'label', locale)}</Link></li>

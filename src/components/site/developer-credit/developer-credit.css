@@ -1,0 +1,77 @@
+/* Sozib Hasan developer credit + profile popup. Scoped to .shdev so any site's CSS leaves it alone.
+   The same file is used by docs/reusable/developer-credit.html (plain HTML version for other sites). */
+.shdev{--sh-ink:#14241d;--sh-muted:#5f7067;--sh-green:#13704a;--sh-green-2:#1f9a62;--sh-line:#e3ebe6;--sh-soft:#f4f8f5;font-family:Inter,"Hind Siliguri",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;line-height:1.5}
+.shdev *,.shdev *::before,.shdev *::after{box-sizing:border-box}
+.shdev-trigger{display:inline-flex;align-items:center;gap:6px;margin:0;padding:4px 11px 4px 9px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(255,255,255,.05);color:inherit;font:inherit;font-size:.82rem;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.shdev-trigger:hover,.shdev-trigger:focus-visible{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff;outline:none}
+.shdev-trigger b{font-weight:700;color:#fff}
+.shdev-heart{color:#ef6b73;display:inline-block;animation:shdev-beat 2.4s ease-in-out infinite}
+@keyframes shdev-beat{0%,60%,100%{transform:scale(1)}30%{transform:scale(1.22)}}
+
+.shdev-dialog{width:min(100% - 20px,520px);max-height:min(92vh,880px);margin:auto;padding:0;border:0;border-radius:22px;background:#fff;color:var(--sh-ink);box-shadow:0 30px 100px rgba(5,20,14,.45);overflow:hidden;text-align:left}
+.shdev-dialog[open]{display:flex;flex-direction:column;animation:shdev-in .28s cubic-bezier(.2,.8,.2,1) both}
+.shdev-dialog::backdrop{background:rgba(6,16,12,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+@keyframes shdev-in{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+.shdev-scroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#b9d3c3 transparent}
+
+.shdev-head{position:relative;padding:22px 24px 52px;color:#fff;background:radial-gradient(120% 90% at 100% 0%,rgba(78,201,134,.32),transparent 55%),linear-gradient(125deg,#0c1d17 0%,#123a2b 55%,#13704a 100%);overflow:hidden}
+.shdev-head::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.09) 1px,transparent 1px);background-size:14px 14px;mask-image:linear-gradient(to left,#000,transparent 70%);-webkit-mask-image:linear-gradient(to left,#000,transparent 70%)}
+.shdev-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-right:44px}
+.shdev-brand{display:inline-flex;align-items:center;gap:9px;font-size:10px;font-weight:800;letter-spacing:1.4px;color:#dff3e7}
+.shdev-mono{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;border:1px solid rgba(190,235,207,.4);background:rgba(255,255,255,.08);font-size:11px;font-weight:800;color:#c4ecd3}
+.shdev-status{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;border:1px solid rgba(160,225,185,.3);background:rgba(255,255,255,.08);font-size:10px;font-weight:700;letter-spacing:.4px;color:#d9f4e3;white-space:nowrap}
+.shdev-dot{width:7px;height:7px;border-radius:50%;background:#6ee39a;box-shadow:0 0 0 0 rgba(110,227,154,.6);animation:shdev-ping 2s infinite}
+@keyframes shdev-ping{70%{box-shadow:0 0 0 7px rgba(110,227,154,0)}100%{box-shadow:0 0 0 0 rgba(110,227,154,0)}}
+.shdev-tag{position:relative;margin:22px 0 0;font-size:12px;font-weight:800;letter-spacing:2px}
+.shdev-tag small{display:block;margin-top:4px;font-size:9.5px;font-weight:600;letter-spacing:2.4px;color:#a9dcbd}
+.shdev-close{position:absolute;top:16px;right:16px;z-index:3;display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid rgba(255,255,255,.3);border-radius:50%;background:rgba(0,0,0,.25);color:#fff;font-size:20px;line-height:1;cursor:pointer;transition:background .2s,transform .2s}
+.shdev-close:hover,.shdev-close:focus-visible{background:rgba(0,0,0,.45);transform:rotate(90deg);outline:none}
+
+.shdev-body{padding:0 24px 22px}
+.shdev-id{position:relative;display:flex;align-items:flex-start;gap:16px}
+.shdev-avatar{position:relative;margin-top:-44px;flex:0 0 104px;width:104px;height:104px;padding:4px;border-radius:24px;background:linear-gradient(140deg,#7fe0a8,#13704a);box-shadow:0 12px 28px rgba(10,40,25,.25)}
+.shdev-avatar img,.shdev-avatar span{display:block;width:100%;height:100%;border-radius:20px;border:3px solid #fff;object-fit:cover;background:#eef4f0}
+.shdev-avatar span{display:grid;place-items:center;font-size:30px;font-weight:800;color:#fff;background:linear-gradient(135deg,#173d31,#1f9a62)}
+.shdev-verified{position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:3px solid #fff;background:#1f9a62;color:#fff;font-size:11px;font-weight:900}
+.shdev-who{min-width:0;padding-top:12px}
+.shdev-role{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:#e8f5ec;color:var(--sh-green);font-size:9.5px;font-weight:800;letter-spacing:.6px}
+.shdev-name{margin:6px 0 2px;font-size:25px;line-height:1.15;font-weight:800;letter-spacing:-.5px;color:var(--sh-ink)}
+.shdev-sub{margin:0;font-size:12px;color:var(--sh-muted)}
+.shdev-loc{margin-top:3px;font-size:11px;color:#7d8b83}
+
+.shdev-intro{margin:18px 0 0;padding:13px 15px;border-radius:12px;background:var(--sh-soft);border:1px solid var(--sh-line);color:#4b5d53;font-size:12.5px;line-height:1.7}
+.shdev-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.shdev-stat{padding:11px 10px;border-radius:12px;border:1px solid #d8ebdf;background:linear-gradient(180deg,#f3faf5,#fff);text-align:center}
+.shdev-stat strong{display:block;font-size:21px;line-height:1.2;font-weight:800;color:var(--sh-green)}
+.shdev-stat span{font-size:10.5px;color:#6c7b73}
+
+.shdev-h{display:flex;align-items:center;gap:8px;margin:22px 0 11px;font-size:10.5px;font-weight:800;letter-spacing:1.2px;color:#2a3d33}
+.shdev-h::before{content:"";width:3px;height:14px;border-radius:3px;background:var(--sh-green-2)}
+.shdev-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.shdev-chips li{padding:5px 9px;border-radius:7px;border:1px solid var(--sh-line);background:#f8faf8;font-size:10.5px;font-weight:600;color:#44574c}
+.shdev-services{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0;padding:0;list-style:none}
+.shdev-services li{display:flex;gap:9px;padding:10px;border-radius:11px;border:1px solid var(--sh-line);background:#fbfcfb;transition:border-color .2s,transform .2s}
+.shdev-services li:hover{border-color:#a9d6bb;transform:translateY(-1px)}
+.shdev-ico{flex:0 0 28px;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#e7f4ec;color:var(--sh-green);font-size:14px}
+.shdev-services b{display:block;font-size:11px;line-height:1.35;color:#21342a}
+.shdev-services small{display:block;margin-top:2px;font-size:9.5px;line-height:1.4;color:#77857d}
+
+.shdev-cta{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.shdev-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 10px;border-radius:10px;border:1px solid var(--sh-line);background:#f7faf8;color:#21342a;font-size:12px;font-weight:700;text-decoration:none;transition:background .2s,border-color .2s,color .2s}
+.shdev-btn:hover,.shdev-btn:focus-visible{border-color:var(--sh-green);color:var(--sh-green);outline:none}
+.shdev-btn svg{width:16px;height:16px;flex:none}
+.shdev-btn.wa{grid-column:1/-1;background:#13704a;border-color:#13704a;color:#fff}
+.shdev-btn.wa:hover,.shdev-btn.wa:focus-visible{background:#0e5a3b;color:#fff}
+.shdev-foot{display:flex;justify-content:space-between;gap:8px;margin-top:18px;padding-top:12px;border-top:1px solid var(--sh-line);font-size:10px;color:#97a39c}
+
+@media (max-width:480px){
+  .shdev-head{padding:18px 18px 54px}
+  .shdev-body{padding:0 16px 18px}
+  .shdev-avatar{flex-basis:88px;width:88px;height:88px;border-radius:20px}
+  .shdev-avatar img,.shdev-avatar span{border-radius:16px}
+  .shdev-name{font-size:21px}
+  .shdev-brand>span:last-child{display:none}
+  .shdev-stat strong{font-size:18px}
+  .shdev-services{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){.shdev-heart,.shdev-dot,.shdev-dialog[open]{animation:none}}

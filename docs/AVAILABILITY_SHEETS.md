@@ -19,6 +19,9 @@ Resorts and houseboats keep their bookings in Google Sheets. The website reads t
 | Dates down the side | Column A = dates, one column per room (header row = room names) | Writes `VC-2612-00012 Name (website)` into the first empty cell of that room for each night, or adds a row |
 | Dates across the top | Header row = dates, one row per room | Same as above |
 | Booking list | One row per booking: Room, Check-in, Check-out, optional Status | Adds a row in their columns (Room, dates, guest, phone, `Booked`, invoice number) |
+| Day by day (month tabs) | Per date a block: a header row (তারিখ, কেবিনের নাম, Booking Available, ...), the date on the first room row, one row per room with `Booked`/`Available` | Read only (staff tell the resort), or add rows to a separate agency sheet |
+
+**Day by day** is the format of the Padma houseboat sheet ("জলের গান"): one tab per month named like `December-26` or `January 27`. Every tab is read, so a new month's tab is picked up without touching the ERP. The month and year come from the tab name; the date cell gives only the day (`December 1`, or a date cell whose year was typed wrong). Rows without a room name (spare rows) are ignored. Columns are found by their header text (তারিখ/Date, কেবিন/রুম/Room, Booking/Status); type the exact header only if detection fails. In link mode the whole workbook is downloaded once as .xlsx.
 
 - Real date cells and typed dates both work: `13/12/2026` (day first), `2026-12-13`, `13 Dec 2026`, Bangla digits and month names.
 - A cell is **booked** when it is not empty, unless it says a "free" word (default: available, free, vacant, ফাঁকা, খালি, `-`). Set **Words that mean booked** if the resort writes notes in free cells.

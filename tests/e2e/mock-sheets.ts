@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { strToU8, zipSync } from 'fflate';
 
 /**
  * A tiny stand-in for the Google Sheets API (and Google's token endpoint) for E2E tests.
@@ -17,6 +18,33 @@ function parseRange(r: string): { tab: string; row: number | null; col: number |
   if (!m) throw new Error(`bad range ${r}`);
   const tab = (m[1] ?? m[2]).replace(/''/g, "'");
   return { tab, row: m[4] ? Number(m[4]) - 1 : null, col: m[3] ? colNum(m[3]) : null };
+}
+
+const xml = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const colName = (i: number) => { let c = '', n = i + 1; while (n > 0) { const r = (n - 1) % 26; c = String.fromCharCode(65 + r) + c; n = Math.floor((n - 1) / 26); } return c; };
+/** The book as Google's .xlsx export: shared strings, numbers as <v>, empty cells left out. */
+function toXlsx(b: Book): Uint8Array {
+  const strings: string[] = [];
+  const sid = (t: string) => { let i = strings.indexOf(t); if (i < 0) { i = strings.length; strings.push(t); } return i; };
+  const files: Record<string, Uint8Array> = {};
+  const titles = Object.keys(b.tabs);
+  titles.forEach((t, i) => {
+    const rows = b.tabs[t].map((row, r) => {
+      const cells = row.map((v, c) => {
+        if (v === '' || v === null || v === undefined) return '';
+        const ref = `${colName(c)}${r + 1}`;
+        if (typeof v === 'number') return `<c r="${ref}"><v>${v}</v></c>`;
+        if (typeof v === 'boolean') return `<c r="${ref}" t="b"><v>${v ? 1 : 0}</v></c>`;
+        return `<c r="${ref}" t="s"><v>${sid(v)}</v></c>`;
+      }).join('');
+      return cells ? `<row r="${r + 1}">${cells}</row>` : '';
+    }).join('');
+    files[`xl/worksheets/sheet${i + 1}.xml`] = strToU8(`<?xml version="1.0"?><worksheet><sheetData>${rows}</sheetData></worksheet>`);
+  });
+  files['xl/sharedStrings.xml'] = strToU8(`<?xml version="1.0"?><sst>${strings.map((t) => `<si><t xml:space="preserve">${xml(t)}</t></si>`).join('')}</sst>`);
+  files['xl/workbook.xml'] = strToU8(`<?xml version="1.0"?><workbook><sheets>${titles.map((t, i) => `<sheet name="${xml(t)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`);
+  files['xl/_rels/workbook.xml.rels'] = strToU8(`<?xml version="1.0"?><Relationships>${titles.map((_, i) => `<Relationship Id="rId${i + 1}" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`);
+  return zipSync(files);
 }
 
 export function serial(day: string) {
@@ -48,6 +76,10 @@ export function startMockSheets(port = 3999): Promise<http.Server> {
         if (exp) {
           const b = books[decodeURIComponent(exp[1])];
           if (!b?.public) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<html>Sign in</html>'); }
+          if (url.searchParams.get('format') === 'xlsx') {
+            res.writeHead(200, { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            return res.end(Buffer.from(toXlsx(b)));
+          }
           const tab = Object.values(b.tabs)[Number(url.searchParams.get('gid') || 0)];
           if (!tab) { res.writeHead(400, { 'Content-Type': 'text/html' }); return res.end('bad gid'); }
           const esc = (v: Cell) => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
@@ -73,7 +105,8 @@ export function startMockSheets(port = 3999): Promise<http.Server> {
           return send(res, 200, {
             valueRanges: ranges.map((r) => {
               const p = parseRange(r);
-              const v = p.row === null ? undefined : fmt(book.tabs[p.tab]?.[p.row]?.[p.col!]);
+              if (p.row === null) return { range: r, values: book.tabs[p.tab] || [] }; // a whole tab
+              const v = fmt(book.tabs[p.tab]?.[p.row]?.[p.col!]);
               return v === undefined || v === '' ? { range: r } : { range: r, values: [[v]] };
             }),
           });

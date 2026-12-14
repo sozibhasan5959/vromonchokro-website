@@ -6,7 +6,7 @@ import type { RowDataPacket } from 'mysql2';
 import { expect, test } from './fixtures';
 import { db, STATE } from './db';
 import { books, serial, startMockSheets } from './mock-sheets';
-import { parseSheet, parseDate, dateOrder } from '../../src/lib/stay-parse';
+import { parseSheet, parseDate, dateOrder, tabMonth } from '../../src/lib/stay-parse';
 
 /**
  * Room availability from partner Google Sheets + instant booking.
@@ -38,6 +38,12 @@ test.describe('sheet parser', () => {
     expect(dateOrder([['12/13/2026'], ['12/14/2026']])).toBe('mdy');
     expect(dateOrder([['13/12/2026'], ['01/02/2027']])).toBe('dmy');
     expect(parseDate('12/13/2026', 'mdy')).toBe('2026-12-13');
+    // Month tabs
+    expect(tabMonth('December-26')).toEqual({ y: 2026, m: 12 });
+    expect(tabMonth('January 27')).toEqual({ y: 2027, m: 1 });
+    expect(tabMonth('Feb 2027')).toEqual({ y: 2027, m: 2 });
+    expect(tabMonth('ডিসেম্বর ২০২৬')).toEqual({ y: 2026, m: 12 });
+    expect(tabMonth('Sheet1')).toBeNull();
   });
 
   test('three layouts, free words, numbered labels and unknown rooms', () => {
@@ -67,6 +73,7 @@ test.describe('sheet parser', () => {
 const SHEET_A = 'e2eSheetResortAAAAAAAAAA';
 const SHEET_B = 'e2eSheetBoatBBBBBBBBBBBB';
 const SHEET_C = 'e2eSheetLinkCCCCCCCCCCCC';
+const SHEET_D = 'e2eSheetDaysDDDDDDDDDDDD';
 const RESORT = 'tulip-garden-resort-sajek';
 const BOAT = 'water-inn-luxury-ac-houseboat';
 
@@ -357,5 +364,65 @@ test.describe.serial('room availability from Google Sheets', () => {
     expect(saved.sync.ok).toBe(true);
     expect(await freeOf(BOAT, ids.deluxe, D(20))).toBe(0);
     expect(await freeOf(BOAT, ids.deluxe, D(21))).toBe(1);
+  });
+
+  test('day-by-day sheet with month tabs (the houseboat format) is read from every tab', async () => {
+    const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const HEAD = ['তারিখ', 'কেবিনের নাম', 'Booking Available', 'গেস্ট সংখ্যা', 'গেস্টের নাম'];
+    // A tab like the partner's: a title row, then per day a header row, the date on the first room row, spare rows.
+    const monthTab = (ym: string, dateCell: (day: number) => string | number, booked: Record<number, string>) => {
+      const rows: (string | number)[][] = [['', '', '', '', 'জলের গান'], []];
+      const days = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate();
+      for (let d = 1; d <= days; d++) {
+        rows.push(HEAD);
+        rows.push([dateCell(d), 'একতারা', booked[d] === 'একতারা' ? 'Booked' : 'Available']);
+        rows.push(['', 'দোতারা', booked[d] === 'দোতারা' ? 'Booked' : 'Available', booked[d] === 'দোতারা' ? 3 : '', booked[d] === 'দোতারা' ? 'tahsin' : '']);
+        rows.push(['', '', 'Available'], []);
+      }
+      return rows;
+    };
+    const m1 = D(0).slice(0, 7);
+    const m2 = addDays(`${m1}-01`, 40).slice(0, 7);
+    const t1 = `${MONTH[+m1.slice(5, 7) - 1]}-${m1.slice(2, 4)}`; // "December-26": cells say "December \n1"
+    const t2 = `${MONTH[+m2.slice(5, 7) - 1]} ${m2.slice(2, 4)}`; // "January 27": real date cells with last year typed
+    const bookedDay1 = Number(D(0).slice(8, 10)); // today: always in the first tab
+    const b1: Record<number, string> = { [bookedDay1]: 'দোতারা' };
+    const tabs = {
+      [t1]: monthTab(m1, (d) => `${MONTH[+m1.slice(5, 7) - 1]} \n${d}`, b1),
+      [t2]: monthTab(m2, (d) => serial(`${+m2.slice(0, 4) - 1}${m2.slice(4)}-${String(d).padStart(2, '0')}`), { 1: 'একতারা' }),
+    };
+    books[SHEET_D] = { writable: false, apiDenied: true, public: true, tabs };
+
+    await erp(`/api/erp/availability/${ids.boat}`, { action: 'room', name_bn: 'একতারা', name_en: 'E2E Ektara', units: 1, price_per_night: 4000 });
+    await erp(`/api/erp/availability/${ids.boat}`, { action: 'room', name_bn: 'দোতারা', name_en: 'E2E Dotara', units: 1, price_per_night: 4000 });
+    const conn = await db();
+    const [rs] = await conn.query<RowDataPacket[]>("SELECT id, name_en FROM property_rooms WHERE name_en IN ('E2E Ektara', 'E2E Dotara')");
+    await conn.end();
+    const ek = rs.find((r) => r.name_en === 'E2E Ektara')!.id, dot = rs.find((r) => r.name_en === 'E2E Dotara')!.id;
+
+    // Mark-cell into the partner's sheet is refused for this layout.
+    const src = { action: 'source', spreadsheet: `https://docs.google.com/spreadsheets/d/${SHEET_D}/edit#gid=0`, layout: 'day_blocks', write_mode: 'none', sync_minutes: 10 };
+    const refused = await admin.post(`/api/erp/availability/${ids.boat}`, { data: { ...src, write_mode: 'mark_cell' } });
+    expect(refused.status()).toBe(422);
+
+    // Read by link (xlsx export, all tabs): not shared with the service account.
+    const test1 = await erp(`/api/erp/availability/${ids.boat}`, { ...src, action: 'test' });
+    expect(test1.error).toBeNull();
+    expect(test1.tabs).toEqual([t1, t2]);
+    expect(test1.matched.filter((m: { found: number }) => m.found).map((m: { name: string }) => m.name).sort()).toEqual(['E2E Dotara', 'E2E Ektara']);
+    expect(test1.unmatched).toEqual([]);
+    const saved = await erp(`/api/erp/availability/${ids.boat}`, src);
+    expect(saved.sync.ok).toBe(true);
+    expect(await freeOf(BOAT, dot, D(0))).toBe(0);
+    expect(await freeOf(BOAT, ek, D(0))).toBe(1);
+    expect(await freeOf(BOAT, ek, `${m2}-01`)).toBe(0); // tab name wins over the wrong year in the cell
+    expect(await freeOf(BOAT, ek, `${m2}-02`)).toBe(1);
+
+    // Same sheet through the service account (shared with it): read with the Sheets API instead.
+    books[SHEET_D].apiDenied = false;
+    books[SHEET_D].tabs[t1][2 + 5 * (bookedDay1 - 1) + 2][2] = 'Available'; // the resort freed the day
+    await erp(`/api/erp/availability/${ids.boat}`, { action: 'sync' });
+    expect(await freeOf(BOAT, dot, D(0))).toBe(1);
+    expect(await freeOf(BOAT, ek, `${m2}-01`)).toBe(0);
   });
 });

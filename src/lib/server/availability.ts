@@ -2,8 +2,8 @@ import 'server-only';
 import type { PoolConnection } from 'mysql2/promise';
 import { execute, query, queryOne, transaction } from '../db';
 import { dhakaToday } from '../dates';
-import { addDays, nightsOf, parseSheet, INVOICE_RE, type GridMap, type Layout, type ListColumns, type ParseResult } from '../stay-parse';
-import { a1, appendRow, connectionInfo, readCells, readTab, sheetTitles, writeCells } from './google-sheets';
+import { addDays, nightsOf, parseDayBlocks, parseSheet, INVOICE_RE, type GridMap, type Layout, type ListColumns, type ParseResult } from '../stay-parse';
+import { a1, appendRow, connectionInfo, readAllTabs, readCells, readTab, sheetTitles, writeCells } from './google-sheets';
 import { addBookingNote, createBooking, getBooking, resolveBookable, type Booking } from './bookings';
 import { HttpError } from './api';
 
@@ -42,6 +42,10 @@ export const loadSource = (propertyId: number) => queryOne<Source>('SELECT * FRO
 export function listColumnsOf(s: Pick<Source, 'list_columns'>): ListColumns {
   try { return JSON.parse(s.list_columns || '{}') || {}; } catch { return {}; }
 }
+/** The layout in use (newer layouts are kept in list_columns._layout; the database column says dates_rows). */
+export function layoutOf(s: Pick<Source, 'layout' | 'list_columns'>): Layout {
+  return listColumnsOf(s)._layout === 'day_blocks' ? 'day_blocks' : s.layout;
+}
 export function gridOf(s: Pick<Source, 'grid_map'> | null): (GridMap & { tab?: string }) | null {
   try { return s?.grid_map ? JSON.parse(s.grid_map) : null; } catch { return null; }
 }
@@ -52,10 +56,20 @@ export type SyncResult = { ok: boolean; summary: string; error?: string; unmatch
 
 /** Read and parse a source without saving anything (used by "Test" in the ERP and by sync). */
 export async function readSource(src: Pick<Source, 'spreadsheet_id' | 'sheet_name' | 'layout' | 'header_row' | 'list_columns' | 'booked_words' | 'free_words'>, rooms: Room[]) {
-  const { tab, values } = await readTab(src.spreadsheet_id, src.sheet_name, { gid: listColumnsOf(src)._gid });
+  const lc = listColumnsOf(src);
   const today = dhakaToday();
-  const parsed = parseSheet(values, { ...src, list_columns: listColumnsOf(src) }, rooms, addDays(today, -1), addDays(today, HORIZON_DAYS));
-  return { tab, values, parsed };
+  const from = addDays(today, -1), to = addDays(today, HORIZON_DAYS);
+  if (layoutOf(src) === 'day_blocks') {
+    // One tab per month: read them all, so a new month's tab is picked up without anyone touching the ERP.
+    const tabs = await readAllTabs(src.spreadsheet_id);
+    const parsed = parseDayBlocks(tabs, { ...src, layout: 'day_blocks', list_columns: lc }, rooms, from, to);
+    const used = parsed.grid?.layout === 'day_blocks' ? parsed.grid.tabs : [];
+    const tab = used.length ? `tabs ${used.join(', ')}` : `${tabs.length} tabs`;
+    return { tab, values: (tabs.find((t) => used.includes(t.title)) || tabs[0])?.values || [], parsed, tabs: tabs.map((t) => t.title) };
+  }
+  const { tab, values } = await readTab(src.spreadsheet_id, src.sheet_name, { gid: lc._gid });
+  const parsed = parseSheet(values, { ...src, list_columns: lc }, rooms, from, to);
+  return { tab, values, parsed, tabs: null as string[] | null };
 }
 
 const running = new Map<number, Promise<SyncResult>>();
@@ -306,8 +320,8 @@ async function writeBack(bookingId: number, room: Room, src: Source | null) {
   const tag = `${b.invoice_no} ${b.name} (website)`;
   if (src.write_mode === 'mark_cell') {
     let grid = gridOf(src);
-    if (!grid || grid.layout === 'booking_list') { await syncProperty(room.property_id); grid = gridOf(await loadSource(room.property_id)); }
-    if (!grid || grid.layout === 'booking_list' || !grid.tab) throw new Error('Mark-cell write-back needs a date grid sheet (dates in rows or columns).');
+    if (!grid || grid.layout === 'booking_list' || grid.layout === 'day_blocks') { await syncProperty(room.property_id); grid = gridOf(await loadSource(room.property_id)); }
+    if (!grid || grid.layout === 'booking_list' || grid.layout === 'day_blocks' || !grid.tab) throw new Error('Mark-cell write-back needs a date grid sheet (dates in rows or columns).');
     const slots = grid.rooms[String(room.id)] || [];
     if (!slots.length) throw new Error(`"${roomLabel(room)}" was not found in the sheet header.`);
     const cellOf = (day: string, k: number) => {
@@ -380,7 +394,7 @@ export async function releaseStay(bookingId: number) {
   try {
     if (src.write_mode === 'mark_cell') {
       const grid = gridOf(src);
-      if (!grid || grid.layout === 'booking_list' || !grid.tab) throw new Error('sheet layout changed');
+      if (!grid || grid.layout === 'booking_list' || grid.layout === 'day_blocks' || !grid.tab) throw new Error('sheet layout changed');
       const slots = grid.rooms[String(room.id)] || [];
       const ranges: string[] = [];
       for (const d of nightsOf(String(b.check_in).slice(0, 10), String(b.check_out).slice(0, 10))) {

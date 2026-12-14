@@ -8,7 +8,7 @@ import { addDays, nightsOf } from '@/lib/stay-parse';
 import { listRooms, readSource, syncProperty } from '@/lib/server/availability';
 import { gidFrom, sheetTitles, spreadsheetIdFrom, SheetsError } from '@/lib/server/google-sheets';
 
-const LAYOUTS = ['dates_rows', 'dates_cols', 'booking_list'] as const;
+const LAYOUTS = ['dates_rows', 'dates_cols', 'booking_list', 'day_blocks'] as const;
 const WRITE_MODES = ['none', 'mark_cell', 'append_row'] as const;
 const day = (v: unknown, label: string) => {
   const s = String(v || '');
@@ -31,10 +31,18 @@ function sourceFrom(b: Record<string, any>) {
   const wsid = b.write_spreadsheet ? spreadsheetIdFrom(b.write_spreadsheet) : null;
   if (b.write_spreadsheet && !wsid) throw new HttpError(422, 'The "write to" sheet link is not a Google Sheet link');
   if (write_mode === 'mark_cell' && layout === 'booking_list') throw new HttpError(422, 'Mark-cell needs a date grid. For a booking list, use "add a row".');
+  if (layout === 'day_blocks' && (write_mode === 'mark_cell' || (write_mode === 'append_row' && (!wsid || wsid === sid)))) {
+    throw new HttpError(422, 'A day-by-day sheet is read only. Choose "Don\'t write", or add rows to a separate sheet the agency owns.');
+  }
   // _gid: which tab the pasted link points at (used when the sheet is read by its link).
-  const lc = { room: cleanText(b.col_room, 60), check_in: cleanText(b.col_check_in, 60), check_out: cleanText(b.col_check_out, 60), status: cleanText(b.col_status, 60), _gid: gidFrom(b.spreadsheet) || '' };
+  // _layout: day_blocks is newer than the database column, which stores it as dates_rows.
+  const lc = {
+    room: cleanText(b.col_room, 60), check_in: cleanText(b.col_check_in, 60), check_out: cleanText(b.col_check_out, 60), status: cleanText(b.col_status, 60),
+    _gid: gidFrom(b.spreadsheet) || '', _layout: layout === 'day_blocks' ? 'day_blocks' : '',
+  };
   return {
-    enabled: b.enabled === false || b.enabled === 0 ? 0 : 1, spreadsheet_id: sid, sheet_name: cleanText(b.sheet_name, 120) || null, layout,
+    enabled: b.enabled === false || b.enabled === 0 ? 0 : 1, spreadsheet_id: sid, sheet_name: layout === 'day_blocks' ? null : cleanText(b.sheet_name, 120) || null,
+    layout: (layout === 'day_blocks' ? 'dates_rows' : layout) as Exclude<(typeof LAYOUTS)[number], 'day_blocks'>,
     header_row: num(b.header_row || 1, 1, 50, 'Header row')!, list_columns: JSON.stringify(Object.fromEntries(Object.entries(lc).filter(([, v]) => v))),
     booked_words: cleanText(b.booked_words, 255) || null, free_words: cleanText(b.free_words, 255) || null, write_mode,
     write_spreadsheet_id: wsid, write_sheet_name: cleanText(b.write_sheet_name, 120) || null, sync_minutes: num(b.sync_minutes || 10, 2, 1440, 'Sync interval')!,
@@ -131,9 +139,10 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
           const s = sourceFrom(b);
           const rooms = await listRooms(pid);
           // Not shared with our Google account: the link read below may still work.
-          const tabs = await sheetTitles(s.spreadsheet_id).catch(() => [] as string[]);
+          let tabs = b.layout === 'day_blocks' ? [] : await sheetTitles(s.spreadsheet_id).catch(() => [] as string[]);
           if (s.sheet_name && tabs.length && !tabs.includes(s.sheet_name)) throw new HttpError(422, `No tab named "${s.sheet_name}". Tabs: ${tabs.join(', ')}`);
-          const { tab, values, parsed } = await readSource(s, rooms);
+          const { tab, values, parsed, tabs: allTabs } = await readSource(s, rooms);
+          if (allTabs) tabs = allTabs;
           const today = dhakaToday();
           const next = parsed.blocks.filter((x) => x.day >= today && x.day <= addDays(today, 13));
           return json({

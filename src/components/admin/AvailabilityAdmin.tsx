@@ -277,10 +277,11 @@ type TestResult = {
 function SheetSource({ source: s, url, canEdit, google }: { source: SourceRow | null; url: string; canEdit: boolean; google: Connection['mode'] }) {
   const { busy, run } = useRun();
   const [test, setTest] = useState<TestResult | null>(null);
-  const [layout, setLayout] = useState(s?.layout || 'dates_rows');
-  const [writeMode, setWriteMode] = useState(s?.write_mode || 'none');
   let lc: Record<string, string> = {};
   try { lc = JSON.parse(s?.list_columns || '{}'); } catch { /* empty */ }
+  const [layout, setLayout] = useState<string>(lc._layout === 'day_blocks' ? 'day_blocks' : s?.layout || 'dates_rows');
+  const [writeMode, setWriteMode] = useState(s?.write_mode || 'none');
+  const blocks = layout === 'day_blocks';
   const body = (form: HTMLFormElement) => Object.fromEntries(new FormData(form));
   const sheetUrl = (id: string | null, gid?: string) => (id ? `https://docs.google.com/spreadsheets/d/${id}/edit${gid ? `#gid=${gid}` : ''}` : '');
   const canWrite = google === 'service_account';
@@ -298,14 +299,17 @@ function SheetSource({ source: s, url, canEdit, google }: { source: SourceRow | 
         <form onSubmit={async (e) => { e.preventDefault(); const d = await run<{ sync: { ok: boolean; summary: string } | null }>('save', url, { method: 'POST', body: { action: 'source', ...body(e.currentTarget), enabled: (e.currentTarget.elements.namedItem('enabled') as HTMLInputElement).checked } }, (x) => x.sync ? (x.sync.ok ? `Saved. ${x.sync.summary}` : `Saved, but sync failed: ${x.sync.summary}`) : 'Saved'); if (d) setTest(null); }}>
           <div className="grid gap-4 sm:grid-cols-6">
             <label className="sm:col-span-4"><Label hint={canWrite ? 'Open the right tab, copy the link. The resort shares the sheet with the service account email, or as "Anyone with the link > Viewer".' : 'Open the right tab, copy the browser link. The resort sets Share > "Anyone with the link" > Viewer.'}>Sheet link</Label><input name="spreadsheet" className={inputCls} defaultValue={sheetUrl(s?.spreadsheet_id || null, lc._gid)} required placeholder="https://docs.google.com/spreadsheets/d/..." /></label>
-            <label className="sm:col-span-2"><Label hint={canWrite ? 'Empty = first tab' : 'Not needed: the link picks the tab'}>Tab name</Label><input name="sheet_name" className={inputCls} defaultValue={s?.sheet_name || ''} maxLength={120} /></label>
+            {blocks ? <p className="self-end pb-2 text-xs text-ink-500 sm:col-span-2">Every tab is read (one tab per month), so new months appear by themselves.</p>
+              : <label className="sm:col-span-2"><Label hint={canWrite ? 'Empty = first tab' : 'Not needed: the link picks the tab'}>Tab name</Label><input name="sheet_name" className={inputCls} defaultValue={s?.sheet_name || ''} maxLength={120} /></label>}
             <label className="sm:col-span-3"><Label>How the sheet is laid out</Label>
               <select name="layout" className={inputCls} value={layout} onChange={(e) => setLayout(e.target.value)}>
                 <option value="dates_rows">Dates down the side, one column per room</option>
                 <option value="dates_cols">Dates across the top, one row per room</option>
                 <option value="booking_list">A list of bookings (room, check-in, check-out)</option>
+                <option value="day_blocks">Day by day: a block per date, month tabs</option>
               </select></label>
-            <label className="sm:col-span-1"><Label>Header row</Label><input name="header_row" type="number" min={1} max={50} className={inputCls} defaultValue={s?.header_row ?? 1} /></label>
+            {blocks ? <p className="self-end pb-2 text-xs text-ink-500 sm:col-span-1">Header rows are found by themselves.</p>
+              : <label className="sm:col-span-1"><Label>Header row</Label><input name="header_row" type="number" min={1} max={50} className={inputCls} defaultValue={s?.header_row ?? 1} /></label>}
             <label className="sm:col-span-2"><Label>Re-check every (minutes)</Label><input name="sync_minutes" type="number" min={2} max={1440} className={inputCls} defaultValue={s?.sync_minutes ?? 10} /></label>
             {layout === 'booking_list' ? (
               <>
@@ -315,12 +319,19 @@ function SheetSource({ source: s, url, canEdit, google }: { source: SourceRow | 
                 ))}
               </>
             ) : null}
-            <label className="sm:col-span-3"><Label hint={layout === 'booking_list' ? 'Status values that count as booked. Empty = every row counts unless cancelled.' : 'Empty = any filled cell is booked.'}>Words that mean booked</Label><input name="booked_words" className={inputCls} defaultValue={s?.booked_words || ''} placeholder="booked, confirmed, বুকড" /></label>
+            {blocks ? (
+              <div className="text-sm text-ink-700 sm:col-span-6">Columns are detected from the header (তারিখ / Date, কেবিন / Room, Booking / Status). Only if detection fails, type the exact header text:
+                {(['check_in', 'room', 'status'] as const).map((k) => (
+                  <label key={k} className="mt-2 inline-block w-full pr-2 align-top sm:w-1/3"><Label>{k === 'check_in' ? 'Date' : k === 'room' ? 'Room' : 'Status'} column header</Label><input name={`col_${k}`} className={inputCls} defaultValue={lc[k] || ''} maxLength={60} /></label>
+                ))}
+              </div>
+            ) : null}
+            <label className="sm:col-span-3"><Label hint={layout === 'booking_list' ? 'Status values that count as booked. Empty = every row counts unless cancelled.' : blocks ? 'Empty = any status except Available/free words is booked.' : 'Empty = any filled cell is booked.'}>Words that mean booked</Label><input name="booked_words" className={inputCls} defaultValue={s?.booked_words || ''} placeholder="booked, confirmed, বুকড" /></label>
             <label className="sm:col-span-3"><Label hint="Default: available, free, vacant, ফাঁকা, খালি, -">Words that mean free</Label><input name="free_words" className={inputCls} defaultValue={s?.free_words || ''} /></label>
-            <label className="sm:col-span-3"><Label hint={canWrite ? 'The resort must give the service account Editor access.' : 'Writing needs the optional service account (Room availability page).'}>When a guest pays online</Label>
+            <label className="sm:col-span-3"><Label hint={blocks ? 'This layout is read only: staff tell the resort (or add rows to a separate agency sheet).' : canWrite ? 'The resort must give the service account Editor access.' : 'Writing needs the optional service account (Room availability page).'}>When a guest pays online</Label>
               <select name="write_mode" className={inputCls} value={writeMode} onChange={(e) => setWriteMode(e.target.value)}>
                 <option value="none">Don&apos;t write to the sheet (staff tell the resort)</option>
-                <option value="mark_cell" disabled={layout === 'booking_list' || !canWrite}>Write the booking into the room&apos;s empty cells</option>
+                <option value="mark_cell" disabled={layout === 'booking_list' || blocks || !canWrite}>Write the booking into the room&apos;s empty cells</option>
                 <option value="append_row" disabled={!canWrite}>Add a row to a booking list</option>
               </select></label>
             {writeMode === 'append_row' ? (

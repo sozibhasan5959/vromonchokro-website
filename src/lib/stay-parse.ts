@@ -6,12 +6,15 @@
  *  - dates_rows:   one row per date, one column per room (header row holds the room names)
  *  - dates_cols:   one column per date (header row holds the dates), one row per room
  *  - booking_list: one row per booking with room, check-in, check-out (and optional status) columns
+ *  - day_blocks:   a block of rows per day: the date on the block's first row, one row per room, a status column
+ *                  ("Booked" / "Available"); usually one tab per month ("December-26"), all tabs are read
  */
 
-export type Layout = 'dates_rows' | 'dates_cols' | 'booking_list';
+export type Layout = 'dates_rows' | 'dates_cols' | 'booking_list' | 'day_blocks';
 export type Cell = string | number | boolean | null | undefined;
 export type RoomLabel = { id: number; name_bn: string; name_en: string | null; sheet_label: string | null };
-export type ListColumns = { room?: string; check_in?: string; check_out?: string; status?: string; _gid?: string };
+/** `_gid`: the tab a pasted link points at. `_layout`: layouts newer than the database column (stored there as dates_rows). */
+export type ListColumns = { room?: string; check_in?: string; check_out?: string; status?: string; _gid?: string; _layout?: 'day_blocks' };
 export type ParseConfig = {
   layout: Layout; header_row: number; list_columns?: ListColumns | null;
   booked_words?: string | null; free_words?: string | null;
@@ -19,7 +22,8 @@ export type ParseConfig = {
 /** Where things sit in the sheet, so a booking can be written back into the right cells. */
 export type GridMap =
   | { layout: 'dates_rows' | 'dates_cols'; dates: Record<string, number>; rooms: Record<string, number[]> }
-  | { layout: 'booking_list'; header: number; width: number; cols: Partial<Record<'room' | 'check_in' | 'check_out' | 'status' | 'guest' | 'phone' | 'note', number>> };
+  | { layout: 'booking_list'; header: number; width: number; cols: Partial<Record<'room' | 'check_in' | 'check_out' | 'status' | 'guest' | 'phone' | 'note', number>> }
+  | { layout: 'day_blocks'; tabs: string[] };
 export type SheetBlock = { roomId: number; day: string; invoice: string | null };
 export type ParseResult = {
   blocks: SheetBlock[]; unmatched: string[]; matched: Record<number, number>; rows: number; badDates: number;
@@ -243,5 +247,101 @@ export function parseSheet(values: Cell[][], cfg: ParseConfig, rooms: RoomLabel[
     res.grid = { layout: 'booking_list', header: h, width: Math.max(header.length, 1), cols: g };
   }
   res.unmatched = [...unmatched].slice(0, 40);
+  return res;
+}
+
+/* ───────────── day blocks (one block of rows per day, one tab per month) ───────────── */
+
+export type SheetTab = { title: string; values: Cell[][] };
+
+/** "December-26", "January 27", "Dec 2026", "ডিসেম্বর ২০২৬" → the month that tab holds. */
+export function tabMonth(title: string): { y: number; m: number } | null {
+  const s = norm(title).replace(/[-_.,/'’]+/g, ' ');
+  for (const m of s.matchAll(/([a-zঀ-৿]+) ?(\d{4}|\d{2})(?!\d)/g)) {
+    const mon = MONTHS[m[1]];
+    if (mon !== undefined) { const y = +m[2] < 100 ? 2000 + +m[2] : +m[2]; if (y >= 2000 && y <= 2100) return { y, m: mon }; }
+  }
+  return null;
+}
+
+const DB_ALIASES = {
+  date: ['তারিখ', 'date', 'day', 'দিন'],
+  room: ['কেবিন', 'রুম', 'কক্ষ', 'room', 'cabin', 'unit'],
+  status: ['status', 'booking', 'available', 'অবস্থা', 'বুকিং', 'স্ট্যাটাস'],
+};
+const hasAny = (v: Cell, list: string[]) => { const t = norm(v); return !!t && list.some((a) => t.includes(a)); };
+
+/**
+ * Day blocks. Each tab: header rows ("তারিখ | কেবিনের নাম | Booking Available | ...") may repeat before every day.
+ * A tab named after a month fixes the month and year (the cell gives only the day: "December \n1", or a date cell
+ * whose year was typed wrong); otherwise the date cell must be a full date or "December 1" (year guessed from `from`).
+ */
+export function parseDayBlocks(tabs: SheetTab[], cfg: ParseConfig, rooms: RoomLabel[], from: string, to: string): ParseResult {
+  const res: ParseResult = { blocks: [], unmatched: [], matched: {}, rows: 0, badDates: 0, grid: null, error: null };
+  const match = roomMatcher(rooms);
+  const lc = cfg.list_columns || {};
+  const unmatched = new Set<string>();
+  const done = new Set<string>();
+  const used: string[] = [];
+  const fromYear = +from.slice(0, 4);
+  const dayOf = (v: Cell, ctx: { y: number; m: number } | null): string | null => {
+    if (v === null || v === undefined || norm(v) === '') return null;
+    if (ctx) {
+      let d: number | null = null;
+      const full = parseDate(v);
+      if (full) d = +full.slice(8, 10);
+      else if (typeof v === 'number' && v >= 1 && v <= 31) d = Math.floor(v);
+      else if (typeof v === 'string') { const nums = toAsciiDigits(v).match(/\d{1,2}(?!\d)/g); if (nums) d = +nums[nums.length - 1]; }
+      return d ? ymd(ctx.y, ctx.m, d) : null;
+    }
+    const full = parseDate(v);
+    if (full) return full;
+    const t = norm(v);
+    const m = t.match(/([a-zঀ-৿]+) ?(\d{1,2})(?!\d)/) || t.match(/(\d{1,2}) ?([a-zঀ-৿]+)/);
+    if (!m) return null;
+    const [mon, d] = MONTHS[m[1]] !== undefined ? [MONTHS[m[1]], +m[2]] : [MONTHS[m[2]], +m[1]];
+    if (mon === undefined) return null;
+    let day = ymd(fromYear, mon, d);
+    if (day && day < addDays(from, -60)) day = ymd(fromYear + 1, mon, d);
+    return day;
+  };
+
+  for (const tab of tabs) {
+    const ctx = tabMonth(tab.title);
+    let cols: { date: number; room: number; status: number } | null = null;
+    let cur: string | null = null;
+    let tabRows = 0;
+    for (const row of tab.values) {
+      if (!row || !row.some((x) => norm(x))) continue;
+      const di = row.findIndex((c) => (lc.check_in ? norm(c) === norm(lc.check_in) : hasAny(c, DB_ALIASES.date)));
+      const ri = row.findIndex((c) => (lc.room ? norm(c) === norm(lc.room) : hasAny(c, DB_ALIASES.room)));
+      if (di >= 0 && ri >= 0 && di !== ri) {
+        const si = row.findIndex((c, i) => i !== di && i !== ri && (lc.status ? norm(c) === norm(lc.status) : hasAny(c, DB_ALIASES.status)));
+        cols = si >= 0 ? { date: di, room: ri, status: si } : null;
+        continue;
+      }
+      if (!cols) continue;
+      if (norm(row[cols.date])) {
+        cur = dayOf(row[cols.date], ctx);
+        if (!cur) res.badDates++;
+      }
+      const label = row[cols.room];
+      if (!norm(label) || !cur) continue;
+      res.rows++; tabRows++;
+      const id = match(label);
+      if (id === null) { unmatched.add(String(label).trim()); continue; }
+      res.matched[id] = (res.matched[id] || 0) + 1;
+      const key = `${id}|${cur}|${norm(label)}`;
+      if (done.has(key)) continue;
+      done.add(key);
+      if (cur < from || cur > to) continue;
+      const inv = row.map((x) => String(x ?? '')).join(' ').match(INVOICE_RE)?.[0] ?? null;
+      if (cellBooked(row[cols.status], cfg) || inv) res.blocks.push({ roomId: id, day: cur, invoice: inv });
+    }
+    if (tabRows) used.push(tab.title);
+  }
+  if (!used.length) res.error = 'No day blocks found. Each tab needs a header row with a date column (তারিখ / Date), a room column (কেবিন / Room) and a status column (Booking / Status).';
+  res.unmatched = [...unmatched].slice(0, 40);
+  res.grid = { layout: 'day_blocks', tabs: used };
   return res;
 }

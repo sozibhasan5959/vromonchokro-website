@@ -2,6 +2,7 @@ import 'server-only';
 import crypto from 'node:crypto';
 import { execute, queryOne } from '../db';
 import { encryptionStatus, open, seal } from './secret-box';
+import { readXlsx, type XlsxTab } from '../xlsx-read';
 
 /**
  * Minimal Google Sheets client (REST, no SDK).
@@ -175,6 +176,35 @@ export async function readPublicTab(spreadsheetId: string, gid?: string | null):
     throw new SheetsError('Could not open the sheet by its link. In Google Sheets press Share > General access > "Anyone with the link" > Viewer, then paste the link again (open the right tab first, so the link ends with its gid).', res.status || 403);
   }
   return { tab: gid && gid !== '0' ? `tab gid ${gid}` : 'first tab', values: parseCsv(await res.text()) };
+}
+
+/** Every tab of a sheet shared by link: Google's .xlsx export (one download, real dates as serial numbers). */
+export async function readPublicWorkbook(spreadsheetId: string): Promise<XlsxTab[]> {
+  const res = await fetch(`${DOCS()}/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/export?format=xlsx`, { redirect: 'follow', signal: AbortSignal.timeout(30000) });
+  const type = res.headers.get('content-type') || '';
+  if (!res.ok || type.includes('text/html')) {
+    throw new SheetsError('Could not open the sheet by its link. In Google Sheets press Share > General access > "Anyone with the link" > Viewer, then paste the link again.', res.status || 403);
+  }
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (buf.length > 25 * 1024 * 1024) throw new SheetsError('The sheet is too large to read (over 25 MB).');
+  try { return readXlsx(buf); } catch { throw new SheetsError('Google sent a file that could not be read as a spreadsheet. Try again in a minute.'); }
+}
+
+/** Every tab (title + values). Service account first; a sheet not shared with it is read by link. */
+export async function readAllTabs(spreadsheetId: string): Promise<{ title: string; values: (string | number | boolean | null)[][] }[]> {
+  if (!(await loadCreds())) return readPublicWorkbook(spreadsheetId);
+  try {
+    const titles = (await sheetTitles(spreadsheetId)).slice(0, 60);
+    if (!titles.length) return [];
+    const q = titles.map((t) => `ranges=${encodeURIComponent(quoteTab(t))}`).join('&');
+    const j = await call(`/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values:batchGet?${q}&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&majorDimension=ROWS`);
+    return titles.map((title, i) => ({ title, values: (j.valueRanges?.[i]?.values || []) as (string | number)[][] }));
+  } catch (e) {
+    if (e instanceof SheetsError && (e.status === 403 || e.status === 404)) {
+      try { return await readPublicWorkbook(spreadsheetId); } catch { /* report the API error */ }
+    }
+    throw e;
+  }
 }
 
 /** All values of a tab. Dates come back as serial numbers when the cells are real dates. */

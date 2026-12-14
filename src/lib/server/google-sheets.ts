@@ -1,7 +1,7 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { execute, queryOne } from '../db';
-import { encryptionReady, open, seal } from './secret-box';
+import { encryptionStatus, open, seal } from './secret-box';
 
 /**
  * Minimal Google Sheets client (REST, no SDK).
@@ -48,13 +48,15 @@ async function loadCreds(): Promise<Creds | null> {
 }
 
 /** What the ERP shows about the connection. Never includes a secret. */
-export async function connectionInfo(): Promise<{ mode: 'service_account' | 'api_key' | 'none'; email: string | null; fromEnv: boolean; canWrite: boolean; encryption: boolean }> {
+export async function connectionInfo(): Promise<{ mode: 'service_account' | 'api_key' | 'none'; email: string | null; fromEnv: boolean; canWrite: boolean; encryption: boolean; keyPresent: boolean; keyLength: number }> {
+  const k = encryptionStatus();
+  const enc = { encryption: k.ready, keyPresent: k.present, keyLength: k.length };
   const c = await loadCreds();
   const fromEnv = !!(process.env.GOOGLE_SERVICE_ACCOUNT_JSON || process.env.GOOGLE_SHEETS_API_KEY);
-  if (!c) return { mode: 'none', email: null, fromEnv: false, canWrite: false, encryption: encryptionReady() };
+  if (!c) return { mode: 'none', email: null, fromEnv: false, canWrite: false, ...enc };
   return c.kind === 'service_account'
-    ? { mode: 'service_account', email: c.sa.client_email, fromEnv, canWrite: true, encryption: encryptionReady() }
-    : { mode: 'api_key', email: null, fromEnv, canWrite: false, encryption: encryptionReady() };
+    ? { mode: 'service_account', email: c.sa.client_email, fromEnv, canWrite: true, ...enc }
+    : { mode: 'api_key', email: null, fromEnv, canWrite: false, ...enc };
 }
 
 export async function saveServiceAccount(json: string, userId: number) {

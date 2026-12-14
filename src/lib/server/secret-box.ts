@@ -7,13 +7,25 @@ import crypto from 'node:crypto';
  * dump or backup alone does not reveal gateway passwords. Changing the key makes saved secrets unreadable:
  * re-enter them in ERP > Payments if that happens.
  */
+/** The key as set in the environment, forgiving copy-paste extras: spaces, line breaks and wrapping quotes. */
+function rawKey(): string {
+  return (process.env.PAYMENT_ENCRYPTION_KEY || '').trim().replace(/^(['"])([\s\S]*)\1$/, '$2').trim();
+}
+
 function key(): Buffer | null {
-  const raw = (process.env.PAYMENT_ENCRYPTION_KEY || '').trim();
+  const raw = rawKey();
   if (raw.length < 32) return null;
   return crypto.createHash('sha256').update(raw).digest();
 }
 
 export const encryptionReady = () => key() !== null;
+
+/** For the ERP warning: whether the running server sees the variable at all, and its length. Never the value. */
+export function encryptionStatus(): { ready: boolean; present: boolean; length: number } {
+  const present = Object.prototype.hasOwnProperty.call(process.env, 'PAYMENT_ENCRYPTION_KEY');
+  const length = rawKey().length;
+  return { ready: length >= 32, present, length };
+}
 
 export function seal(data: Record<string, string>): string {
   const k = key();

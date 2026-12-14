@@ -31,7 +31,7 @@ const Label = ({ children, hint }: { children: React.ReactNode; hint?: string })
 
 /* ───────── Google connection (list page) ───────── */
 
-export type Connection = { mode: 'service_account' | 'api_key' | 'none'; email: string | null; fromEnv: boolean; canWrite: boolean; encryption: boolean };
+export type Connection = { mode: 'service_account' | 'api_key' | 'none'; email: string | null; fromEnv: boolean; canWrite: boolean; encryption: boolean; keyPresent?: boolean; keyLength?: number };
 
 export function GoogleConnection({ info, canEdit }: { info: Connection; canEdit: boolean }) {
   const { busy, run } = useRun();
@@ -57,7 +57,14 @@ export function GoogleConnection({ info, canEdit }: { info: Connection; canEdit:
       {canEdit && !info.fromEnv ? (
         <details className="rounded-lg border border-ink-100 p-4">
           <summary className="cursor-pointer text-sm font-semibold text-forest-900">{info.mode === 'none' ? 'Connect Google' : 'Change the Google connection'}</summary>
-          {!info.encryption ? <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-900">The server has no PAYMENT_ENCRYPTION_KEY, so keys cannot be stored safely here. Ask the developer to set it, or to put the key in the GOOGLE_SERVICE_ACCOUNT_JSON environment variable.</p> : null}
+          {!info.encryption ? (
+            <div className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-900" data-testid="key-status">
+              {!info.keyPresent
+                ? <p><b>The running server does not see a variable named PAYMENT_ENCRYPTION_KEY.</b> In Hostinger check the name letter by letter (capitals, underscores, no space before or after), that it is saved on this website&apos;s Node.js app, then Redeploy.</p>
+                : <p><b>PAYMENT_ENCRYPTION_KEY is set but has only {info.keyLength} characters.</b> It needs at least 32: paste the whole 64-character key, then Redeploy.</p>}
+              <p className="mt-1">Until then keys cannot be saved here. Alternative: put the JSON in the GOOGLE_SERVICE_ACCOUNT_JSON variable instead.</p>
+            </div>
+          ) : null}
           <p className="mt-3 text-sm text-ink-700">Recommended: a <b>service account key</b> (JSON file from Google Cloud). Steps are in docs/AVAILABILITY_SHEETS.md. The key is encrypted on the server and never shown again.</p>
           <label className="mt-3 block"><Label>Service account key (paste the whole JSON file)</Label>
             <textarea className={cn(inputCls, 'h-28 font-mono text-xs')} value={json} onChange={(e) => setJson(e.target.value)} placeholder='{"type": "service_account", "client_email": "...", "private_key": "..."}' spellCheck={false} autoComplete="off" />

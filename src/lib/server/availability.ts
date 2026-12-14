@@ -2,7 +2,7 @@ import 'server-only';
 import type { PoolConnection } from 'mysql2/promise';
 import { execute, query, queryOne, transaction } from '../db';
 import { dhakaToday } from '../dates';
-import { addDays, nightsOf, parseDayBlocks, parseSheet, INVOICE_RE, type GridMap, type Layout, type ListColumns, type ParseResult } from '../stay-parse';
+import { addDays, autoParse, nightsOf, parseDayBlocks, parseSheet, roomLikeNames, type SheetTab, INVOICE_RE, type GridMap, type Layout, type ListColumns, type ParseResult } from '../stay-parse';
 import { a1, appendRow, connectionInfo, readAllTabs, readCells, readTab, sheetTitles, writeCells } from './google-sheets';
 import { addBookingNote, createBooking, getBooking, resolveBookable, type Booking } from './bookings';
 import { HttpError } from './api';
@@ -67,6 +67,14 @@ export async function readSource(src: Pick<Source, 'spreadsheet_id' | 'sheet_nam
     const tab = used.length ? `tabs ${used.join(', ')}` : `${tabs.length} tabs`;
     return { tab, values: (tabs.find((t) => used.includes(t.title)) || tabs[0])?.values || [], parsed, tabs: tabs.map((t) => t.title) };
   }
+  if (src.sheet_name) {
+    // A named tab: read the workbook (by link the CSV export knows tabs only by gid, not by name).
+    const all = await readAllTabs(src.spreadsheet_id);
+    const hit = all.find((t) => t.title === src.sheet_name);
+    if (!hit) throw new Error(`No tab named "${src.sheet_name}". Tabs: ${all.map((t) => t.title).join(', ')}`);
+    const parsed = parseSheet(hit.values, { ...src, list_columns: lc }, rooms, from, to);
+    return { tab: hit.title, values: hit.values as (string | number)[][], parsed, tabs: all.map((t) => t.title) };
+  }
   const { tab, values } = await readTab(src.spreadsheet_id, src.sheet_name, { gid: lc._gid });
   const parsed = parseSheet(values, { ...src, list_columns: lc }, rooms, from, to);
   return { tab, values, parsed, tabs: null as string[] | null };
@@ -83,6 +91,83 @@ export function syncProperty(propertyId: number): Promise<SyncResult> {
   return p;
 }
 
+/** Replace this property's 'sheet' blocks with what was read. Our own invoices in the sheet are skipped
+ * (those bookings are already counted as 'booking' blocks, or were cancelled). */
+async function storeSheetBlocks(propertyId: number, parsed: ParseResult) {
+  const invoices = [...new Set(parsed.blocks.map((b) => b.invoice).filter(Boolean))] as string[];
+  const own = new Set<string>();
+  if (invoices.length) {
+    const rows = await query<{ invoice_no: string }>(`SELECT invoice_no FROM bookings WHERE invoice_no IN (${invoices.map(() => '?').join(',')}) AND room_id IS NOT NULL`, invoices);
+    rows.forEach((r) => own.add(r.invoice_no));
+  }
+  const blocks = parsed.blocks.filter((b) => !(b.invoice && own.has(b.invoice)));
+  await transaction(async (conn) => {
+    await conn.query(`DELETE rb FROM room_blocks rb JOIN property_rooms r ON r.id = rb.room_id WHERE r.property_id = ? AND rb.source = 'sheet'`, [propertyId]);
+    for (let i = 0; i < blocks.length; i += 500) {
+      const part = blocks.slice(i, i + 500);
+      await conn.query(`INSERT INTO room_blocks (room_id, day, source) VALUES ${part.map(() => "(?, ?, 'sheet')").join(',')}`, part.flatMap((b) => [b.roomId, b.day]));
+    }
+  });
+  return blocks;
+}
+
+export type ImportResult = {
+  ok: true; layout: Layout; tab: string; rooms: { id: number; name: string; found: number }[]; created: string[];
+  booked: number; unmatched: string[]; next: { day: string; room: string }[]; auto: boolean;
+};
+
+/**
+ * One-step import: the whole sheet (from a link or an uploaded Excel/CSV file) → layout found automatically,
+ * rooms created from the sheet when the property has none yet, booked days stored.
+ * A link keeps updating by itself; an uploaded file is a snapshot (upload again after changes).
+ */
+export async function importSheet(propertyId: number, tabs: SheetTab[], origin: { link: string; spreadsheetId: string } | { file: string }): Promise<ImportResult> {
+  const today = dhakaToday();
+  const from = addDays(today, -1), to = addDays(today, HORIZON_DAYS);
+  let rooms = await listRooms(propertyId);
+  const created: string[] = [];
+  let found = autoParse(tabs, {}, rooms, from, to);
+  if (!rooms.length || 'error' in found || !Object.keys(found.parsed.matched).length) {
+    // No (matching) rooms yet: read the room names from the sheet and add them.
+    const discover = autoParse(tabs, {}, [], from, to);
+    if ('error' in discover) throw new Error(discover.error);
+    const known = new Set(rooms.flatMap((r) => [r.name_bn, r.name_en || '', r.sheet_label || ''].map((x) => x.trim().toLowerCase())));
+    const names = [...new Set(roomLikeNames(discover.parsed.unmatched).map((n) => n.trim()))].filter((n) => !known.has(n.toLowerCase())).slice(0, 40);
+    if (!names.length) throw new Error('No room names found in the sheet.');
+    for (const [i, n] of names.entries()) {
+      await execute('INSERT INTO property_rooms (property_id, name_bn, name_en, units, sort_order) VALUES (?, ?, ?, 1, ?)', [propertyId, n.slice(0, 160), /[a-z]/i.test(n) ? n.slice(0, 160) : null, rooms.length + i]);
+      created.push(n);
+    }
+    rooms = await listRooms(propertyId);
+    found = autoParse(tabs, {}, rooms, from, to);
+    if ('error' in found) throw new Error(found.error);
+  }
+  const { parsed, layout } = found;
+  const blocks = await storeSheetBlocks(propertyId, parsed);
+  const tab = layout === 'day_blocks' && parsed.grid?.layout === 'day_blocks' ? parsed.grid.tabs.join(', ') : found.sheet_name || '';
+  const where = 'link' in origin ? `"${tab}"` : `file ${origin.file}`;
+  const summary = `${parsed.rows} rows read from ${where}, ${blocks.length} booked room-nights${parsed.unmatched.length ? `, ${parsed.unmatched.length} unknown room names` : ''}`;
+  const lc = JSON.stringify(layout === 'day_blocks' ? { _layout: 'day_blocks' } : {});
+  const cols = {
+    enabled: 'link' in origin ? 1 : 0, spreadsheet_id: 'link' in origin ? origin.spreadsheetId : 'uploaded-file',
+    sheet_name: (layout === 'day_blocks' ? null : found.sheet_name) ?? ('file' in origin ? origin.file.slice(0, 120) : null),
+    layout: layout === 'day_blocks' ? 'dates_rows' : layout, header_row: found.header_row, list_columns: lc,
+    booked_words: null, free_words: null, write_mode: 'none', write_spreadsheet_id: null, write_sheet_name: null,
+    grid_map: JSON.stringify({ ...parsed.grid, tab }), last_summary: summary.slice(0, 255), last_error: null,
+  };
+  const names = Object.keys(cols);
+  await execute(
+    `INSERT INTO availability_sources (property_id, ${names.join(', ')}, last_synced_at, last_ok_at) VALUES (?, ${names.map(() => '?').join(', ')}, NOW(), NOW())
+     ON DUPLICATE KEY UPDATE ${names.map((c) => `${c} = VALUES(${c})`).join(', ')}, last_synced_at = NOW(), last_ok_at = NOW()`,
+    [propertyId, ...Object.values(cols)]);
+  const byId = new Map(rooms.map((r) => [r.id, r.name_en || r.name_bn]));
+  return {
+    ok: true, layout, tab, created, booked: blocks.length, unmatched: parsed.unmatched, auto: 'link' in origin,
+    rooms: rooms.map((r) => ({ id: r.id, name: r.name_en || r.name_bn, found: parsed.matched[r.id] || 0 })),
+    next: blocks.filter((b) => b.day >= today).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 40).map((b) => ({ day: b.day, room: byId.get(b.roomId) || '' })),
+  };
+}
+
 async function doSync(propertyId: number): Promise<SyncResult> {
   const src = await loadSource(propertyId);
   if (!src || !src.enabled) return { ok: false, summary: 'No sheet connected', error: 'No sheet connected' };
@@ -92,20 +177,7 @@ async function doSync(propertyId: number): Promise<SyncResult> {
     const { tab, parsed } = await readSource(src, rooms);
     if (parsed.error) throw new Error(parsed.error);
     // Our own bookings written into the sheet are already counted as 'booking' blocks (or were cancelled).
-    const invoices = [...new Set(parsed.blocks.map((b) => b.invoice).filter(Boolean))] as string[];
-    const own = new Set<string>();
-    if (invoices.length) {
-      const rows = await query<{ invoice_no: string }>(`SELECT invoice_no FROM bookings WHERE invoice_no IN (${invoices.map(() => '?').join(',')}) AND room_id IS NOT NULL`, invoices);
-      rows.forEach((r) => own.add(r.invoice_no));
-    }
-    const blocks = parsed.blocks.filter((b) => !(b.invoice && own.has(b.invoice)));
-    await transaction(async (conn) => {
-      await conn.query(`DELETE rb FROM room_blocks rb JOIN property_rooms r ON r.id = rb.room_id WHERE r.property_id = ? AND rb.source = 'sheet'`, [propertyId]);
-      for (let i = 0; i < blocks.length; i += 500) {
-        const part = blocks.slice(i, i + 500);
-        await conn.query(`INSERT INTO room_blocks (room_id, day, source) VALUES ${part.map(() => "(?, ?, 'sheet')").join(',')}`, part.flatMap((b) => [b.roomId, b.day]));
-      }
-    });
+    const blocks = await storeSheetBlocks(propertyId, parsed);
     const summary = `${parsed.rows} rows read from "${tab}", ${blocks.length} booked room-nights${parsed.unmatched.length ? `, ${parsed.unmatched.length} unknown room names` : ''}`;
     await execute('UPDATE availability_sources SET last_synced_at = NOW(), last_ok_at = NOW(), last_error = NULL, last_summary = ?, grid_map = ? WHERE property_id = ?',
       [summary.slice(0, 255), JSON.stringify({ ...parsed.grid, tab }), propertyId]);

@@ -5,7 +5,7 @@ import { request as pwRequest, type APIRequestContext } from '@playwright/test';
 import type { RowDataPacket } from 'mysql2';
 import { expect, test } from './fixtures';
 import { db, STATE } from './db';
-import { books, serial, startMockSheets } from './mock-sheets';
+import { books, serial, startMockSheets, toXlsx } from './mock-sheets';
 import { parseSheet, parseDate, dateOrder, tabMonth } from '../../src/lib/stay-parse';
 
 /**
@@ -76,6 +76,7 @@ const SHEET_C = 'e2eSheetLinkCCCCCCCCCCCC';
 const SHEET_D = 'e2eSheetDaysDDDDDDDDDDDD';
 const RESORT = 'tulip-garden-resort-sajek';
 const BOAT = 'water-inn-luxury-ac-houseboat';
+const GAAN = 'joler-gaan-rhythmic-houseboat';
 
 test.describe.serial('room availability from Google Sheets', () => {
   test.skip(!process.env.SHEETS_API_BASE?.includes('127.0.0.1:3999'), 'Mock Google Sheets not configured (see the comment at the top of this file)');
@@ -171,6 +172,7 @@ test.describe.serial('room availability from Google Sheets', () => {
     await expect(page.getByTestId('sa-email')).toContainText('@');
     await page.getByTestId('avail-properties').getByRole('link', { name: /Tulip/i }).click();
     await page.waitForURL(new RegExp(`/erp/availability/${ids.resort}$`));
+    await page.getByText('Advanced sheet settings').click();
     const form = page.getByTestId('sheet-source');
     await form.getByLabel(/Sheet link/).fill(`https://docs.google.com/spreadsheets/d/${SHEET_A}/edit#gid=0`);
     await form.getByLabel(/Tab name/).fill('Rooms');
@@ -424,5 +426,61 @@ test.describe.serial('room availability from Google Sheets', () => {
     await erp(`/api/erp/availability/${ids.boat}`, { action: 'sync' });
     expect(await freeOf(BOAT, dot, D(0))).toBe(1);
     expect(await freeOf(BOAT, ek, `${m2}-01`)).toBe(0);
+  });
+
+  test('one-step import: upload the Excel file, rooms are created and booked days filled; or paste the link', async ({ browser }) => {
+    const conn = await db();
+    const [[g]] = await conn.query<RowDataPacket[]>('SELECT id FROM properties WHERE slug = ?', [GAAN]);
+    await conn.execute('DELETE FROM property_rooms WHERE property_id = ?', [g.id]);
+    await conn.execute('DELETE FROM availability_sources WHERE property_id = ?', [g.id]);
+    await conn.end();
+    const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const m1 = D(0).slice(0, 7);
+    const days = new Date(Date.UTC(+m1.slice(0, 4), +m1.slice(5, 7), 0)).getUTCDate();
+    const today = Number(D(0).slice(8, 10));
+    const rows: (string | number)[][] = [['', '', '', 'E2E Gaan']];
+    for (let d = 1; d <= days; d++) {
+      rows.push(['তারিখ', 'কেবিনের নাম', 'Booking Available', 'গেস্টের নাম']);
+      rows.push([`${MONTH[+m1.slice(5, 7) - 1]} \n${d}`, 'E2E Cabin A', d === today ? 'Booked' : 'Available']);
+      rows.push(['', 'E2E Cabin B', 'Available'], ['', '', 'Available']);
+    }
+    const book = { writable: false, public: true, apiDenied: true, tabs: { [`${MONTH[+m1.slice(5, 7) - 1]}-${m1.slice(2, 4)}`]: rows } };
+
+    // Upload in the ERP: no rooms, no settings.
+    const ctx = await browser.newContext({ storageState: STATE });
+    const page = await ctx.newPage();
+    await page.goto(`/erp/availability/${g.id}`);
+    const card = page.getByTestId('sheet-import');
+    await card.getByLabel('Excel file').setInputFiles({ name: 'Padma Booking.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(toXlsx(book)) });
+    await card.getByRole('button', { name: 'Upload and import' }).click();
+    const out = page.getByTestId('import-result');
+    await expect(out).toContainText('2 rooms found, 1 booked room-nights');
+    await expect(out).toContainText('New rooms added from the sheet: E2E Cabin A, E2E Cabin B');
+    await expect(page.getByTestId('import-status')).toContainText('upload again');
+    const c2 = await db();
+    const [rs] = await c2.query<RowDataPacket[]>('SELECT id, name_bn FROM property_rooms WHERE property_id = ? ORDER BY sort_order', [g.id]);
+    await c2.end();
+    expect(rs.map((r) => r.name_bn)).toEqual(['E2E Cabin A', 'E2E Cabin B']);
+    expect(await freeOf(GAAN, rs[0].id, D(0))).toBe(0);
+    expect(await freeOf(GAAN, rs[1].id, D(0))).toBe(1);
+
+    // A wrong file is refused plainly.
+    const bad = await admin.post(`/api/erp/availability/${g.id}/import`, { multipart: { file: { name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') } } });
+    expect(bad.status()).toBe(415);
+
+    // Or the link: same result, and it keeps updating.
+    books.e2eSheetGaanGGGGGGGGGGGG = book;
+    const viaLink = await admin.post(`/api/erp/availability/${g.id}/import`, { multipart: { link: 'https://docs.google.com/spreadsheets/d/e2eSheetGaanGGGGGGGGGGGG/edit#gid=0' } });
+    expect(viaLink.ok(), await viaLink.text()).toBeTruthy();
+    expect((await viaLink.json()).created).toEqual([]);
+    book.tabs[Object.keys(book.tabs)[0]][2 + 4 * (today - 1)][2] = 'Available';
+    await erp(`/api/erp/availability/${g.id}`, { action: 'sync' });
+    expect(await freeOf(GAAN, rs[0].id, D(0))).toBe(1);
+    await ctx.close();
+
+    const c3 = await db();
+    await c3.execute('DELETE FROM property_rooms WHERE property_id = ?', [g.id]);
+    await c3.execute('DELETE FROM availability_sources WHERE property_id = ?', [g.id]);
+    await c3.end();
   });
 });

@@ -345,3 +345,34 @@ export function parseDayBlocks(tabs: SheetTab[], cfg: ParseConfig, rooms: RoomLa
   res.grid = { layout: 'day_blocks', tabs: used };
   return res;
 }
+
+/* ───────────── automatic: find the layout without asking anyone ───────────── */
+
+export type Detected = { layout: Layout; header_row: number; sheet_name: string | null; parsed: ParseResult };
+
+/**
+ * Try every layout (and header rows 1-10, every tab) and keep the reading that matches the most rooms,
+ * then the most rows. The day-by-day layout wins when it reads anything: its headers are specific.
+ * With no rooms yet, the reading with the most room-like names wins (those names become the rooms).
+ */
+const COLUMN_WORDS = new Set([...Object.values(ALIASES).flat(), 'date', 'তারিখ', 'total', 'price', 'amount', 'advance', 'due', 'paid', 'bill', 'guests', 'pax', 'agency', 'remarks', 'night', 'nights', 'day', 'month', 'year', 'sl', 'no', 'serial', 'booked by']);
+/** Header words such as "Check-out" or "Phone" are columns, not rooms. */
+export const roomLikeNames = (names: string[]) => names.filter((n) => { const t = norm(n); return t.length > 0 && t.length <= 60 && !COLUMN_WORDS.has(t) && parseDate(n) === null && !/^\d+([.,]\d+)?$/.test(t); });
+
+export function autoParse(tabs: SheetTab[], words: Pick<ParseConfig, 'booked_words' | 'free_words'>, rooms: RoomLabel[], from: string, to: string): Detected | { error: string } {
+  const named = (p: ParseResult) => roomLikeNames(p.unmatched).length;
+  const score = (p: ParseResult) => (rooms.length ? Object.keys(p.matched).length : Math.min(named(p), 40)) * 1e6 + (named(p) < p.unmatched.length ? -1000 : 0) + p.rows;
+  const blocks = parseDayBlocks(tabs, { layout: 'day_blocks', header_row: 1, ...words }, rooms, from, to);
+  if (!blocks.error && blocks.rows > 0 && score(blocks) >= 1e6) return { layout: 'day_blocks', header_row: 1, sheet_name: null, parsed: blocks };
+  let best: Detected | null = null;
+  for (const tab of tabs.filter((t) => t.values.some((r) => r?.some((c) => norm(c)))).slice(0, 12)) {
+    for (const layout of ['booking_list', 'dates_rows', 'dates_cols'] as const) {
+      for (let h = 1; h <= Math.min(10, tab.values.length); h++) {
+        const p = parseSheet(tab.values, { layout, header_row: h, ...words }, rooms, from, to);
+        if (p.error || !p.rows || score(p) < 1e6) continue;
+        if (!best || score(p) > score(best.parsed)) best = { layout, header_row: h, sheet_name: tab.title, parsed: p };
+      }
+    }
+  }
+  return best || { error: 'Could not find rooms and dates in this sheet. It needs room names and dates (a date column, a date row, or a booking list with Room and Check-in).' };
+}

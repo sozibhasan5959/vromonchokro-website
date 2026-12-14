@@ -28,7 +28,16 @@ Resorts and houseboats keep their bookings in Google Sheets. The website reads t
 - In a booking list, rows whose status contains `cancel` or `বাতিল` are ignored. Check-out day is not a booked night.
 - Our own bookings in the sheet (cells/rows with our invoice number) are never counted twice.
 
-## Easiest setup: share by link (no Google Cloud)
+## Simplest: one-step import (recommended)
+
+ERP > Room availability > the property > **Update rooms and booked days from the resort's sheet**:
+
+- **Upload the Excel file** (Google Sheets: File > Download > Microsoft Excel), or
+- **paste the Google Sheet link** (shared as "Anyone with the link > Viewer") and press **Import from link**.
+
+The layout is detected by itself (all four layouts below, every tab). If the property has no rooms yet, the room names in the sheet become its rooms (set their price and guests afterwards; a room without a price cannot be booked online). An uploaded file is a snapshot: upload again after the sheet changes. A link keeps updating by itself. The detailed form is still under "Advanced sheet settings".
+
+## Share by link (no Google Cloud)
 
 This is the default and needs nothing from Google Cloud, no JSON file and no environment variable.
 

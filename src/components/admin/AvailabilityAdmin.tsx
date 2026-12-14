@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Copy, Link2, Loader2, Lock, Plus, RefreshCw, Save, TestTube2, Trash2, Unlock } from 'lucide-react';
+import { Check, Copy, FileUp, Link2, Loader2, Lock, Plus, RefreshCw, Save, TestTube2, Trash2, Unlock } from 'lucide-react';
 import { useAdmin } from './AdminProvider';
 import { btn, inputCls } from './ui';
 import { cn } from '@/lib/cn';
@@ -11,7 +11,7 @@ function useRun() {
   const { api, toast } = useAdmin();
   const router = useRouter();
   const [busy, setBusy] = useState('');
-  async function run<T = any>(key: string, path: string, init: { method?: string; body?: unknown }, msg?: string | ((d: T) => string)): Promise<T | null> {
+  async function run<T = any>(key: string, path: string, init: { method?: string; body?: unknown; form?: FormData }, msg?: string | ((d: T) => string)): Promise<T | null> {
     setBusy(key);
     try {
       const d = (await api(path, init)) as T;
@@ -130,6 +130,7 @@ export function AvailabilityAdmin(p: Props) {
 
   return (
     <div className="space-y-6">
+      {p.canEdit ? <SheetImport url={url} source={p.source} /> : null}
       <section className="rounded-xl border border-ink-100 bg-white p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -215,7 +216,10 @@ export function AvailabilityAdmin(p: Props) {
       </section>
 
       <RoomsEditor rooms={p.rooms} url={url} canEdit={p.canEdit} />
-      <SheetSource source={p.source} url={url} canEdit={p.canSettings} google={p.google} />
+      <details className="rounded-xl border border-ink-100 bg-white">
+        <summary className="cursor-pointer px-5 py-3 text-sm font-semibold text-ink-700">Advanced sheet settings (not needed normally)</summary>
+        <div className="border-t border-ink-100"><SheetSource source={p.source} url={url} canEdit={p.canSettings} google={p.google} /></div>
+      </details>
     </div>
   );
 }
@@ -269,6 +273,58 @@ function RoomForm({ r, url, canEdit, onDone }: { r?: RoomRow; url: string; canEd
   );
 }
 
+type ImportResult = {
+  layout: string; tab: string; rooms: { id: number; name: string; found: number }[]; created: string[];
+  booked: number; unmatched: string[]; next: { day: string; room: string }[]; auto: boolean;
+};
+
+/** The simple way: paste the Google Sheet link or upload the Excel file, press one button. */
+function SheetImport({ url, source: s }: { url: string; source: SourceRow | null }) {
+  const { busy, run } = useRun();
+  const [res, setRes] = useState<ImportResult | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const fromLink = s?.enabled && s.spreadsheet_id !== 'uploaded-file';
+  async function go(form: FormData, key: string) {
+    const d = await run<ImportResult>(key, `${url}/import`, { method: 'POST', form }, (x) => `Imported: ${x.rooms.length} rooms, ${x.booked} booked room-nights`);
+    if (d) setRes(d);
+  }
+  return (
+    <section className="rounded-xl border-2 border-forest-200 bg-white p-5" data-testid="sheet-import">
+      <h2 className="text-base font-semibold text-ink-900">Update rooms and booked days from the resort&apos;s sheet</h2>
+      <p className="mt-1 text-sm text-ink-600">Paste the Google Sheet link, or upload the Excel file. Rooms and booked days are filled in by themselves. No other settings needed.</p>
+      {s?.last_summary || s?.last_error ? (
+        <p className={cn('mt-3 rounded-lg px-3 py-2 text-sm', s.last_error ? 'bg-ember-50 text-ember-800' : 'bg-forest-50 text-forest-900')} data-testid="import-status">
+          {s.last_error ? `Last update failed: ${s.last_error}` : `Last update: ${s.last_summary}`} · {s.last_ok_at || ''}
+          {fromLink ? ' · updates by itself from the link every few minutes' : ' · from an uploaded file: upload again after the sheet changes'}
+        </p>
+      ) : null}
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <form className="rounded-lg bg-ink-50 p-4" onSubmit={(e) => { e.preventDefault(); void go(new FormData(e.currentTarget), 'link'); }}>
+          <p className="mb-2 text-sm font-semibold">1. Google Sheet link</p>
+          <input name="link" aria-label="Google Sheet link" className={inputCls} placeholder="https://docs.google.com/spreadsheets/d/..." required />
+          <p className="mt-1 text-xs text-ink-500">The sheet must be shared as Share &gt; &quot;Anyone with the link&quot; &gt; Viewer. Keeps updating by itself.</p>
+          <button className={cn(btn.primary, 'mt-3')} disabled={!!busy}><Spin on={busy === 'link'} icon={<Link2 className="size-4" />} />Import from link</button>
+        </form>
+        <form className="rounded-lg bg-ink-50 p-4" onSubmit={(e) => { e.preventDefault(); if (!file) return; const f = new FormData(); f.set('file', file); void go(f, 'file'); }}>
+          <p className="mb-2 text-sm font-semibold">2. Or upload the Excel file</p>
+          <input type="file" aria-label="Excel file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" className="block w-full text-sm" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          <p className="mt-1 text-xs text-ink-500">In Google Sheets: File &gt; Download &gt; Microsoft Excel (.xlsx). Upload again whenever the sheet changes.</p>
+          <button className={cn(btn.primary, 'mt-3')} disabled={!!busy || !file}><Spin on={busy === 'file'} icon={<FileUp className="size-4" />} />Upload and import</button>
+        </form>
+      </div>
+      {res ? (
+        <div className="mt-4 space-y-2 rounded-lg border border-forest-200 bg-forest-50 p-4 text-sm text-forest-950" data-testid="import-result">
+          <p className="font-semibold">Done. {res.rooms.filter((r) => r.found).length} rooms found, {res.booked} booked room-nights saved{res.tab ? ` (from ${res.tab})` : ''}.</p>
+          {res.created.length ? <p className="text-amber-900"><b>New rooms added from the sheet:</b> {res.created.join(', ')}. Set their price and guests below (Rooms), otherwise guests cannot book them online.</p> : null}
+          <ul className="flex flex-wrap gap-2">{res.rooms.map((r) => <li key={r.id} className={cn('rounded-full px-3 py-1 text-xs font-semibold', r.found ? 'bg-white text-forest-800' : 'bg-ember-50 text-ember-700')}>{r.name}: {r.found ? 'found' : 'not in sheet'}</li>)}</ul>
+          {res.unmatched.length ? <p className="text-amber-900"><b>Names in the sheet that match no room:</b> {res.unmatched.join(', ')}</p> : null}
+          {res.next.length ? <p><b>Booked from today:</b> {res.next.map((x) => `${x.day.slice(8, 10)}/${x.day.slice(5, 7)} ${x.room}`).join(' · ')}</p> : <p>No booked days from today on.</p>}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 type TestResult = {
   ok: boolean; error: string | null; tab: string; tabs: string[]; rows: number; badDates: number; unmatched: string[]; booked: number;
   matched: { id: number; name: string; found: number }[]; sample: string[][]; next: { day: string; room: string }[];
@@ -283,7 +339,7 @@ function SheetSource({ source: s, url, canEdit, google }: { source: SourceRow | 
   const [writeMode, setWriteMode] = useState(s?.write_mode || 'none');
   const blocks = layout === 'day_blocks';
   const body = (form: HTMLFormElement) => Object.fromEntries(new FormData(form));
-  const sheetUrl = (id: string | null, gid?: string) => (id ? `https://docs.google.com/spreadsheets/d/${id}/edit${gid ? `#gid=${gid}` : ''}` : '');
+  const sheetUrl = (id: string | null, gid?: string) => (id && id !== 'uploaded-file' ? `https://docs.google.com/spreadsheets/d/${id}/edit${gid ? `#gid=${gid}` : ''}` : '');
   const canWrite = google === 'service_account';
 
   return (

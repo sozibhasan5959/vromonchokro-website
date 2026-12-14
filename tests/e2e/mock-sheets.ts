@@ -23,7 +23,7 @@ function parseRange(r: string): { tab: string; row: number | null; col: number |
 const xml = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const colName = (i: number) => { let c = '', n = i + 1; while (n > 0) { const r = (n - 1) % 26; c = String.fromCharCode(65 + r) + c; n = Math.floor((n - 1) / 26); } return c; };
 /** The book as Google's .xlsx export: shared strings, numbers as <v>, empty cells left out. */
-function toXlsx(b: Book): Uint8Array {
+export function toXlsx(b: Book): Uint8Array {
   const strings: string[] = [];
   const sid = (t: string) => { let i = strings.indexOf(t); if (i < 0) { i = strings.length; strings.push(t); } return i; };
   const files: Record<string, Uint8Array> = {};

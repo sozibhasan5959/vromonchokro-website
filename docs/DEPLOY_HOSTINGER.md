@@ -81,6 +81,8 @@ Option 0, PIN-only owner: import the privately delivered `erp-owner.sql` in phpM
 
 Option A, in the browser: with `ADMIN_SETUP_TOKEN` set, open `https://<your-domain>/erp/setup`, enter the token, your name, email and a password of 12+ characters. The page closes itself as soon as one account exists. Then **delete `ADMIN_SETUP_TOKEN`** and restart the app.
 
+Lost the owner email or password (no SSH needed): in hPanel add the environment variable `ERP_OWNER_PIN` with a new PIN of at least 8 characters (not a simple sequence such as 12345678), then redeploy or restart. On start-up the app makes it the sign-in PIN of the first super admin and clears any lock; the app log shows `[owner-pin] Sign-in PIN set for the owner account (xx***@domain)`, never the PIN. Sign in at `/erp/login` with the PIN, check your email and set a new password in ERP > My account, then delete `ERP_OWNER_PIN`. Each value is applied once, so a PIN you change later in the ERP is not overwritten by a restart. If the PIN is rejected, the log says why (too short, or already used by another account).
+
 Option B, over SSH:
 
 ```bash

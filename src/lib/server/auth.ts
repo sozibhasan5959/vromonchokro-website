@@ -92,12 +92,7 @@ export async function login(emailRaw: string, password: string): Promise<{ ok: t
  * account that has one (there is no username), so it must be long enough that the throttle below makes
  * guessing impractical.
  */
-export function pinProblems(pin: string): string | null {
-  if (pin.length < 8 || pin.length > 64) return 'PIN must be 8 to 64 characters.';
-  if (/^(.)\1+$/.test(pin)) return 'PIN cannot be one repeated character.';
-  if (/^\d+$/.test(pin) && '0123456789012345678909876543210987654321'.includes(pin)) return 'PIN cannot be a simple sequence.';
-  return null;
-}
+export { pinProblems } from './pin-rules';
 
 const PIN_MARK = '#pin';
 const PIN_IP_LIMIT = 5; // failed PINs per network per 15 minutes

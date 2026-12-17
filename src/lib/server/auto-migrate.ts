@@ -10,6 +10,12 @@ import mysql from 'mysql2/promise';
  */
 const AUTO_FROM = 11;
 
+/** Runs autoMigrate once per process; also called from the ERP sign-in page in case the start-up hook did not run. */
+let once: Promise<void> | null = null;
+export function ensureMigrated() {
+  return (once ??= autoMigrate());
+}
+
 export async function autoMigrate() {
   if (!process.env.DB_HOST || !process.env.DB_USER || !process.env.DB_NAME) return;
   const dir = path.resolve(process.cwd(), 'database/migrations');

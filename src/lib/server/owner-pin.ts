@@ -1,37 +1,41 @@
 import 'server-only';
-import bcrypt from 'bcryptjs';
-import { execute, query } from '../db';
+import crypto from 'node:crypto';
+import { execute, queryOne } from '../db';
 import { pinProblems } from './pin-rules';
 
 /**
- * Owner recovery without SSH or phpMyAdmin: set ERP_OWNER_PIN in the host's environment variables and restart.
- * The PIN becomes the sign-in PIN of the first super admin (the account created at first setup), whose lock
- * is cleared. Each value is applied once (users.pin_env_hash), so a PIN changed later in ERP > My account is
- * not overwritten on the next restart. Remove the variable after signing in. The PIN itself is never logged.
+ * Owner sign-in PIN kept in the host's environment variables (ERP_OWNER_PIN), read on every sign-in:
+ * set it and the owner can sign in at /erp/login with it; change it and the old PIN stops working at once;
+ * delete it and only PINs saved in the ERP remain. It signs in as the first super admin (the account made at
+ * first setup). Nothing is stored and the PIN is never logged or sent to the browser.
  */
-export async function applyOwnerPin() {
-  const pin = (process.env.ERP_OWNER_PIN || '').trim();
-  if (!pin) return;
+export function envOwnerPin(): string | null {
+  let pin = (process.env.ERP_OWNER_PIN || '').trim();
+  // A value with # must be quoted where the host writes variables to a .env file (unquoted, # starts a comment there).
+  // Quotes are removed here, so a quoted value also works where the host passes variables as they are.
+  if (pin.length >= 2 && (pin[0] === '"' || pin[0] === "'") && pin.endsWith(pin[0])) pin = pin.slice(1, -1);
+  if (!pin) return null;
   const problem = pinProblems(pin);
-  if (problem) { console.error(`[owner-pin] ERP_OWNER_PIN not applied: ${problem}`); return; }
-  try {
-    const [owner] = await query<{ id: number; email: string; pin_env_hash: string | null }>(
-      "SELECT id, email, pin_env_hash FROM users WHERE role = 'super_admin' ORDER BY is_active DESC, id LIMIT 1",
-    );
-    if (!owner) { console.error('[owner-pin] ERP_OWNER_PIN not applied: no admin account exists yet. Use /erp/setup first.'); return; }
-    if (owner.pin_env_hash && (await bcrypt.compare(pin, owner.pin_env_hash))) return; // this value was already applied
-    const others = await query<{ pin_hash: string }>('SELECT pin_hash FROM users WHERE pin_hash IS NOT NULL AND id <> ?', [owner.id]);
-    for (const o of others) {
-      if (await bcrypt.compare(pin, o.pin_hash)) { console.error('[owner-pin] ERP_OWNER_PIN not applied: another account already uses this PIN. Choose a different one.'); return; }
-    }
-    const hash = await bcrypt.hash(pin, 12);
-    await execute('UPDATE users SET pin_hash = ?, pin_env_hash = ?, is_active = 1, failed_logins = 0, locked_until = NULL WHERE id = ?', [hash, hash, owner.id]);
-    // Earlier wrong PINs must not keep the owner locked out.
-    await execute("DELETE FROM login_attempts WHERE email = '#pin' AND success = 0");
-    await execute('INSERT INTO activity_logs (user_id, action, entity, entity_id, details) VALUES (?, ?, ?, ?, ?)', [owner.id, 'pin_set_from_env', 'user', String(owner.id), JSON.stringify({ by: 'ERP_OWNER_PIN' })]);
-    const masked = owner.email.replace(/^(.{2}).*(@.*)$/, '$1***$2');
-    console.log(`[owner-pin] Sign-in PIN set for the owner account (${masked}). Sign in at /erp/login, then remove ERP_OWNER_PIN.`);
-  } catch (e) {
-    console.error('[owner-pin] failed:', (e as Error).message);
+  if (problem) {
+    if (!warned) { warned = true; console.error(`[owner-pin] ERP_OWNER_PIN ignored: ${problem}`); }
+    return null;
   }
+  return pin;
+}
+let warned = false;
+
+const digest = (s: string) => crypto.createHash('sha256').update(s, 'utf8').digest();
+
+/** Constant-time check of a typed PIN against ERP_OWNER_PIN. */
+export function matchesEnvOwnerPin(pin: string): boolean {
+  const env = envOwnerPin();
+  return !!env && crypto.timingSafeEqual(digest(pin.trim()), digest(env));
+}
+
+/** The owner account ERP_OWNER_PIN signs into; re-enabled and unlocked, since the PIN proves ownership. */
+export async function ownerForEnvPin(): Promise<number | null> {
+  const owner = await queryOne<{ id: number }>("SELECT id FROM users WHERE role = 'super_admin' ORDER BY is_active DESC, id LIMIT 1");
+  if (!owner) { console.error('[owner-pin] no admin account exists yet. Use /erp/setup first.'); return null; }
+  await execute('UPDATE users SET is_active = 1, failed_logins = 0, locked_until = NULL WHERE id = ?', [owner.id]);
+  return owner.id;
 }

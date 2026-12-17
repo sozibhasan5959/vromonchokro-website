@@ -5,6 +5,8 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { execute, query, queryOne } from '../db';
 import { clientIp, userAgent } from './request';
+import { envOwnerPin, matchesEnvOwnerPin, ownerForEnvPin } from './owner-pin';
+import { ensureMigrated } from './auto-migrate';
 
 export const ROLES = ['super_admin', 'admin', 'editor', 'support', 'reservations', 'accounts'] as const;
 export type Role = (typeof ROLES)[number];
@@ -114,6 +116,8 @@ export async function loginWithPin(pin: string): Promise<{ ok: true } | { ok: fa
   for (const u of users.length ? users : [{ id: 0, pin_hash: DUMMY_HASH }]) {
     if ((await bcrypt.compare(pin, u.pin_hash)) && u.id) match = match ?? u.id;
   }
+  // The owner PIN from the ERP_OWNER_PIN environment variable.
+  if (!match && matchesEnvOwnerPin(pin)) match = await ownerForEnvPin();
   await execute('INSERT INTO login_attempts (ip, email, success) VALUES (?, ?, ?)', [ip, PIN_MARK, match ? 1 : 0]);
   if (!match) return { ok: false, error: 'PIN is incorrect.' };
   await execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [match]);
@@ -124,12 +128,15 @@ export async function loginWithPin(pin: string): Promise<{ ok: true } | { ok: fa
 
 /** True when another active account already uses this PIN (PINs must be unique, since they identify the user). */
 export async function pinTaken(pin: string, exceptUserId: number) {
+  if (matchesEnvOwnerPin(pin)) return true;
   const others = await query<{ pin_hash: string }>('SELECT pin_hash FROM users WHERE pin_hash IS NOT NULL AND id <> ?', [exceptUserId]);
   for (const o of others) if (await bcrypt.compare(pin, o.pin_hash)) return true;
   return false;
 }
 
 export async function pinSignInEnabled() {
+  await ensureMigrated();
+  if (envOwnerPin()) return true;
   const row = await queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM users WHERE pin_hash IS NOT NULL AND is_active = 1');
   return Number(row?.n || 0) > 0;
 }

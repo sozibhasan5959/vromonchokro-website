@@ -19,6 +19,8 @@ type Props = {
   brand: string;
   logo?: string;
   announcement?: { text: string; url?: string } | null;
+  bookUrl?: string;
+  showTrack?: boolean;
   labels: { menu: string; close: string; planTrip: string; track: string; admin: string; call: string; whatsapp: string; language: string; languageCode: string; skip: string };
 };
 
@@ -32,7 +34,8 @@ function Badge({ text }: { text?: string }) {
   return <span className="ml-1.5 rounded bg-ember-600 px-1.5 py-[3px] text-[0.6rem] font-bold uppercase leading-none tracking-wider text-white 2xl:text-[0.64rem]">{text}</span>;
 }
 
-export function Header({ locale, items, phone, whatsapp, email, brand, logo, announcement, labels }: Props) {
+export function Header({ locale, items, phone, whatsapp, email, brand, logo, announcement, labels, bookUrl = '/book', showTrack = true }: Props) {
+  const bookHref = /^https:/.test(bookUrl) ? bookUrl : lp(locale, bookUrl);
   const pathname = usePathname() || '/';
   const [open, setOpen] = useState(false);
   const [openSub, setOpenSub] = useState<number | null>(null);
@@ -150,10 +153,10 @@ export function Header({ locale, items, phone, whatsapp, email, brand, logo, ann
           </nav>
 
           <div className="ml-auto flex items-center gap-2 xl:ml-0">
-            <Link prefetch={false} href={lp(locale, '/booking/track')} className="hidden items-center gap-1.5 whitespace-nowrap px-2 py-2 text-[1.05rem] font-semibold text-white/90 hover:text-white min-[1680px]:flex">
+            {showTrack ? <Link prefetch={false} href={lp(locale, '/booking/track')} className="hidden items-center gap-1.5 whitespace-nowrap px-2 py-2 text-[1.05rem] font-semibold text-white/90 hover:text-white min-[1680px]:flex">
               <UserRound aria-hidden className="size-[1.1rem]" />{labels.track}
-            </Link>
-            <Link prefetch={false} href={lp(locale, '/book')} className="hidden whitespace-nowrap rounded-lg bg-ember-600 px-5 py-2.5 text-[0.95rem] font-bold text-white shadow-sm transition-colors hover:bg-ember-700 sm:block xl:px-6 xl:py-3 2xl:text-base">
+            </Link> : null}
+            <Link prefetch={false} href={bookHref} className="hidden whitespace-nowrap rounded-lg bg-ember-600 px-5 py-2.5 text-[0.95rem] font-bold text-white shadow-sm transition-colors hover:bg-ember-700 sm:block xl:px-6 xl:py-3 2xl:text-base">
               {labels.planTrip}
             </Link>
             <button
@@ -199,8 +202,8 @@ export function Header({ locale, items, phone, whatsapp, email, brand, logo, ann
               ))}
             </ul>
             <div className="mt-6 grid gap-3">
-              <Link prefetch={false} href={lp(locale, '/book')} className="rounded-lg bg-ember-600 px-4 py-3 text-center font-semibold text-white">{labels.planTrip}</Link>
-              <Link prefetch={false} href={lp(locale, '/booking/track')} className="flex items-center justify-center gap-2 rounded-xl border border-sand-200 py-3 font-semibold text-ink-900"><UserRound aria-hidden className="size-4" />{labels.track}</Link>
+              <Link prefetch={false} href={bookHref} className="rounded-lg bg-ember-600 px-4 py-3 text-center font-semibold text-white">{labels.planTrip}</Link>
+              {showTrack ? <Link prefetch={false} href={lp(locale, '/booking/track')} className="flex items-center justify-center gap-2 rounded-xl border border-sand-200 py-3 font-semibold text-ink-900"><UserRound aria-hidden className="size-4" />{labels.track}</Link> : null}
               <div className="grid grid-cols-2 gap-3">
                 <a href={`tel:${phone}`} className="flex items-center justify-center gap-2 rounded-xl border border-sand-200 py-3 font-semibold text-ink-900"><Phone aria-hidden className="size-4" />{labels.call}</a>
                 <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-xl border border-sand-200 py-3 font-semibold text-ink-900"><MessageCircle aria-hidden className="size-4" />{labels.whatsapp}</a>

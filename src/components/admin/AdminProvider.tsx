@@ -18,7 +18,7 @@ export class ApiError extends Error {
   constructor(message: string, public status: number, public details?: Record<string, string>) { super(message); }
 }
 
-export function AdminProvider({ me, media = { cloud: '', preset: '', useCloudinary: false, videoMaxMb: 100 }, children }: { me: Me; media?: MediaCfg; children: React.ReactNode }) {
+export function AdminProvider({ me, media = { cloud: '', preset: '', useCloudinary: false, videoMaxMb: 200 }, children }: { me: Me; media?: MediaCfg; children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
   const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {

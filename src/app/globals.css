@@ -210,3 +210,17 @@
 @keyframes vcIntroOut { to { opacity: 0; visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .vc-intro { display: none; } }
 @keyframes vcBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ---------------------------------------------------------------- Offer popup (after the logo intro) */
+.vc-popup-scrim { animation: vcPopFade .35s ease-out both; }
+.vc-popup-card { animation: vcPopIn .6s cubic-bezier(.2,1.25,.35,1) both; }
+.vc-popup-badge { animation: vcPopBadge .7s .35s cubic-bezier(.2,1.6,.4,1) both; }
+.vc-popup-out .vc-popup-scrim { animation: vcPopFade .26s ease-in reverse both; }
+.vc-popup-out .vc-popup-card { animation: vcPopOut .26s ease-in both; }
+@keyframes vcPopFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vcPopIn { from { opacity: 0; transform: translateY(28px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes vcPopOut { to { opacity: 0; transform: translateY(14px) scale(.96); } }
+@keyframes vcPopBadge { from { opacity: 0; transform: scale(.4) rotate(-12deg); } to { opacity: 1; transform: rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .vc-popup-scrim, .vc-popup-card, .vc-popup-badge, .vc-popup-out .vc-popup-card, .vc-popup-out .vc-popup-scrim { animation: none; }
+}

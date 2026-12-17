@@ -1,6 +1,7 @@
 import { Phone, MessageCircle } from 'lucide-react';
 import { EnquiryForm } from './EnquiryForm';
 import { BookingForm } from './BookingForm';
+import { QuestionForm } from './QuestionForm';
 import { EnquiryToggle } from './EnquiryToggle';
 import { formatMoney, type Locale } from '@/lib/i18n';
 import type { Dict } from '@/lib/dictionary';
@@ -44,12 +45,14 @@ export async function BookingAside({ locale, t, price, currency = 'BDT', priceNo
               <h2 className="mb-4 text-xl font-bold text-forest-950">{t.bookNow}</h2>
               <BookingForm locale={locale} t={t} methods={methods} payMode={ps.atBooking} advancePercent={ps.advancePercent}
                 fixed={{ key: `${itemType}:${itemSlug}`, type: itemType, title: itemTitle, price: Number.isFinite(n) && n > 0 ? n : null, currency }} />
+              <QuestionForm locale={locale} t={t} itemType={itemType} itemSlug={itemSlug} itemTitle={itemTitle} whatsapp={whatsapp} />
               <EnquiryToggle label={t.bookingEnquiry} title={t.haveQuestion} text={t.haveQuestionText}>{enquiry}</EnquiryToggle>
             </>
           ) : (
             <>
               <h2 className="mb-4 text-xl font-bold text-forest-950">{t.bookNow}</h2>
               {enquiry}
+              <QuestionForm locale={locale} t={t} itemType={itemType} itemSlug={itemSlug} itemTitle={itemTitle} whatsapp={whatsapp} />
             </>
           )}
           <div className="mt-5 grid grid-cols-2 gap-2">

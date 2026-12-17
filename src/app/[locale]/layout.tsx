@@ -11,9 +11,13 @@ import { Header, type NavItem } from '@/components/site/Header';
 import { Footer } from '@/components/site/Footer';
 import { ContactStack } from '@/components/site/ContactStack';
 import { IntroLoader } from '@/components/site/IntroLoader';
-import { getMenu, getSettings, type Row } from '@/lib/repos/content';
+import { OfferPopup } from '@/components/site/OfferPopup';
+import { offerHref } from '@/components/site/Offers';
+import { dhakaToday } from '@/lib/dates';
+import { customizeConfig, themeCss } from '@/lib/theme';
+import { getMenu, getPopupOffer, getSettings, type Row } from '@/lib/repos/content';
 import { getDict } from '@/lib/dictionary';
-import { isLocale, pick, type Locale } from '@/lib/i18n';
+import { formatDate, isLocale, pick, type Locale } from '@/lib/i18n';
 import { buildMetadata } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
@@ -45,16 +49,22 @@ function toNav(items: Row[] | undefined, locale: Locale): NavItem[] {
 export default async function SiteLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const [s, menu] = await Promise.all([getSettings(), getMenu()]);
+  const [s, menu, popup] = await Promise.all([getSettings(), getMenu(), getPopupOffer(dhakaToday())]);
   const t = getDict(locale, s.ui_text?.[locale]);
   const b = s.business || {};
   const siteLogo = typeof s.appearance?.site_logo === 'string' && /^(\/uploads\/|https:\/\/)/.test(s.appearance.site_logo) ? s.appearance.site_logo : undefined;
   const gaId: string | undefined = s.seo?.google_analytics_id && /^G-[A-Z0-9]+$/.test(s.seo.google_analytics_id) ? s.seo.google_analytics_id : undefined;
+  const cz = customizeConfig(s.customize);
+  const css = themeCss(cz);
+  const rawSecs = s.appearance?.popup_seconds;
+  const popupSecs = rawSecs != null && rawSecs !== '' && [0, 7, 8, 9, 10].includes(Number(rawSecs)) ? Number(rawSecs) : 8;
+  const popupUntil = popup?.valid_until ? String(popup.valid_until instanceof Date ? popup.valid_until.toISOString() : popup.valid_until).slice(0, 10) : '';
   const ann = s.announcement?.enabled ? { text: pick(s.announcement, 'text', locale), url: s.announcement.url } : null;
 
   return (
     <html lang={locale === 'bn' ? 'bn-BD' : 'en'} suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
+        {css ? <style id="vc-theme" dangerouslySetInnerHTML={{ __html: css }} /> : null}
         <IntroLoader label={pick(b, 'name', locale)} mode={s.appearance?.intro_mode} />
         <Header
           locale={locale}
@@ -65,10 +75,29 @@ export default async function SiteLayout({ children, params }: { children: React
           brand={pick(b, 'name', locale)}
           logo={siteLogo}
           announcement={ann}
-          labels={{ menu: t.menu, close: t.close, planTrip: t.bookATrip, track: t.myBooking, admin: t.adminPortal, call: t.call, whatsapp: t.whatsapp, language: t.language, languageCode: t.languageCode, skip: t.skip }}
+          bookUrl={cz.book_url || '/book'}
+          showTrack={cz.show_track}
+          labels={{ menu: t.menu, close: t.close, planTrip: (locale === 'bn' ? cz.book_label_bn : cz.book_label_en) || t.bookATrip, track: (locale === 'bn' ? cz.track_label_bn : cz.track_label_en) || t.myBooking, admin: t.adminPortal, call: t.call, whatsapp: t.whatsapp, language: t.language, languageCode: t.languageCode, skip: t.skip }}
         />
         <main id="main">{children}</main>
         <Footer locale={locale} t={t} menu={menu} business={b} social={s.social || {}} footer={s.footer || {}} logo={siteLogo} />
+        {popup ? (
+          <OfferPopup
+            seconds={popupSecs}
+            offer={{
+              key: `${popup.id}:${String(popup.updated_at instanceof Date ? popup.updated_at.getTime() : popup.updated_at || '')}`,
+              title: pick(popup, 'title', locale),
+              subtitle: pick(popup, 'subtitle', locale) || undefined,
+              badge: pick(popup, 'badge', locale) || undefined,
+              image: popup.image || null,
+              code: popup.promo_code || null,
+              href: offerHref(popup, locale),
+              external: /^https?:/.test(popup.link_url || ''),
+              until: popupUntil ? t.popupUntil.replace('{date}', formatDate(popupUntil, locale)) : undefined,
+            }}
+            labels={{ cta: t.popupCta, later: t.popupLater, close: t.close, copy: t.copy, copied: t.copied, special: t.popupSpecial }}
+          />
+        ) : null}
         <ContactStack
           phone={b.phone_primary || ''}
           whatsapp={b.whatsapp || ''}

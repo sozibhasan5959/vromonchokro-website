@@ -111,7 +111,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
       { key: 'cloudinary_cloud_name', label: 'Cloudinary cloud name', type: 'pattern', pattern: '^[A-Za-z0-9_-]{2,60}$', half: true, help: 'Cloudinary Console > Dashboard > "Cloud name".' },
       { key: 'cloudinary_upload_preset', label: 'Unsigned upload preset', type: 'pattern', pattern: '^[A-Za-z0-9_-]{2,80}$', half: true, help: 'Settings > Upload > Upload presets > Add: Signing mode "Unsigned", folder e.g. vromonchokro. Copy its name here. Never paste the API secret.' },
       { key: 'use_cloudinary', label: 'Upload new ERP files to Cloudinary', type: 'checkbox' },
-      { key: 'video_max_mb', label: 'Largest video upload (MB)', type: 'pattern', pattern: '^([5-9]|[1-9][0-9]|[12][0-9]{2}|300)$', half: true, help: 'Default 100. Cloudinary free plan allows up to 100 MB per video; paid plans more. Without Cloudinary, the hosting may also limit request size.' },
+      { key: 'video_max_mb', label: 'Largest video upload (MB)', type: 'pattern', pattern: '^([5-9]|[1-9][0-9]|[12][0-9]{2}|300)$', half: true, help: 'Default 200 (enough for a hero drone video). Cloudinary free plan allows up to 100 MB per video; paid plans more. Without Cloudinary, the hosting may also limit request size.' },
       { key: 'memories_enabled', label: 'Let guests submit memories (photos, videos, post links) on /memories', type: 'checkbox' },
       { key: 'memories_max_photos', label: 'Photos per guest memory', type: 'pattern', pattern: '^([1-9]|1[0-2])$', half: true, help: '1 to 12. Photos are resized to WebP on this server.' },
       { key: 'memories_video_mb', label: 'Guest video size limit (MB)', type: 'pattern', pattern: '^(0|[1-9]|[1-9][0-9]|100)$', half: true, help: '0 turns off guest video uploads (links still work). Default 50.' },
@@ -122,6 +122,16 @@ export const SETTING_GROUPS: SettingGroup[] = [
     fields: [
       { key: 'site_logo', label: 'Website logo (header and footer)', type: 'image', help: 'Use a white or light logo with a transparent background: it sits on the dark green header and footer. Leave empty to keep the built-in logo.' },
       { key: 'intro_mode', label: 'When to show it', type: 'select', half: true, options: [{ v: 'every_load', l: 'Every time a page is opened or refreshed' }, { v: 'session', l: 'Once per visit (first page only)' }, { v: 'off', l: 'Never' }], help: 'Moving between pages inside the site never replays it, so browsing stays fast.' },
+      { key: 'popup_seconds', label: 'Offer popup stays for', type: 'select', half: true, options: [{ v: '7', l: '7 seconds' }, { v: '8', l: '8 seconds' }, { v: '9', l: '9 seconds' }, { v: '10', l: '10 seconds' }, { v: '0', l: 'Until the visitor closes it' }], help: 'Turn the popup on for an offer in ERP > Offers ("Show as popup after the logo intro"). Each visitor sees it once per visit.' },
+    ],
+  },
+  {
+    key: 'office', label: 'Office & team', description: 'Office hours for staff attendance, and who gets new website enquiries and questions.',
+    fields: [
+      { key: 'office_start', label: 'Office starts at (24-hour, e.g. 10:00)', type: 'pattern', pattern: '^([01]?[0-9]|2[0-3]):[0-5][0-9]$', half: true, help: 'Staff who tap "I am in" later than this (plus the grace minutes) are marked late.' },
+      { key: 'late_grace', label: 'Grace minutes before "late"', type: 'pattern', pattern: '^([0-9]|[1-9][0-9]|1[0-7][0-9]|180)$', half: true, help: 'Default 15.' },
+      { key: 'weekly_off', label: 'Weekly holiday', type: 'select', half: true, options: [{ v: 'fri', l: 'Friday' }, { v: 'fri_sat', l: 'Friday and Saturday' }, { v: 'sat', l: 'Saturday' }, { v: 'sun', l: 'Sunday' }, { v: 'none', l: 'No weekly holiday' }], help: 'Not counted as absent in the monthly report.' },
+      { key: 'auto_assign', label: 'New website enquiries and questions', type: 'select', half: true, options: [{ v: 'on', l: 'Assign automatically to the least busy support / reservations person' }, { v: 'off', l: 'Leave unassigned (assign by hand)' }] },
     ],
   },
   {

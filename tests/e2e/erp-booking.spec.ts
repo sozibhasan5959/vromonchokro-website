@@ -110,3 +110,23 @@ test.describe.serial('ERP: booking taken by phone or at the office', () => {
     await ctx.close();
   });
 });
+
+test('a question from a package page lands in Enquiries, already assigned to a team member', async ({ page }) => {
+  await page.goto('/tours/sreemangal-tour');
+  const box = page.getByTestId('question-box');
+  await box.getByRole('button', { name: 'Ask a question' }).click();
+  await box.getByLabel('Your question').fill('Can you add bungee jumping and air tickets?');
+  await box.getByLabel('Your name').fill('E2E Question Guest');
+  await box.getByLabel('Phone / WhatsApp number').fill('01712345678');
+  await page.waitForTimeout(2600);
+  await box.getByRole('button', { name: 'Send question' }).click();
+  const ref = (await box.getByTestId('question-reference').textContent())!.trim();
+  const conn = await db();
+  const [[e]] = await conn.query<RowDataPacket[]>('SELECT kind, item_type, assigned_to, message FROM enquiries WHERE reference = ?', [ref]);
+  const [[note]] = await conn.query<RowDataPacket[]>("SELECT note FROM enquiry_notes n JOIN enquiries e ON e.id = n.enquiry_id WHERE e.reference = ? AND note LIKE 'Auto-assigned%'", [ref]);
+  await conn.execute("DELETE FROM enquiries WHERE name = 'E2E Question Guest'");
+  await conn.end();
+  expect(e).toMatchObject({ kind: 'question', item_type: 'tour', message: 'Can you add bungee jumping and air tickets?' });
+  expect(e.assigned_to).toBeTruthy();
+  expect(note.note).toMatch(/^Auto-assigned to /);
+});

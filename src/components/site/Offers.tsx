@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn';
 
 const day = (v: unknown) => (v ? String(v instanceof Date ? v.toISOString() : v).slice(0, 10) : '');
 
-function offerHref(o: Row, locale: Locale) {
+export function offerHref(o: Row, locale: Locale) {
   if (o.link_url) return /^https?:/.test(o.link_url) ? o.link_url : lp(locale, o.link_url + (o.promo_code && !o.link_url.includes('?') ? `?promo=${o.promo_code}` : ''));
   return lp(locale, `/book${o.promo_code ? `?promo=${encodeURIComponent(o.promo_code)}` : ''}`);
 }

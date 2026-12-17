@@ -18,7 +18,7 @@ export const getSettings = cached(async () => {
   for (const r of rows) out[r.setting_key] = parseJson(r.setting_value, {});
   return out as {
     business: Row; social: Row; seo: Row; stats: { value: string; label_bn: string; label_en: string }[];
-    announcement: Row; footer: Row; integrations: Row; invoice?: Row; booking?: Row; media?: Row; appearance?: Row; ui_text?: { bn?: Record<string, string>; en?: Record<string, string> };
+    announcement: Row; footer: Row; integrations: Row; invoice?: Row; booking?: Row; media?: Row; appearance?: Row; hero?: Row; customize?: Row; ui_text?: { bn?: Record<string, string>; en?: Record<string, string> };
   };
 }, 'settings');
 
@@ -226,6 +226,18 @@ export const listOffers = cached(
       [today, today],
     ).catch(() => [] as Row[]),
   'offers',
+);
+
+/** The newest live offer marked "show as popup" (ERP > Offers), or null. */
+export const getPopupOffer = cached(
+  async (today: string) =>
+    queryOne<Row>(
+      `SELECT * FROM offers WHERE ${PUBLISHED} AND show_popup = 1 AND (valid_from IS NULL OR valid_from <= ?) AND (valid_until IS NULL OR valid_until >= ?)
+         AND (usage_limit IS NULL OR used_count < usage_limit)
+       ORDER BY updated_at DESC, id DESC LIMIT 1`,
+      [today, today],
+    ).catch(() => null),
+  'popup-offer',
 );
 
 export const listMemories = cached(

@@ -21,7 +21,7 @@ const antiSpam = {
 };
 
 export const enquirySchema = z.object({
-  kind: z.enum(['booking', 'custom', 'visa', 'property', 'general']).default('booking'),
+  kind: z.enum(['booking', 'custom', 'visa', 'property', 'general', 'question']).default('booking'),
   item_type: z.enum(['tour', 'event', 'visa', 'resort', 'houseboat', 'destination']).optional(),
   item_slug: z.string().trim().max(160).optional(),
   name: z.string().trim().min(2, 'required').max(120),
@@ -38,6 +38,9 @@ export const enquirySchema = z.object({
   message: z.string().trim().max(3000).optional(),
   locale: z.enum(['bn', 'en']).default('bn'),
   ...antiSpam,
+}).superRefine((d, ctx) => {
+  // A question from a package page must say what the guest wants to know.
+  if (d.kind === 'question' && (d.message || '').length < 5) ctx.addIssue({ code: 'custom', path: ['message'], message: 'required' });
 });
 
 export const contactSchema = z.object({

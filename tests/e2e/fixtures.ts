@@ -2,12 +2,12 @@ import { test as base, expect } from '@playwright/test';
 
 /**
  * Every test turns the brand intro off (it plays on every page load) so it does not cover
- * the page. Tests that check the intro itself use `base` from @playwright/test directly.
+ * the page, and hides the offer popup. Tests that check the intro itself use `base` from @playwright/test directly.
  */
 export const test = base.extend({
   context: async ({ context }, provide) => {
     await context.addInitScript(() => {
-      try { sessionStorage.setItem('vc-intro-off', '1'); } catch {}
+      try { sessionStorage.setItem('vc-intro-off', '1'); sessionStorage.setItem('vc-popup-off', '1'); } catch {}
     });
     await provide(context);
   },

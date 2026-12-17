@@ -56,10 +56,30 @@ export async function insertEnquiry(data: {
           data.email ?? null, data.destination ? cleanText(data.destination, 160) : null, data.travel_date || null, data.adults, data.children,
           data.message ? cleanText(data.message, 3000) : null, data.locale, data.ip, ua],
       );
+      await autoAssign(ref).catch((e) => console.error('autoAssign', (e as Error).message));
       return ref;
     } catch (err: unknown) {
       if ((err as { code?: string }).code !== 'ER_DUP_ENTRY') throw err;
     }
   }
   throw new Error('Could not allocate an enquiry reference');
+}
+
+/**
+ * New website enquiries and questions go straight to a team member: the active support / reservations person with the
+ * fewest open enquiries (admins only when there is nobody else). Turn off in Settings > Office & team.
+ */
+export async function autoAssign(reference: string) {
+  const { getSettings } = await import('../repos/content');
+  if ((await getSettings() as { office?: { auto_assign?: string } }).office?.auto_assign === 'off') return;
+  const pick = async (roles: string[]) => queryOne<{ id: number; name: string }>(
+    `SELECT u.id, u.name FROM users u
+      WHERE u.is_active = 1 AND u.role IN (${roles.map(() => '?').join(',')})
+      ORDER BY (SELECT COUNT(*) FROM enquiries e WHERE e.assigned_to = u.id AND e.status IN ('new','contacted','follow_up')), u.id LIMIT 1`, roles);
+  const who = (await pick(['support', 'reservations'])) || (await pick(['admin', 'super_admin']));
+  if (!who) return;
+  const e = await queryOne<{ id: number }>('SELECT id FROM enquiries WHERE reference = ? AND assigned_to IS NULL', [reference]);
+  if (!e) return;
+  await execute('UPDATE enquiries SET assigned_to = ? WHERE id = ?', [who.id, e.id]);
+  await execute('INSERT INTO enquiry_notes (enquiry_id, user_id, note) VALUES (?, NULL, ?)', [e.id, `Auto-assigned to ${who.name}`]);
 }

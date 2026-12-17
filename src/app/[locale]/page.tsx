@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Anchor, ShieldCheck, Compass as CompassIcon, MapPinned, CalendarCheck, BedDouble, CalendarClock, Compass, FileCheck2, Phone, Plane, Quote, Ship, UsersRound } from 'lucide-react';
 import { RegionTabs } from '@/components/site/RegionTabs';
 import { HeroSlider } from '@/components/site/HeroSlider';
+import { heroConfig, heroPoster, heroVideo } from '@/lib/hero';
 import { SearchDock } from '@/components/site/SearchDock';
 import { searchOptions } from '@/lib/search-options';
 import { SectionHead } from '@/components/site/SectionHead';
@@ -489,6 +490,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const [sections, slides, dests, visas, props] = await Promise.all([getHomeSections(), getHeroSlides(), listDestinations({}), listVisas(), listProperties()]);
   const visible = sections.filter((s) => s.is_visible);
   const hero = visible.find((s) => s.section_key === 'hero');
+  const heroCfg = heroConfig(settings.hero);
+  const heroVid = heroCfg.mode === 'video' ? heroVideo(heroCfg.video) : null;
   const base = siteUrl(settings.seo);
   const b = settings.business || {};
 
@@ -523,7 +526,12 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           slides={slides.map((sl) => ({ id: sl.id, title: pick(sl, 'title', locale), image: sl.image }))}
           heading={pick(hero, 'heading', locale)}
           sub={pick(hero, 'subheading', locale)}
-          badge={t.homeHeroBadge.replace('{name}', pick(b, 'name', locale))}
+          badge={pick(heroCfg as unknown as Row, 'badge', locale) || t.homeHeroBadge.replace('{name}', pick(b, 'name', locale))}
+          video={heroVid}
+          poster={heroVid ? heroPoster(heroCfg, slides[0]?.image) : null}
+          overlay={heroCfg.overlay}
+          speed={heroCfg.speed}
+          show={{ badge: heroCfg.show_badge, heading: heroCfg.show_heading, sub: heroCfg.show_sub, search: heroCfg.show_search, dots: heroCfg.show_dots }}
         >
           <SearchDock locale={locale} options={searchOptions(dests, visas, props, locale)} />
         </HeroSlider>

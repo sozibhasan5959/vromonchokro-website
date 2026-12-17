@@ -2,7 +2,7 @@ import 'server-only';
 import { query } from '../db';
 
 export const ENQ_STATUSES = ['new', 'contacted', 'follow_up', 'confirmed', 'cancelled'] as const;
-export const ENQ_KINDS = ['booking', 'custom', 'visa', 'property', 'general'] as const;
+export const ENQ_KINDS = ['booking', 'custom', 'visa', 'property', 'general', 'question'] as const;
 
 export type EnqFilter = { status?: string; kind?: string; q?: string; from?: string; to?: string; assigned?: string };
 

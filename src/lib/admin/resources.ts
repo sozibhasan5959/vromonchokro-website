@@ -186,7 +186,7 @@ export const RESOURCES: Resource[] = [
   {
     key: 'offers', table: 'offers', label: 'Offers & promo codes', singular: 'Offer', orderBy: 'is_featured DESC, sort_order, id DESC', sortable: true, hasStatus: true,
     publicPath: () => '/offers', search: ['title_bn', 'title_en', 'promo_code'], filters: [STATUS_FILTER],
-    list: [{ col: 'image', label: '', kind: 'image' }, { col: 'title_bn', label: 'Offer' }, { col: 'promo_code', label: 'Code' }, { col: 'valid_until', label: 'Valid until', kind: 'date' }, { col: 'used_count', label: 'Used' }, { col: 'is_featured', label: 'Campaign', kind: 'bool' }, LIST_STATUS],
+    list: [{ col: 'image', label: '', kind: 'image' }, { col: 'title_bn', label: 'Offer' }, { col: 'promo_code', label: 'Code' }, { col: 'valid_until', label: 'Valid until', kind: 'date' }, { col: 'used_count', label: 'Used' }, { col: 'is_featured', label: 'Campaign', kind: 'bool' }, { col: 'show_popup', label: 'Popup', kind: 'bool' }, LIST_STATUS],
     fields: [
       { name: 'title', label: 'Offer title', type: 'text', i18n: true, required: true, max: 255, help: 'e.g. Tourism fair: 20% off all Sundarban cruises' },
       { name: 'subtitle', label: 'One-line summary', type: 'text', i18n: true, max: 500 },
@@ -204,6 +204,7 @@ export const RESOURCES: Resource[] = [
       { name: 'valid_until', label: 'Ends on', type: 'date', group: 'side', help: 'The offer hides itself after this day.' },
       { name: 'usage_limit', label: 'Usage limit', type: 'number', group: 'side', help: 'Optional. The code stops working after this many bookings.' },
       { name: 'is_featured', label: 'Campaign banner (big banner on Offers page and homepage)', type: 'checkbox', group: 'side' },
+      { name: 'show_popup', label: 'Show as popup after the logo intro', type: 'checkbox', group: 'side', help: 'First-time visitors see it in the centre of the screen for a few seconds. If several offers have this on, the newest one shows. Seconds: Settings > Appearance.' },
       STATUS, PUBLISH_AT, SORT,
     ],
   },

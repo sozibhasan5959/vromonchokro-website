@@ -434,7 +434,7 @@ function SheetSource({ source: s, url, canEdit, google }: { source: SourceRow | 
               </select></label>
             {blocks ? <p className="self-end pb-2 text-xs text-ink-500 sm:col-span-1">Header rows are found by themselves.</p>
               : <label className="sm:col-span-1"><Label>Header row</Label><input name="header_row" type="number" min={1} max={50} className={inputCls} defaultValue={s?.header_row ?? 1} /></label>}
-            <label className="sm:col-span-2"><Label>Re-check every (minutes)</Label><input name="sync_minutes" type="number" min={2} max={1440} className={inputCls} defaultValue={s?.sync_minutes ?? 10} /></label>
+            <label className="sm:col-span-2"><Label>Re-check every (minutes)</Label><input name="sync_minutes" type="number" min={2} max={1440} className={inputCls} defaultValue={s?.sync_minutes ?? 5} /></label>
             {layout === 'booking_list' ? (
               <>
                 <p className="text-sm text-ink-700 sm:col-span-6">Column headers (leave empty to detect &quot;Room&quot;, &quot;Check-in&quot;, &quot;Check-out&quot;, &quot;Status&quot; automatically, in English or Bangla):</p>

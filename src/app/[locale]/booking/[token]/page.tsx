@@ -123,6 +123,21 @@ export default async function BookingPage({ params, searchParams }: Props) {
           ) : null}
         </section>
 
+        {st !== 'cancelled' && (online.length || manual.length) && tot.due > 0 ? (
+          <section className="mt-6 overflow-hidden rounded-2xl bg-white shadow-[0_18px_40px_-24px_rgba(7,31,23,.4)] ring-1 ring-forest-200" data-testid="pay-card">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-forest-900 px-5 py-4 text-white sm:px-6">
+              <h2 className="text-xl font-bold">{t.payNow}</h2>
+              <p className="text-sm text-white/80">{t.due}: <b className="font-display text-2xl tabular-nums text-white">{m(tot.due)}</b></p>
+            </div>
+            <div className="p-5 sm:p-6">
+            <PaymentPanel token={b.token} t={t} invoiceNo={b.invoice_no} due={tot.due} dueLabel={m(tot.due)}
+              online={online.map((g) => ({ code: g.code, title: g.title }))}
+              amounts={amounts ? { advance: amounts.advance, full: amounts.full, advanceLabel: amounts.advance ? t.payAdvance.replace('{amount}', m(amounts.advance)) : '', fullLabel: t.payFull.replace('{amount}', m(amounts.full)) } : null}
+              onlineLocked={!amounts} manual={manual.map((x) => ({ code: x.code, title: x.title, instructions: x.instructions, details: x.details }))} />
+            </div>
+          </section>
+        ) : null}
+
         {docItems.length || docs.length || b.item_type === 'visa' ? (
           <DocumentUploader token={b.token} t={t} closed={st === 'cancelled'}
             items={docItems.map((i) => ({ key: i.key, label: locale === 'en' ? i.label_en : i.label_bn, note: locale === 'en' ? i.note_en : i.note_bn, required: i.required }))}
@@ -185,16 +200,6 @@ export default async function BookingPage({ params, searchParams }: Props) {
           ) : null}
           <p className="border-t border-sand-200 px-5 py-3 text-xs text-ink-500 sm:px-6">{t.downloadNote}</p>
         </section>
-
-        {st !== 'cancelled' && (online.length || manual.length) && tot.due > 0 ? (
-          <section className="mt-6 rounded-2xl border border-sand-200 bg-white p-5 sm:p-6">
-            <h2 className="mb-4 text-xl font-bold text-forest-950">{t.payNow}</h2>
-            <PaymentPanel token={b.token} t={t} invoiceNo={b.invoice_no} due={tot.due} dueLabel={m(tot.due)}
-              online={online.map((g) => ({ code: g.code, title: g.title }))}
-              amounts={amounts ? { advance: amounts.advance, full: amounts.full, advanceLabel: amounts.advance ? t.payAdvance.replace('{amount}', m(amounts.advance)) : '', fullLabel: t.payFull.replace('{amount}', m(amounts.full)) } : null}
-              onlineLocked={!amounts} manual={manual.map((x) => ({ code: x.code, title: x.title, instructions: x.instructions, details: x.details }))} />
-          </section>
-        ) : null}
 
         <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-forest-50 p-5 sm:p-6">
           <div><p className="font-bold text-forest-950">{t.needHelp}</p><p className="text-sm text-ink-700">{t.invoiceNo}: <b className="font-mono">{b.invoice_no}</b></p></div>

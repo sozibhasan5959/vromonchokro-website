@@ -115,7 +115,7 @@ test.describe.serial('booking, invoice and payment flow', () => {
     const page = await ctx.newPage();
     page.on('dialog', (d) => d.accept());
     await page.goto(`/erp/bookings?q=${invoice}`);
-    await page.getByRole('link', { name: invoice }).click();
+    await page.getByRole('link', { name: invoice, exact: true }).click();
     await expect(page.getByText('E2E Booker')).toBeVisible();
     await page.getByRole('button', { name: 'Save price' }).click();
     await expect(page.getByText(/Price updated/)).toBeVisible();

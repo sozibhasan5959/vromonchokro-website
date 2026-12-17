@@ -45,7 +45,7 @@ function sourceFrom(b: Record<string, any>) {
     layout: (layout === 'day_blocks' ? 'dates_rows' : layout) as Exclude<(typeof LAYOUTS)[number], 'day_blocks'>,
     header_row: num(b.header_row || 1, 1, 50, 'Header row')!, list_columns: JSON.stringify(Object.fromEntries(Object.entries(lc).filter(([, v]) => v))),
     booked_words: cleanText(b.booked_words, 255) || null, free_words: cleanText(b.free_words, 255) || null, write_mode,
-    write_spreadsheet_id: wsid, write_sheet_name: cleanText(b.write_sheet_name, 120) || null, sync_minutes: num(b.sync_minutes || 10, 2, 1440, 'Sync interval')!,
+    write_spreadsheet_id: wsid, write_sheet_name: cleanText(b.write_sheet_name, 120) || null, sync_minutes: num(b.sync_minutes || 5, 2, 1440, 'Sync interval')!,
   };
 }
 

@@ -76,29 +76,38 @@ export function BookingWorkflow({ id, status, staff, me, assignedTo, receivedBy,
 }
 
 export function PricingForm({ id, unit, qty, discount, extras, currency, priceConfirmed, canEdit }: {
-  id: number; unit: number | null; qty: number; discount: number; extras: { label: string; amount: number }[]; currency: string; priceConfirmed: boolean; canEdit: boolean;
+  id: number; unit: number | null; qty: number; discount: number; extras: { label: string; amount: number; qty?: number; rate?: number; kind?: string; unit?: string }[]; currency: string; priceConfirmed: boolean; canEdit: boolean;
 }) {
   const { busy, run } = useAct();
   const [u, setU] = useState(unit === null ? '' : String(unit));
   const [q, setQ] = useState(String(qty));
   const [d, setD] = useState(String(discount || 0));
-  const [ex, setEx] = useState(extras.map((e) => ({ label: e.label, amount: String(e.amount) })));
-  const total = Math.max(0, (Number(u) || 0) * (Number(q) || 1) + ex.reduce((s, e) => s + (Number(e.amount) || 0), 0) - (Number(d) || 0));
+  const [ex, setEx] = useState(extras.map((e) => ({ label: e.label, kind: e.kind || 'other', unit: e.unit || '', qty: String(e.qty ?? 1), rate: String(e.rate ?? (Number(e.amount) / (e.qty || 1))) })));
+  const exAmt = (x: { qty: string; rate: string }) => (Number(x.qty) || 0) * (Number(x.rate) || 0);
+  const total = Math.max(0, (Number(u) || 0) * (Number(q) || 1) + ex.reduce((s, e) => s + exAmt(e), 0) - (Number(d) || 0));
   return (
-    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(`/api/erp/bookings/${id}`, { method: 'PATCH', body: { unit_price: u, quantity: q, discount: d, extras: ex.map((x) => ({ label: x.label, amount: Number(x.amount) || 0 })), price_confirmed: true } }, 'Price saved and confirmed'); }}>
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(`/api/erp/bookings/${id}`, { method: 'PATCH', body: { unit_price: u, quantity: q, discount: d, extras: ex.map((x) => ({ label: x.label, kind: x.kind, unit: x.unit || undefined, qty: Number(x.qty) || 1, rate: Number(x.rate) || 0 })), price_confirmed: true } }, 'Price saved and confirmed'); }}>
       {!priceConfirmed ? <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">This price is the website estimate. Check it, then save to mark it confirmed.</p> : null}
       <div className="grid grid-cols-2 gap-3">
         <label className="text-sm">Rate per person / unit ({currency})<input value={u} onChange={(e) => setU(e.target.value)} inputMode="decimal" disabled={!canEdit} className={`${inputCls} mt-1`} /></label>
         <label className="text-sm">Quantity<input value={q} onChange={(e) => setQ(e.target.value)} type="number" min={1} disabled={!canEdit} className={`${inputCls} mt-1`} /></label>
       </div>
-      {ex.map((x, i) => (
-        <div key={i} className="grid grid-cols-[1fr_7rem_auto] gap-2">
-          <input aria-label="Extra item" placeholder="Extra (e.g. Room upgrade, transport)" value={x.label} onChange={(e) => setEx(ex.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} disabled={!canEdit} className={inputCls} />
-          <input aria-label="Extra amount" placeholder="Amount" inputMode="decimal" value={x.amount} onChange={(e) => setEx(ex.map((y, j) => (j === i ? { ...y, amount: e.target.value } : y)))} disabled={!canEdit} className={inputCls} />
-          <button type="button" className={btn.ghost} disabled={!canEdit} onClick={() => setEx(ex.filter((_, j) => j !== i))} aria-label="Remove line"><Trash2 className="size-4" /></button>
-        </div>
-      ))}
-      {canEdit ? <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-forest-800" onClick={() => setEx([...ex, { label: '', amount: '' }])}><Plus className="size-4" />Add extra line</button> : null}
+      {ex.length ? <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">Extra services and food</p> : null}
+      {ex.map((x, i) => {
+        const up = (patch: Partial<typeof x>) => setEx(ex.map((y, j) => (j === i ? { ...y, ...patch } : y)));
+        return (
+          <div key={i} className="grid grid-cols-[5.5rem_1fr_3.5rem_5.5rem_auto] gap-1.5">
+            <select aria-label="Extra type" value={x.kind} onChange={(e) => up({ kind: e.target.value })} disabled={!canEdit} className={`${inputCls} px-1.5 text-xs`}>
+              {[['service', 'Service'], ['food', 'Food'], ['transport', 'Transport'], ['ticket', 'Ticket'], ['other', 'Other']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <input aria-label="Extra item" placeholder="Guide, lunch, transport…" value={x.label} onChange={(e) => up({ label: e.target.value })} disabled={!canEdit} className={inputCls} />
+            <input aria-label="Extra quantity" type="number" min={1} value={x.qty} onChange={(e) => up({ qty: e.target.value })} disabled={!canEdit} className={`${inputCls} px-1.5`} />
+            <input aria-label="Extra price" placeholder="Price" inputMode="decimal" value={x.rate} onChange={(e) => up({ rate: e.target.value })} disabled={!canEdit} className={inputCls} />
+            <button type="button" className={btn.ghost} disabled={!canEdit} onClick={() => setEx(ex.filter((_, j) => j !== i))} aria-label="Remove line"><Trash2 className="size-4" /></button>
+          </div>
+        );
+      })}
+      {canEdit ? <button type="button" className="inline-flex items-center gap-1 text-sm font-semibold text-forest-800" onClick={() => setEx([...ex, { label: '', kind: 'service', unit: '', qty: '1', rate: '' }])}><Plus className="size-4" />Add service / food</button> : null}
       <label className="block text-sm">Discount ({currency})<input value={d} onChange={(e) => setD(e.target.value)} inputMode="decimal" disabled={!canEdit} className={`${inputCls} mt-1`} /></label>
       <div className="flex items-center justify-between rounded-md bg-sand-100 px-3 py-2"><span className="text-sm font-semibold">Total</span><span className="font-bold tabular-nums">{total.toLocaleString('en-IN')} {currency}</span></div>
       {canEdit ? <button className={btn.primary} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Save price</button> : null}
@@ -277,51 +286,5 @@ export function ConvertEnquiry({ id }: { id: number }) {
       try { const r = await api(`/api/erp/enquiries/${id}/convert`, { body: {} }); router.push(`/erp/bookings/${r.id}`); }
       catch (e) { toast((e as ApiError).message, 'error'); setBusy(false); }
     }}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}Create booking & invoice</button>
-  );
-}
-
-export function NewBookingForm({ options, staff, me }: { options: { key: string; label: string; group: string; price: number | null }[]; staff: Staff[]; me: number }) {
-  const { api, toast } = useAdmin();
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [item, setItem] = useState('');
-  const groups = Array.from(new Set(options.map((o) => o.group)));
-  const sel = options.find((o) => o.key === item);
-  return (
-    <form className="grid gap-4 md:grid-cols-2" onSubmit={async (e) => {
-      e.preventDefault();
-      setBusy(true);
-      try {
-        const body = { ...Object.fromEntries(new FormData(e.currentTarget).entries()), item: item || undefined };
-        const r = await api('/api/erp/bookings', { body });
-        toast(`Booking ${r.invoice_no} created`);
-        router.push(`/erp/bookings/${r.id}`);
-      } catch (err) { toast((err as Error).message, 'error'); setBusy(false); }
-    }}>
-      <label className="text-sm md:col-span-2">Package<select value={item} onChange={(e) => setItem(e.target.value)} className={`${inputCls} mt-1`}>
-        <option value="">Custom trip / other destination</option>
-        {groups.map((g) => <optgroup key={g} label={g}>{options.filter((o) => o.group === g).map((o) => <option key={o.key} value={o.key}>{o.label}{o.price ? ` · ৳${o.price.toLocaleString('en-IN')}` : ''}</option>)}</optgroup>)}
-      </select></label>
-      {!item ? <label className="text-sm md:col-span-2">Destination / trip name<input name="destination" className={`${inputCls} mt-1`} /></label> : null}
-      <label className="text-sm">Guest name<input name="name" required className={`${inputCls} mt-1`} /></label>
-      <label className="text-sm">Mobile<input name="phone" required type="tel" className={`${inputCls} mt-1`} /></label>
-      <label className="text-sm">Email (optional)<input name="email" type="email" className={`${inputCls} mt-1`} /></label>
-      <label className="text-sm">Address (optional)<input name="address" className={`${inputCls} mt-1`} /></label>
-      <label className="text-sm">Check-in / travel date<input name="check_in" type="date" className={`${inputCls} mt-1`} /></label>
-      <label className="text-sm">Check-out / return<input name="check_out" type="date" className={`${inputCls} mt-1`} /></label>
-      <div className="grid grid-cols-3 gap-3 md:col-span-2">
-        <label className="text-sm">Adults<input name="adults" type="number" min={1} defaultValue={2} className={`${inputCls} mt-1`} /></label>
-        <label className="text-sm">Children<input name="children" type="number" min={0} defaultValue={0} className={`${inputCls} mt-1`} /></label>
-        <label className="text-sm">Rooms<input name="rooms" type="number" min={1} className={`${inputCls} mt-1`} /></label>
-      </div>
-      <label className="text-sm">Rate per person / unit (৳)<input name="unit_price" inputMode="decimal" placeholder={sel?.price ? String(sel.price) : 'Leave empty to set later'} className={`${inputCls} mt-1`} /></label>
-      <label className="text-sm">Discount (৳)<input name="discount" inputMode="decimal" defaultValue={0} className={`${inputCls} mt-1`} /></label>
-      <label className="text-sm">Received by<select name="received_by" defaultValue={me} className={`${inputCls} mt-1`}>{staff.map((s) => <option key={s.id} value={s.id}>{staffLabel(s)}</option>)}</select></label>
-      <label className="text-sm">Handled by<select name="assigned_to" defaultValue={me} className={`${inputCls} mt-1`}><option value="">Not set</option>{staff.map((s) => <option key={s.id} value={s.id}>{staffLabel(s)}</option>)}</select></label>
-      <label className="text-sm">Source<select name="source" defaultValue="phone" className={`${inputCls} mt-1`}>{[['phone', 'Phone call'], ['whatsapp', 'WhatsApp'], ['facebook', 'Facebook'], ['walk_in', 'Office walk-in'], ['website', 'Website'], ['other', 'Other']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-      <label className="text-sm">Invoice language<select name="locale" defaultValue="en" className={`${inputCls} mt-1`}><option value="en">English</option><option value="bn">বাংলা</option></select></label>
-      <label className="text-sm md:col-span-2">Note<textarea name="note" rows={2} className={`${inputCls} mt-1`} /></label>
-      <div className="md:col-span-2"><button className={btn.primary} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}Create booking</button></div>
-    </form>
   );
 }

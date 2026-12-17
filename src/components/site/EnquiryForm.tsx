@@ -9,7 +9,7 @@ import type { Locale } from '@/lib/i18n';
 
 type Props = {
   locale: Locale;
-  t: Pick<Dict, 'name' | 'mobile' | 'emailOptional' | 'travelDate' | 'adults' | 'children' | 'messageOptional' | 'sendEnquiry' | 'submitting' | 'enquirySent' | 'enquiryRef' | 'enquiryNext' | 'enquiryNote' | 'formError' | 'serverError' | 'tooMany' | 'required' | 'invalidPhone' | 'invalidEmail' | 'enquireWhatsapp' | 'destination'>;
+  t: Pick<Dict, 'name' | 'mobile' | 'mobileWa' | 'emailOptional' | 'travelDate' | 'adults' | 'children' | 'messageOptional' | 'sendEnquiry' | 'submitting' | 'enquirySent' | 'enquiryRef' | 'enquiryNext' | 'enquiryNote' | 'formError' | 'serverError' | 'tooMany' | 'required' | 'invalidPhone' | 'invalidEmail' | 'enquireWhatsapp' | 'destination'>;
   kind?: 'booking' | 'custom' | 'visa' | 'property' | 'general';
   itemType?: 'tour' | 'event' | 'visa' | 'resort' | 'houseboat' | 'destination';
   itemSlug?: string;
@@ -68,7 +68,7 @@ export function EnquiryForm({ idPrefix = 'enq', locale, t, kind = 'booking', ite
         <input id={`${id}-name`} name="name" required autoComplete="name" className={inputCls(err('name'))} aria-invalid={!!err('name')} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t.mobile} htmlFor={`${id}-phone`} error={err('phone')}>
+        <Field label={t.mobileWa} htmlFor={`${id}-phone`} error={err('phone')}>
           <input id={`${id}-phone`} name="phone" type="tel" inputMode="tel" required autoComplete="tel" placeholder="01XXXXXXXXX" className={inputCls(err('phone'))} aria-invalid={!!err('phone')} />
         </Field>
         <Field label={t.emailOptional} htmlFor={`${id}-email`} error={err('email')}>

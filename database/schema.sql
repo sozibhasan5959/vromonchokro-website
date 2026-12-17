@@ -925,3 +925,83 @@ PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'pin_env_hash');
 SET @s := IF(@c = 0, 'ALTER TABLE users ADD COLUMN pin_env_hash VARCHAR(255) NULL AFTER pin_hash', 'SELECT 1');
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- 013: Room details for resorts and houseboats (photos, video, amenities, description, bed)
+-- and bookings that take several rooms at once. Safe to re-run.
+
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'property_rooms' AND COLUMN_NAME = 'media_json');
+SET @s := IF(@c = 0, 'ALTER TABLE property_rooms ADD COLUMN media_json TEXT NULL COMMENT ''JSON [{type: image|video, url}]'' AFTER note_en, ADD COLUMN description_bn TEXT NULL AFTER media_json, ADD COLUMN description_en TEXT NULL AFTER description_bn, ADD COLUMN amenities_bn TEXT NULL COMMENT ''One per line'' AFTER description_en, ADD COLUMN amenities_en TEXT NULL AFTER amenities_bn, ADD COLUMN bed_bn VARCHAR(120) NULL AFTER amenities_en, ADD COLUMN bed_en VARCHAR(120) NULL AFTER bed_bn', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- The rooms of one booking. bookings.room_id keeps the first room (older bookings have only that).
+CREATE TABLE IF NOT EXISTS booking_rooms (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  booking_id INT UNSIGNED NOT NULL,
+  room_id INT UNSIGNED NOT NULL,
+  qty SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  price_per_night DECIMAL(12,2) NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_booking_rooms (booking_id, room_id),
+  KEY idx_booking_rooms_room (room_id),
+  CONSTRAINT fk_booking_rooms_booking FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE CASCADE,
+  CONSTRAINT fk_booking_rooms_room FOREIGN KEY (room_id) REFERENCES property_rooms (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+
+-- Things staff add to a booking with a price and quantity: guide, room cleaning, meals, transport, tickets…
+CREATE TABLE IF NOT EXISTS service_catalog (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  kind ENUM('service','food','transport','ticket','other') NOT NULL DEFAULT 'service',
+  name_bn VARCHAR(160) NOT NULL,
+  name_en VARCHAR(160) NULL,
+  unit_bn VARCHAR(60) NULL COMMENT 'e.g. জন প্রতি, প্লেট',
+  unit_en VARCHAR(60) NULL COMMENT 'e.g. per person, plate',
+  price DECIMAL(12,2) NOT NULL DEFAULT 0,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_service_catalog_kind (kind, is_active, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO service_catalog (kind, name_bn, name_en, unit_bn, unit_en, price, sort_order)
+SELECT * FROM (
+  SELECT 'service' AS k, 'ট্যুর গাইড' AS a, 'Tour guide' AS b, 'দিন' AS c, 'day' AS d, 1500 AS e, 1 AS f UNION ALL
+  SELECT 'service', 'রুম ক্লিনিং', 'Room cleaning', 'বার', 'time', 300, 2 UNION ALL
+  SELECT 'transport', 'এয়ারপোর্ট পিকআপ', 'Airport pickup', 'ট্রিপ', 'trip', 2500, 3 UNION ALL
+  SELECT 'food', 'সকালের নাস্তা', 'Breakfast', 'জন', 'person', 250, 4 UNION ALL
+  SELECT 'food', 'দুপুরের খাবার', 'Lunch', 'জন', 'person', 450, 5 UNION ALL
+  SELECT 'food', 'রাতের খাবার', 'Dinner', 'জন', 'person', 450, 6 UNION ALL
+  SELECT 'food', 'বারবিকিউ', 'BBQ dinner', 'জন', 'person', 900, 7
+) seed WHERE NOT EXISTS (SELECT 1 FROM service_catalog);
+
+-- Staff tap "I'm in" when they reach the office and "Leaving" when they go; one row per person per day.
+CREATE TABLE IF NOT EXISTS attendance (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  day DATE NOT NULL,
+  check_in DATETIME NOT NULL,
+  check_out DATETIME NULL,
+  status ENUM('present','late','half_day','leave','absent') NOT NULL DEFAULT 'present',
+  note VARCHAR(255) NULL,
+  ip VARCHAR(45) NULL,
+  edited_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_attendance_day (user_id, day),
+  KEY idx_attendance_day (day),
+  CONSTRAINT fk_attendance_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Offer shown as a popup on the website after the logo intro (only one at a time is used: the newest).
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'offers' AND COLUMN_NAME = 'show_popup');
+SET @s := IF(@c = 0, 'ALTER TABLE offers ADD COLUMN show_popup TINYINT(1) NOT NULL DEFAULT 0 AFTER is_featured', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- Questions asked from a package page ("Ask a question") are enquiries of kind 'question'.
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enquiries' AND COLUMN_NAME = 'kind' AND COLUMN_TYPE LIKE '%question%');
+SET @s := IF(@c = 0, 'ALTER TABLE enquiries MODIFY kind ENUM(''booking'',''custom'',''visa'',''property'',''general'',''question'') NOT NULL DEFAULT ''booking''', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;

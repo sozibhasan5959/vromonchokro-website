@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     if (looksLikeBot(d)) return json({ ok: true, url: lp(d.locale, '/') });
     try {
       const b = await holdStay({
-        roomId: d.room_id, checkIn: d.check_in, checkOut: d.check_out, adults: d.adults, children: d.children,
+        rooms: d.rooms?.length ? d.rooms.map((r) => ({ roomId: r.room_id, qty: r.qty })) : [{ roomId: d.room_id!, qty: 1 }], checkIn: d.check_in, checkOut: d.check_out, adults: d.adults, children: d.children,
         name: d.name, phone: d.phone, email: d.email, note: d.message, locale: d.locale, ip, userAgent: await userAgent(),
       });
       return json({ ok: true, invoice_no: b.invoice_no, url: lp(d.locale, `/booking/${b.token}?new=1`) });

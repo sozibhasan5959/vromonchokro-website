@@ -4,7 +4,7 @@ import { getSettings } from '../repos/content';
 import { siteUrl } from '../seo';
 import { lines, lp, parseJson, pick } from '../i18n';
 import { notInHtml } from '@/components/site/PackageView';
-import { bookingItem, bookingPayments, invoiceTotals, type Booking } from './bookings';
+import { bookingItem, bookingPayments, bookingRoomLines, invoiceTotals, type Booking } from './bookings';
 import { publicMethods } from './payments';
 import { PAPERS, TEMPLATES, type InvoiceData, type InvLang, type TripInfo, type Paper, type Template } from '@/components/invoice/Invoice';
 
@@ -23,7 +23,7 @@ export async function loadInvoiceData(b: Booking, lang: InvLang, opts: { office?
   const s = await getSettings();
   const biz = s.business || {};
   const inv = s.invoice || {};
-  const [item, payments, methods, staff] = await Promise.all([
+  const [item, payments, methods, staff, rooms] = await Promise.all([
     bookingItem(b, lang),
     bookingPayments(b.id, !opts.office),
     inv.show_payment_methods === false ? Promise.resolve([]) : publicMethods(lang),
@@ -32,10 +32,11 @@ export async function loadInvoiceData(b: Booking, lang: InvLang, opts: { office?
         `SELECT (SELECT name FROM users WHERE id = ?) AS received, (SELECT name FROM users WHERE id = ?) AS assigned, (SELECT name FROM users WHERE id = ?) AS confirmed`,
         [b.received_by ?? 0, b.assigned_to ?? 0, b.confirmed_by ?? 0])
       : Promise.resolve(null),
+    bookingRoomLines(b, lang),
   ]);
   const site = siteUrl(s.seo).replace(/^https?:\/\//, '');
   return {
-    b, item, payments, totals: invoiceTotals(b),
+    b, item, payments, totals: invoiceTotals(b, rooms),
     business: {
       name: (lang === 'en' ? biz.name_en : biz.name_bn) || biz.name_en || 'VromonChokro',
       address: (lang === 'en' ? biz.address_en : biz.address_bn) || biz.address_en || '',

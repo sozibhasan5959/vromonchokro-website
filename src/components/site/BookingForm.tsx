@@ -1,5 +1,6 @@
 'use client';
 
+import { readTrip } from '@/lib/trip-prefill';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CalendarCheck2, Check, Clock3, Copy, Loader2, Minus, Plus, ShieldCheck, TicketPercent, X } from 'lucide-react';
 import { Field, inputCls } from './fields';
@@ -89,6 +90,14 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
   const [promoBusy, setPromoBusy] = useState(false);
 
   const today = new Date().toISOString().slice(0, 10);
+  // Date and travellers the guest already chose in the search box (or in the link) fill the form in.
+  useEffect(() => {
+    if (defaults?.date) return;
+    const trip = readTrip();
+    if (trip.date) setCheckIn(trip.date);
+    if (trip.adults && !defaults?.adults) setAdults(trip.adults);
+    if (trip.children && !defaults?.children) setChildren(trip.children);
+  }, [defaults?.date, defaults?.adults, defaults?.children]);
   const selected = fixed || options.find((o) => o.key === item);
   const isProperty = selected ? ['resort', 'houseboat'].includes(selected.type) : !!showRooms;
   const cur = selected?.currency || 'BDT';
@@ -278,7 +287,7 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
           <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={inputCls(err('name'))} aria-invalid={!!err('name')} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t.mobile} htmlFor={`${id}-phone`} error={err('phone')}>
+          <Field label={t.mobileWa} htmlFor={`${id}-phone`} error={err('phone')}>
             <input id={`${id}-phone`} type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" placeholder="01XXXXXXXXX" className={inputCls(err('phone'))} aria-invalid={!!err('phone')} />
           </Field>
           <Field label={t.emailOptional} htmlFor={`${id}-email`} error={err('email')}>

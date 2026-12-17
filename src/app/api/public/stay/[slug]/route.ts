@@ -6,6 +6,11 @@ import { availability, maybeSync, roomPrice } from '@/lib/server/availability';
 import { rateLimit } from '@/lib/server/rate-limit';
 import { clientIp } from '@/lib/server/request';
 
+const lines = (v?: string | null) => String(v || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 40);
+function media(raw?: string | null): { type: 'image' | 'video'; url: string }[] {
+  try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.filter((m) => m && typeof m.url === 'string').slice(0, 40) : []; } catch { return []; }
+}
+
 /**
  * Public availability of one resort / houseboat: free units per room per day.
  * Only counts are returned, never who booked or the sheet contents.
@@ -35,7 +40,11 @@ export function GET(req: Request, { params }: { params: Promise<{ slug: string }
       from, to, today, updated: p.last_ok_at, connected: !!Number(p.connected),
       rooms: rooms.map((r) => ({
         id: r.id, name_bn: r.name_bn, name_en: r.name_en || r.name_bn, note_bn: r.note_bn, note_en: r.note_en || r.note_bn,
-        units: r.units, max_guests: r.max_guests, price: roomPrice({ price_per_night: r.price_per_night, p_price: p.price_from }),
+        units: r.units, max_guests: r.max_guests,
+        bed_bn: r.bed_bn || null, bed_en: r.bed_en || r.bed_bn || null,
+        description_bn: r.description_bn || null, description_en: r.description_en || r.description_bn || null,
+        amenities_bn: lines(r.amenities_bn), amenities_en: lines(r.amenities_en || r.amenities_bn),
+        media: media(r.media_json), price: roomPrice({ price_per_night: r.price_per_night, p_price: p.price_from }),
         free: list.map((d) => {
           if (d < today) return 0;
           const c = counts[r.id]?.[d];

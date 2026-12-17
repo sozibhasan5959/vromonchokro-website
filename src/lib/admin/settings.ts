@@ -85,7 +85,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
   {
     key: 'invoice', label: 'Invoice', description: 'Default look of printed invoices. Staff can still pick another template or paper size on each invoice before printing.',
     fields: [
-      { key: 'template', label: 'Default template', type: 'select', half: true, options: [{ v: 'classic', l: 'Classic (bordered, formal)' }, { v: 'modern', l: 'Modern (green header band)' }, { v: 'compact', l: 'Compact (minimal, fits A5)' }] },
+      { key: 'template', label: 'Default template', type: 'select', half: true, options: [{ v: 'signature', l: 'Signature (logo side band, recommended)' }, { v: 'classic', l: 'Classic (bordered, formal)' }, { v: 'modern', l: 'Modern (green header band)' }, { v: 'compact', l: 'Compact (minimal, fits A5)' }] },
       { key: 'paper', label: 'Default paper size', type: 'select', half: true, options: [{ v: 'A4', l: 'A4 (210 × 297 mm)' }, { v: 'A5', l: 'A5 (148 × 210 mm)' }, { v: 'Letter', l: 'US Letter' }], help: 'A4 is standard in Bangladesh. The print window uses this size automatically.' },
       { key: 'copies', label: 'Copies printed by default', type: 'select', half: true, options: [{ v: 'both', l: 'Customer copy + office copy' }, { v: 'customer', l: 'Customer copy only' }, { v: 'office', l: 'Office copy only' }] },
       { key: 'signature_label', label: 'Signature line text', type: 'text', half: true, help: 'e.g. Authorised signature' },

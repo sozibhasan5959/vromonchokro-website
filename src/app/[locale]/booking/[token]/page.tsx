@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { CalendarDays, Check, CheckCircle2, Clock3, MapPin, MessageCircle, Phone, Users, XCircle } from 'lucide-react';
 import { ctx } from '@/lib/page';
 import { formatMoney, lp } from '@/lib/i18n';
-import { bookingItem, bookingPayments, getBookingByToken, invoiceTotals } from '@/lib/server/bookings';
+import { bookingItem, bookingPayments, getBookingByToken, invoiceTotals, bookingRoomLines } from '@/lib/server/bookings';
 import { publicMethods } from '@/lib/server/payments';
 import { payableAmounts, paySettings } from '@/lib/server/booking-pay';
 import { invoiceDefaults, loadInvoiceData, loadTripDetails } from '@/lib/server/invoice';
@@ -31,7 +31,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const biz = settings.business || {};
   const [item, payments, methods, defaults] = await Promise.all([bookingItem(b, locale), bookingPayments(b.id, true), publicMethods(locale), invoiceDefaults()]);
   const [invData, trip, docItems, docs] = await Promise.all([loadInvoiceData(b, locale), loadTripDetails(b, locale), checklistFor(b).catch(() => []), listDocs(b.id).catch(() => [])]);
-  const tot = invoiceTotals(b);
+  const tot = invoiceTotals(b, await bookingRoomLines(b, locale));
   const cur = b.currency || 'BDT';
   const m = (n: number) => formatMoney(n, cur, locale);
   const ps = paySettings(settings.booking);

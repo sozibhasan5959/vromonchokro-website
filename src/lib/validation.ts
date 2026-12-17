@@ -112,7 +112,9 @@ export const customerPaymentSchema = z.object({
 
 /** Instant room booking from a resort / houseboat page. Price and room are checked on the server. */
 export const stayBookingSchema = z.object({
-  room_id: z.coerce.number().int().positive(),
+  /** Several rooms: [{ room_id, qty }]. A single room_id (older pages) is still accepted. */
+  rooms: z.array(z.object({ room_id: z.coerce.number().int().positive(), qty: z.coerce.number().int().min(1).max(200).default(1) })).min(1).max(30).optional(),
+  room_id: z.coerce.number().int().positive().optional(),
   check_in: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'required'),
   check_out: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'required'),
   adults: z.coerce.number().int().min(1).max(50).default(1),
@@ -123,4 +125,4 @@ export const stayBookingSchema = z.object({
   message: z.string().trim().max(1000).optional(),
   locale: z.enum(['bn', 'en']).default('en'),
   ...antiSpam,
-});
+}).refine((d) => d.rooms?.length || d.room_id, { message: 'required', path: ['rooms'] });

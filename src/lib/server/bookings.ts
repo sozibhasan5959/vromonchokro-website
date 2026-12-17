@@ -2,6 +2,7 @@ import 'server-only';
 import crypto from 'node:crypto';
 import { execute, query, queryOne } from '../db';
 import { cleanText } from './sanitize';
+import { HttpError } from './api';
 
 export const BOOKING_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled'] as const;
 export const PAYMENT_STATUSES = ['unpaid', 'partial', 'paid', 'refunded'] as const;
@@ -39,9 +40,9 @@ function toBookable(type: Exclude<ItemType, 'custom'>, r: Record<string, any>, l
 }
 
 /** Everything a customer can pick in the booking form. Visa services are applied for through the enquiry form. */
-export async function listBookables(locale: string): Promise<Bookable[]> {
+export async function listBookables(locale: string, opts: { visa?: boolean } = {}): Promise<Bookable[]> {
   const out: Bookable[] = [];
-  for (const type of ['tour', 'event', 'resort', 'houseboat'] as const) {
+  for (const type of (opts.visa ? ['tour', 'event', 'resort', 'houseboat', 'visa'] : ['tour', 'event', 'resort', 'houseboat']) as ('tour' | 'event' | 'resort' | 'houseboat' | 'visa')[]) {
     const rows = await query<Record<string, any>>(`${SOURCES[type]} ORDER BY sort_order, id DESC LIMIT 200`);
     out.push(...rows.map((r) => toBookable(type, r, locale)));
   }
@@ -148,14 +149,62 @@ export async function bookingPayments(id: number, publicOnly = false) {
       WHERE p.booking_id = ?${publicOnly ? " AND p.status IN ('pending','verified','refunded')" : ''} ORDER BY p.id`, [id]);
 }
 
-export type InvoiceLine = { label: string; qty: number; unit: number; amount: number };
-export function invoiceTotals(b: Booking) {
+export type LineGroup = 'package' | 'rooms' | 'service' | 'food' | 'transport' | 'ticket' | 'other';
+export type InvoiceLine = { label: string; qty: number; unit: number; amount: number; group?: LineGroup; note?: string };
+export const EXTRA_KINDS = ['service', 'food', 'transport', 'ticket', 'other'] as const;
+export type ExtraKind = (typeof EXTRA_KINDS)[number];
+/** A priced extra on a booking (guide, room cleaning, meals, transport, tickets…). Older rows only have label + amount. */
+export type Extra = { label: string; amount: number; qty?: number; rate?: number; kind?: ExtraKind; unit?: string };
+
+export function parseExtras(raw: unknown): Extra[] {
+  let v: unknown = raw;
+  if (typeof raw === 'string') { try { v = JSON.parse(raw || '[]'); } catch { v = []; } }
+  return Array.isArray(v) ? (v as Extra[]).filter((e) => e && e.label) : [];
+}
+
+/** Validates extras sent by staff: amount = qty × rate when a rate is given. */
+export function cleanExtras(list: unknown, max = 60): Extra[] {
+  if (!Array.isArray(list) || list.length > max) throw new HttpError(422, 'Invalid extra lines');
+  const out: Extra[] = [];
+  for (const e of list as Record<string, unknown>[]) {
+    const label = cleanText(e?.label, 120);
+    if (!label) continue;
+    const kind = (EXTRA_KINDS as readonly string[]).includes(String(e?.kind)) ? (e.kind as ExtraKind) : undefined;
+    const qty = e?.qty === undefined || e?.qty === '' ? undefined : Number(e.qty);
+    const rate = e?.rate === undefined || e?.rate === '' ? undefined : Number(e.rate);
+    if (qty !== undefined && (!Number.isFinite(qty) || qty <= 0 || qty > 100000)) throw new HttpError(422, `Check the quantity of "${label}"`);
+    if (rate !== undefined && (!Number.isFinite(rate) || rate < 0 || rate > 100_000_000)) throw new HttpError(422, `Check the price of "${label}"`);
+    let amount = rate !== undefined ? Math.round(rate * (qty ?? 1) * 100) / 100 : Number(e?.amount || 0);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 100_000_000) throw new HttpError(422, `Check the amount of "${label}"`);
+    amount = Math.round(amount * 100) / 100;
+    out.push({ label, amount, ...(qty !== undefined ? { qty } : {}), ...(rate !== undefined ? { rate } : {}), ...(kind ? { kind } : {}), ...(e?.unit ? { unit: cleanText(e.unit, 40) } : {}) });
+  }
+  return out;
+}
+
+export type RoomInvoiceLine = { name: string; qty: number; price: number };
+/** Rooms of a multi-room booking for the invoice (empty for other bookings). */
+export async function bookingRoomLines(b: Booking, lang: string): Promise<RoomInvoiceLine[]> {
+  if (!b.room_id) return [];
+  const rows = await query<{ name_bn: string; name_en: string | null; qty: number; price: string }>(
+    'SELECT r.name_bn, r.name_en, br.qty, br.price_per_night AS price FROM booking_rooms br JOIN property_rooms r ON r.id = br.room_id WHERE br.booking_id = ? ORDER BY br.id', [b.id]).catch(() => []);
+  return rows.map((r) => ({ name: (lang === 'en' ? r.name_en : r.name_bn) || r.name_bn || r.name_en || '', qty: Number(r.qty), price: Number(r.price) }));
+}
+
+export function invoiceTotals(b: Booking, rooms: RoomInvoiceLine[] = []) {
   const lines: InvoiceLine[] = [];
   const unit = Number(b.unit_price || 0);
-  if (unit) lines.push({ label: b.item_title || b.destination || 'Travel package', qty: Number(b.quantity || 1), unit, amount: unit * Number(b.quantity || 1) });
-  let extras: { label: string; amount: number }[] = [];
-  try { extras = JSON.parse(b.extras_json || '[]'); } catch { /* ignore */ }
-  for (const e of extras) if (e && e.label) lines.push({ label: e.label, qty: 1, unit: Number(e.amount) || 0, amount: Number(e.amount) || 0 });
+  const qty = Number(b.quantity || 1);
+  const n = b.check_in && b.check_out ? Math.round((Date.parse(String(b.check_out).slice(0, 10)) - Date.parse(String(b.check_in).slice(0, 10))) / 86400000) : 0;
+  const roomSum = rooms.reduce((s, r) => s + r.qty * r.price, 0) * n;
+  // Room bookings: one line per room type, as long as they still add up to the booking's price.
+  if (rooms.length && n > 0 && Math.abs(roomSum - unit * qty) < 1) {
+    for (const r of rooms) lines.push({ group: 'rooms', label: r.name, note: `${r.qty} × ${n}`, qty: r.qty * n, unit: r.price, amount: r.qty * r.price * n });
+  } else if (unit) lines.push({ group: 'package', label: b.item_title || b.destination || 'Travel package', qty, unit, amount: unit * qty });
+  for (const e of parseExtras(b.extras_json)) {
+    const q = e.qty ?? 1;
+    lines.push({ group: e.kind || 'other', label: e.label, note: e.unit, qty: q, unit: e.rate ?? (q ? Number(e.amount) / q : Number(e.amount)), amount: Number(e.amount) || 0 });
+  }
   const subtotal = lines.reduce((s, l) => s + l.amount, 0);
   const total = Number(b.total || 0);
   const paid = Number(b.paid_amount || 0);

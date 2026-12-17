@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Copy, FileUp, Link2, Loader2, Lock, Plus, RefreshCw, Save, TestTube2, Trash2, Unlock } from 'lucide-react';
+import { Check, ChevronDown, Copy, FileUp, Film, ImagePlus, Link2, Loader2, Lock, Plus, RefreshCw, Save, TestTube2, Trash2, Unlock, X } from 'lucide-react';
+import { MediaPicker } from './MediaPicker';
+import { parseVideo } from '@/lib/video';
 import { useAdmin } from './AdminProvider';
 import { btn, inputCls } from './ui';
 import { cn } from '@/lib/cn';
@@ -100,7 +102,11 @@ export function GoogleConnection({ info, canEdit }: { info: Connection; canEdit:
 export type RoomRow = {
   id: number; name_bn: string; name_en: string | null; sheet_label: string | null; units: number; max_guests: number | null;
   price_per_night: string | null; note_bn: string | null; note_en: string | null; is_active: number; sort_order: number;
+  media_json?: string | null; description_bn?: string | null; description_en?: string | null; amenities_bn?: string | null; amenities_en?: string | null;
+  bed_bn?: string | null; bed_en?: string | null;
 };
+type RoomMediaItem = { type: 'image' | 'video'; url: string };
+const parseMedia = (raw?: string | null): RoomMediaItem[] => { try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 export type SourceRow = {
   enabled: number; spreadsheet_id: string; sheet_name: string | null; layout: string; header_row: number; list_columns: string | null;
   booked_words: string | null; free_words: string | null; write_mode: string; write_spreadsheet_id: string | null; write_sheet_name: string | null;
@@ -243,24 +249,44 @@ function RoomsEditor({ rooms, url, canEdit }: { rooms: RoomRow[]; url: string; c
 
 function RoomForm({ r, url, canEdit, onDone }: { r?: RoomRow; url: string; canEdit: boolean; onDone?: () => void }) {
   const { busy, run } = useRun();
+  const [media, setMedia] = useState<RoomMediaItem[]>(() => parseMedia(r?.media_json));
+  const [open, setOpen] = useState(!r);
+  const cover = media.find((m) => m.type === 'image')?.url;
   return (
-    <form className={cn('grid gap-3 rounded-lg border p-3 sm:grid-cols-12', r && !r.is_active ? 'border-dashed border-ink-200 bg-ink-50' : 'border-ink-100')}
+    <form className={cn('rounded-lg border', r && !r.is_active ? 'border-dashed border-ink-200 bg-ink-50' : 'border-ink-100')} data-testid="room-form"
       onSubmit={async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.currentTarget));
-        if (await run('save', url, { method: 'POST', body: { action: 'room', room_id: r?.id, ...f, is_active: f.is_active === '1' } }, r ? 'Room saved' : 'Room added')) onDone?.();
+        if (await run('save', url, { method: 'POST', body: { action: 'room', room_id: r?.id, ...f, media, is_active: f.is_active === '1' } }, r ? 'Room saved' : 'Room added')) onDone?.();
       }}>
-      <fieldset disabled={!canEdit} className="contents">
+      {r ? (
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-3 p-3 text-left">
+          {cover ? <img src={cover} alt="" className="size-12 shrink-0 rounded-md object-cover" /> : <span className="grid size-12 shrink-0 place-items-center rounded-md bg-sand-100 text-ink-400"><ImagePlus className="size-5" /></span>}
+          <span className="min-w-0 flex-1">
+            <b className="block truncate text-ink-900">{r.name_en || r.name_bn}</b>
+            <span className="text-xs text-ink-500">{r.units} unit{r.units === 1 ? '' : 's'} · {r.max_guests ? `${r.max_guests} guests · ` : ''}{r.price_per_night ? `BDT ${Number(r.price_per_night).toLocaleString()}` : 'property price'} · {media.length} photo/video{r.is_active ? '' : ' · hidden'}</span>
+          </span>
+          <ChevronDown className={cn('size-5 text-ink-400 transition', open && 'rotate-180')} />
+        </button>
+      ) : null}
+      <fieldset disabled={!canEdit} className={cn('grid gap-3 p-3 sm:grid-cols-12', r && 'border-t border-ink-100', !open && 'hidden')}>
         <label className="sm:col-span-3"><Label>Name (Bangla)</Label><input name="name_bn" className={inputCls} defaultValue={r?.name_bn || ''} required maxLength={160} /></label>
         <label className="sm:col-span-3"><Label>Name (English)</Label><input name="name_en" className={inputCls} defaultValue={r?.name_en || ''} maxLength={160} /></label>
         <label className="sm:col-span-3"><Label>Name in sheet</Label><input name="sheet_label" className={inputCls} defaultValue={r?.sheet_label || ''} maxLength={160} placeholder="Same as English name" /></label>
         <label className="sm:col-span-1"><Label>Units</Label><input name="units" type="number" min={1} max={500} className={inputCls} defaultValue={r?.units ?? 1} /></label>
         <label className="sm:col-span-2"><Label>Max guests</Label><input name="max_guests" type="number" min={1} max={100} className={inputCls} defaultValue={r?.max_guests ?? ''} /></label>
         <label className="sm:col-span-3"><Label>Price per night (BDT)</Label><input name="price_per_night" type="number" min={0} step="0.01" className={inputCls} defaultValue={r?.price_per_night ? Number(r.price_per_night) : ''} placeholder="Property price if empty" /></label>
-        <label className="sm:col-span-3"><Label>Short note (Bangla)</Label><input name="note_bn" className={inputCls} defaultValue={r?.note_bn || ''} maxLength={255} placeholder="লেক ভিউ, এসি" /></label>
-        <label className="sm:col-span-3"><Label>Short note (English)</Label><input name="note_en" className={inputCls} defaultValue={r?.note_en || ''} maxLength={255} placeholder="Lake view, AC" /></label>
+        <label className="sm:col-span-3"><Label>Bed (Bangla)</Label><input name="bed_bn" className={inputCls} defaultValue={r?.bed_bn || ''} maxLength={120} placeholder="১টি কিং বেড" /></label>
+        <label className="sm:col-span-3"><Label>Bed (English)</Label><input name="bed_en" className={inputCls} defaultValue={r?.bed_en || ''} maxLength={120} placeholder="1 king bed" /></label>
         <label className="sm:col-span-1"><Label>Order</Label><input name="sort_order" type="number" className={inputCls} defaultValue={r?.sort_order ?? 0} /></label>
         <label className="sm:col-span-2"><Label>Active</Label><select name="is_active" className={inputCls} defaultValue={r && !r.is_active ? '0' : '1'}><option value="1">Yes</option><option value="0">No (hidden)</option></select></label>
+        <label className="sm:col-span-6"><Label>Short note (Bangla)</Label><input name="note_bn" className={inputCls} defaultValue={r?.note_bn || ''} maxLength={255} placeholder="লেক ভিউ, এসি" /></label>
+        <label className="sm:col-span-6"><Label>Short note (English)</Label><input name="note_en" className={inputCls} defaultValue={r?.note_en || ''} maxLength={255} placeholder="Lake view, AC" /></label>
+        <label className="sm:col-span-6"><Label>Description (Bangla)</Label><textarea name="description_bn" rows={3} className={inputCls} defaultValue={r?.description_bn || ''} maxLength={4000} /></label>
+        <label className="sm:col-span-6"><Label>Description (English)</Label><textarea name="description_en" rows={3} className={inputCls} defaultValue={r?.description_en || ''} maxLength={4000} /></label>
+        <label className="sm:col-span-6"><Label hint="One per line">Amenities (Bangla)</Label><textarea name="amenities_bn" rows={4} className={inputCls} defaultValue={r?.amenities_bn || ''} maxLength={2000} placeholder={'এসি\nঅ্যাটাচড বাথরুম\nবারান্দা'} /></label>
+        <label className="sm:col-span-6"><Label hint="One per line">Amenities (English)</Label><textarea name="amenities_en" rows={4} className={inputCls} defaultValue={r?.amenities_en || ''} maxLength={2000} placeholder={'AC\nAttached bathroom\nBalcony'} /></label>
+        <div className="sm:col-span-12"><Label hint="Upload from the device (photos become WebP), pick from the library, or paste a Cloudinary / YouTube link. The first photo is the room's cover.">Photos and video</Label><RoomMediaEditor value={media} onChange={setMedia} /></div>
         {canEdit ? (
           <div className="flex flex-wrap items-end gap-2 sm:col-span-12">
             <button className={btn.primary} disabled={!!busy}><Spin on={busy === 'save'} icon={<Check className="size-4" />} />{r ? 'Save room' : 'Add room'}</button>
@@ -270,6 +296,48 @@ function RoomForm({ r, url, canEdit, onDone }: { r?: RoomRow; url: string; canEd
         ) : null}
       </fieldset>
     </form>
+  );
+}
+
+function RoomMediaEditor({ value, onChange }: { value: RoomMediaItem[]; onChange: (v: RoomMediaItem[]) => void }) {
+  const [pick, setPick] = useState<'image' | 'video' | null>(null);
+  const [link, setLink] = useState('');
+  const add = (items: RoomMediaItem[]) => onChange([...value, ...items.filter((m) => !value.some((x) => x.url === m.url))].slice(0, 40));
+  const move = (i: number, d: number) => { const n = [...value]; [n[i], n[i + d]] = [n[i + d], n[i]]; onChange(n); };
+  const addLink = () => {
+    const u = link.trim();
+    if (!u) return;
+    const video = !!parseVideo(u) && !/\.(jpe?g|png|webp|avif|gif)(\?|$)/i.test(u) && !/\/image\/upload\//.test(u);
+    add([{ type: video ? 'video' : 'image', url: u }]);
+    setLink('');
+  };
+  return (
+    <div>
+      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {value.map((m, i) => {
+          const v = m.type === 'video' ? parseVideo(m.url) : null;
+          const thumb = m.type === 'image' ? m.url : v?.thumb;
+          return (
+            <li key={m.url} className="group relative aspect-square overflow-hidden rounded-md border border-ink-100 bg-sand-100">
+              {thumb ? <img src={thumb} alt="" className="size-full object-cover" loading="lazy" /> : <span className="grid size-full place-items-center text-ink-500"><Film className="size-6" /></span>}
+              {m.type === 'video' ? <span className="absolute left-1 top-1 rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white">{v?.label || 'Video'}</span> : i === value.findIndex((x) => x.type === 'image') ? <span className="absolute left-1 top-1 rounded bg-forest-700 px-1.5 text-[10px] font-semibold text-white">Cover</span> : null}
+              <div className="absolute inset-x-1 bottom-1 flex justify-between">
+                <button type="button" disabled={i === 0} onClick={() => move(i, -1)} className="rounded bg-white/90 px-1.5 text-xs disabled:opacity-40" aria-label="Move left">←</button>
+                <button type="button" onClick={() => onChange(value.filter((_, j) => j !== i))} className="rounded bg-white/90 px-1.5 text-ember-700" aria-label="Remove"><X className="size-3.5" /></button>
+                <button type="button" disabled={i === value.length - 1} onClick={() => move(i, 1)} className="rounded bg-white/90 px-1.5 text-xs disabled:opacity-40" aria-label="Move right">→</button>
+              </div>
+            </li>
+          );
+        })}
+        <li><button type="button" onClick={() => setPick('image')} className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-ink-100 text-xs text-ink-500 hover:border-forest-600"><ImagePlus className="size-5" />Photos</button></li>
+        <li><button type="button" onClick={() => setPick('video')} className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-ink-100 text-xs text-ink-500 hover:border-forest-600"><Film className="size-5" />Video</button></li>
+      </ul>
+      <div className="mt-2 flex gap-2">
+        <input value={link} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLink(); } }} className={inputCls} placeholder="https://res.cloudinary.com/…  or  https://youtu.be/…" aria-label="Photo or video link" />
+        <button type="button" className={btn.secondary} onClick={addLink} disabled={!link.trim()}><Plus className="size-4" />Add link</button>
+      </div>
+      <MediaPicker kind={pick || 'image'} multiple={pick === 'image'} open={!!pick} onClose={() => setPick(null)} onPick={(ps) => add(ps.map((url) => ({ type: pick || 'image', url })))} />
+    </div>
   );
 }
 

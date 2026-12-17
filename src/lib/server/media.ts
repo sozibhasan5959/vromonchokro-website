@@ -7,11 +7,11 @@ import { HttpError } from './api';
 import { cleanText } from './sanitize';
 import { safeUploadPath, sniffType, uploadRoot } from './uploads';
 
-const maxBytes = () => Math.max(1, Number(process.env.UPLOAD_MAX_MB || 8)) * 1024 * 1024;
+const maxBytes = () => Math.max(1, Number(process.env.UPLOAD_MAX_MB || 25)) * 1024 * 1024;
 
 export async function saveUpload(file: File, opts: { alt_bn?: string; alt_en?: string; folder?: string; userId: number }) {
   if (!file || typeof file.arrayBuffer !== 'function') throw new HttpError(400, 'No file received');
-  if (file.size > maxBytes()) throw new HttpError(413, `File is larger than ${process.env.UPLOAD_MAX_MB || 8} MB`);
+  if (file.size > maxBytes()) throw new HttpError(413, `File is larger than ${process.env.UPLOAD_MAX_MB || 25} MB`);
   let buf: Buffer = Buffer.from(await file.arrayBuffer());
   const type = sniffType(buf);
   if (!type) throw new HttpError(415, 'Only JPG, PNG, WebP, AVIF, GIF or PDF files are allowed');

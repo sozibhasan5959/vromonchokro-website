@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Download, Plus } from 'lucide-react';
+import { Download, Eye, Plus, Printer } from 'lucide-react';
 import { query } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
 import { BOOKING_STATUSES, PAYMENT_STATUSES, listBookings, staffList } from '@/lib/server/bookings';
@@ -58,7 +58,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         <div className="overflow-x-auto rounded-xl border border-ink-100 bg-white">
           <table className="w-full min-w-[900px] text-sm">
             <thead className="border-b border-ink-100 bg-sand-100/60 text-left text-xs font-semibold uppercase tracking-wide text-ink-500">
-              <tr><th className="px-4 py-3">Invoice</th><th className="px-3 py-3">Guest</th><th className="px-3 py-3">Booking</th><th className="px-3 py-3">Dates</th><th className="px-3 py-3 text-right">Total / due</th><th className="px-3 py-3">Staff</th><th className="px-4 py-3">Status</th></tr>
+              <tr><th className="px-4 py-3">Invoice</th><th className="px-3 py-3">Guest</th><th className="px-3 py-3">Booking</th><th className="px-3 py-3">Dates</th><th className="px-3 py-3 text-right">Total / due</th><th className="px-3 py-3">Staff</th><th className="px-4 py-3">Status</th><th className="px-3 py-3"><span className="sr-only">Actions</span></th></tr>
             </thead>
             <tbody>
               {data.rows.map((b) => (
@@ -70,6 +70,10 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                   <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{Number(b.total) ? tk(b.total) : '–'}<div className="text-xs text-ember-700">{Number(b.total) - Number(b.paid_amount) > 0 ? `due ${tk(Number(b.total) - Number(b.paid_amount))}` : ''}</div></td>
                   <td className="px-3 py-3 text-xs text-ink-700">{b.assignee || b.receiver || '–'}</td>
                   <td className="px-4 py-3"><div className="flex flex-wrap gap-1"><Badge value={b.status} /><Badge value={b.payment_status} />{Number(b.pending_payments) ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{b.pending_payments} to verify</span> : null}{b.sheet_status === 'conflict' ? <span className="rounded-full bg-ember-600 px-2 py-0.5 text-xs font-semibold text-white">Room conflict</span> : b.sheet_status === 'failed' ? <span className="rounded-full bg-ember-50 px-2 py-0.5 text-xs font-semibold text-ember-700">Sheet write failed</span> : null}</div></td>
+                  <td className="whitespace-nowrap px-3 py-3"><div className="flex gap-1">
+                    <Link href={`/erp/bookings/${b.id}`} className={btn.ghost} title="View and edit" aria-label={`View and edit ${b.invoice_no}`}><Eye className="size-4" /></Link>
+                    <Link href={`/erp/bookings/${b.id}/invoice`} className={btn.ghost} title="Invoice (print / PDF)" aria-label={`Invoice ${b.invoice_no}`}><Printer className="size-4" /></Link>
+                  </div></td>
                 </tr>
               ))}
             </tbody>

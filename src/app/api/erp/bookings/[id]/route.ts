@@ -1,3 +1,4 @@
+import { cleanExtras, parseExtras, type Extra } from '@/lib/server/bookings';
 import { execute } from '@/lib/db';
 import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
@@ -55,12 +56,11 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
       const unit = b.unit_price !== undefined ? (b.unit_price === '' || b.unit_price === null ? null : money(b.unit_price, 'Rate')) : old.unit_price === null ? null : Number(old.unit_price);
       const qty = b.quantity !== undefined ? Math.max(1, Math.min(1000, Number(b.quantity) || 1)) : Number(old.quantity || 1);
       const discount = b.discount !== undefined ? money(b.discount || 0, 'Discount') : Number(old.discount || 0);
-      let extras: { label: string; amount: number }[] = [];
+      let extras: Extra[] = [];
       if (b.extras !== undefined) {
-        if (!Array.isArray(b.extras) || b.extras.length > 20) throw new HttpError(422, 'Invalid extra lines');
-        extras = b.extras.map((e: any) => ({ label: cleanText(e?.label, 120), amount: money(e?.amount || 0, 'Extra amount') })).filter((e: { label: string }) => e.label);
+        extras = cleanExtras(b.extras);
         set('extras_json', JSON.stringify(extras));
-      } else { try { extras = JSON.parse(old.extras_json || '[]'); } catch { extras = []; } }
+      } else extras = parseExtras(old.extras_json);
       const subtotal = (unit || 0) * qty + extras.reduce((s, e) => s + Number(e.amount || 0), 0);
       set('unit_price', unit); set('quantity', qty); set('discount', discount); set('total', Math.max(0, Math.round((subtotal - discount) * 100) / 100));
       set('price_confirmed', b.price_confirmed === undefined ? 1 : b.price_confirmed ? 1 : 0);

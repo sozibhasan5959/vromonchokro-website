@@ -19,7 +19,11 @@ import { HttpError } from './api';
 export type Room = {
   id: number; property_id: number; name_bn: string; name_en: string | null; sheet_label: string | null; units: number;
   max_guests: number | null; price_per_night: string | null; note_bn: string | null; note_en: string | null; is_active: number; sort_order: number;
+  media_json?: string | null; description_bn?: string | null; description_en?: string | null; amenities_bn?: string | null; amenities_en?: string | null;
+  bed_bn?: string | null; bed_en?: string | null;
 };
+/** One room type in a booking: `qty` units of `room`. */
+export type RoomLine = { room: Room; qty: number };
 export type Source = {
   id: number; property_id: number; enabled: number; spreadsheet_id: string; sheet_name: string | null; layout: Layout; header_row: number;
   list_columns: string | null; booked_words: string | null; free_words: string | null; write_mode: 'none' | 'mark_cell' | 'append_row';
@@ -235,18 +239,47 @@ export async function availability(propertyId: number, from: string, to: string,
   return { rooms, counts };
 }
 
-/** Nights in [checkIn, checkOut) on which every unit of the room is taken. */
-export async function takenNights(room: Pick<Room, 'id' | 'units'>, checkIn: string, checkOut: string, excludeBooking?: number, conn?: PoolConnection) {
+/** Nights in [checkIn, checkOut) on which fewer than `need` units of the room are free. */
+export async function takenNights(room: Pick<Room, 'id' | 'units'>, checkIn: string, checkOut: string, excludeBooking?: number, conn?: PoolConnection, need = 1) {
   const nights = nightsOf(checkIn, checkOut);
   if (!nights.length) return [];
+  const units = Math.max(1, room.units);
+  if (need > units) return nights;
   const c = (await takenCounts([room.id], nights[0], nights[nights.length - 1], excludeBooking, conn))[room.id] || {};
-  return nights.filter((d) => { const x = c[d]; return x ? x.sheet + x.manual + x.booking >= Math.max(1, room.units) : false; });
+  return nights.filter((d) => { const x = c[d]; return x ? x.sheet + x.manual + x.booking + need > units : false; });
+}
+
+/** The rooms of a booking (booking_rooms; older bookings have only bookings.room_id, one unit). */
+export async function linesOf(b: Booking): Promise<RoomLine[]> {
+  const rows = await query<Room & { line_qty: number }>(
+    'SELECT r.*, br.qty AS line_qty FROM booking_rooms br JOIN property_rooms r ON r.id = br.room_id WHERE br.booking_id = ? ORDER BY br.id', [b.id]);
+  if (rows.length) return rows.map(({ line_qty, ...room }) => ({ room: room as Room, qty: Math.max(1, Number(line_qty)) }));
+  if (!b.room_id) return [];
+  const room = await queryOne<Room>('SELECT * FROM property_rooms WHERE id = ?', [b.room_id]);
+  return room ? [{ room, qty: 1 }] : [];
+}
+
+/** Nights a booking cannot have: any of its rooms short of units. */
+async function lineConflicts(lines: RoomLine[], ci: string, co: string, excludeBooking?: number, conn?: PoolConnection) {
+  const out: string[] = [];
+  for (const l of lines) for (const d of await takenNights(l.room, ci, co, excludeBooking, conn, l.qty)) if (!out.includes(d)) out.push(d);
+  return out.sort();
+}
+
+async function insertBlocks(conn: PoolConnection, bookingId: number, lines: { roomId: number; qty: number }[], nights: string[]) {
+  const rows: (string | number)[][] = [];
+  for (const l of lines) for (const n of nights) for (let k = 0; k < l.qty; k++) rows.push([l.roomId, n, bookingId]);
+  for (let i = 0; i < rows.length; i += 500) {
+    const part = rows.slice(i, i + 500);
+    await conn.query(`INSERT INTO room_blocks (room_id, day, source, booking_id) VALUES ${part.map(() => "(?, ?, 'booking', ?)").join(',')}`, part.flat());
+  }
 }
 
 /* ───────────────────────── Instant booking ───────────────────────── */
 
 export type StayRequest = {
-  roomId: number; checkIn: string; checkOut: string; adults: number; children: number; name: string; phone: string; email?: string;
+  /** One or more room types and how many of each. */
+  rooms: { roomId: number; qty: number }[]; checkIn: string; checkOut: string; adults: number; children: number; name: string; phone: string; email?: string;
   note?: string; locale: string; ip?: string; userAgent?: string;
 };
 
@@ -271,36 +304,55 @@ export async function publicRoom(roomId: number) {
 export const roomPrice = (r: { price_per_night: string | null; p_price?: string | null }) => Number(r.price_per_night || r.p_price || 0);
 
 /**
- * Create a booking that holds the room for HOLD_MINUTES while the guest pays.
- * The room row is locked so two guests can never hold the last unit at the same time.
+ * Create a booking that holds the chosen rooms for HOLD_MINUTES while the guest pays.
+ * The room rows are locked so two guests can never hold the last unit at the same time.
  */
 export async function holdStay(d: StayRequest): Promise<{ id: number; invoice_no: string; token: string; total: number; nights: number }> {
   const nights = validateStay(d.checkIn, d.checkOut);
-  const room = await publicRoom(d.roomId);
-  if (!room) throw new HttpError(404, 'Not found');
-  if (room.max_guests && d.adults + d.children > room.max_guests) throw new HttpError(422, 'formError', { adults: 'tooManyGuests' });
-  const price = roomPrice(room);
-  if (price <= 0) throw new HttpError(409, 'noPrice');
+  const wanted = new Map<number, number>();
+  for (const l of d.rooms) wanted.set(l.roomId, (wanted.get(l.roomId) || 0) + Math.max(1, Math.floor(l.qty)));
+  if (!wanted.size) throw new HttpError(422, 'formError', { rooms: 'required' });
+  const lines: (RoomLine & { price: number; room: Awaited<ReturnType<typeof publicRoom>> & Room })[] = [];
+  for (const [roomId, qty] of wanted) {
+    const room = await publicRoom(roomId);
+    if (!room) throw new HttpError(404, 'Not found');
+    if (lines.length && room.property_id !== lines[0].room.property_id) throw new HttpError(422, 'formError', { rooms: 'required' });
+    if (qty > Math.max(1, room.units)) throw new HttpError(409, 'roomTaken', { nights: nightsOf(d.checkIn, d.checkOut) });
+    const price = roomPrice(room);
+    if (price <= 0) throw new HttpError(409, 'noPrice');
+    lines.push({ room, qty, price });
+  }
+  // Guests must fit: only checked when every chosen room says how many it sleeps.
+  if (lines.every((l) => l.room.max_guests)) {
+    const beds = lines.reduce((n, l) => n + Number(l.room.max_guests) * l.qty, 0);
+    if (d.adults + d.children > beds) throw new HttpError(422, 'formError', { adults: 'tooManyGuests' });
+  }
+  const first = lines[0].room;
   // Fresh look at the partner sheet first (best effort: a Google outage must not stop bookings that the last sync allows).
-  if (room.has_source) await syncProperty(room.property_id).catch(() => null);
-  const item = await resolveBookable(`${room.p_type}:${room.p_slug}`, d.locale);
+  if (first.has_source) await syncProperty(first.property_id).catch(() => null);
+  const item = await resolveBookable(`${first.p_type}:${first.p_slug}`, d.locale);
   if (!item) throw new HttpError(404, 'Not found');
-  const roomName = (d.locale === 'en' ? room.name_en : room.name_bn) || room.name_bn || room.name_en || '';
+  const nameOf = (r: Room) => (d.locale === 'en' ? r.name_en : r.name_bn) || r.name_bn || r.name_en || '';
+  const roomNames = lines.map((l) => `${nameOf(l.room)}${l.qty > 1 ? ` ×${l.qty}` : ''}`).join(', ');
+  const perNight = lines.reduce((n, l) => n + l.price * l.qty, 0);
+  const units = lines.reduce((n, l) => n + l.qty, 0);
   let created: { id: number; invoice_no: string; token: string } | null = null;
   try {
     await transaction(async (conn) => {
-      await conn.query('SELECT id FROM property_rooms WHERE id = ? FOR UPDATE', [room.id]);
-      const taken = await takenNights(room, d.checkIn, d.checkOut, undefined, conn);
+      const ids = lines.map((l) => l.room.id).sort((a, b) => a - b);
+      await conn.query(`SELECT id FROM property_rooms WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY id FOR UPDATE`, ids);
+      const taken = await lineConflicts(lines, d.checkIn, d.checkOut, undefined, conn);
       if (taken.length) throw new HttpError(409, 'roomTaken', { nights: taken });
       created = await createBooking({
-        item: { ...item, title: `${item.title} · ${roomName}` }, name: d.name, phone: d.phone, email: d.email,
-        check_in: d.checkIn, check_out: d.checkOut, adults: d.adults, children: d.children, rooms: 1,
+        item: { ...item, title: `${item.title} · ${roomNames}` }, name: d.name, phone: d.phone, email: d.email,
+        check_in: d.checkIn, check_out: d.checkOut, adults: d.adults, children: d.children, rooms: units,
         customer_note: d.note, locale: d.locale, ip: d.ip, user_agent: d.userAgent, source: 'website',
-        unit_price: price, quantity: nights, total: price * nights, price_confirmed: true,
+        unit_price: perNight, quantity: nights, total: perNight * nights, price_confirmed: true,
       });
-      await conn.query(`UPDATE bookings SET room_id = ?, hold_expires_at = NOW() + INTERVAL ${HOLD_MINUTES} MINUTE WHERE id = ?`, [room.id, created.id]);
-      const ns = nightsOf(d.checkIn, d.checkOut);
-      await conn.query(`INSERT INTO room_blocks (room_id, day, source, booking_id) VALUES ${ns.map(() => "(?, ?, 'booking', ?)").join(',')}`, ns.flatMap((n) => [room.id, n, created!.id]));
+      await conn.query(`UPDATE bookings SET room_id = ?, hold_expires_at = NOW() + INTERVAL ${HOLD_MINUTES} MINUTE WHERE id = ?`, [first.id, created.id]);
+      await conn.query(`INSERT INTO booking_rooms (booking_id, room_id, qty, price_per_night) VALUES ${lines.map(() => '(?, ?, ?, ?)').join(',')}`,
+        lines.flatMap((l) => [created!.id, l.room.id, l.qty, l.price]));
+      await insertBlocks(conn, created.id, lines.map((l) => ({ roomId: l.room.id, qty: l.qty })), nightsOf(d.checkIn, d.checkOut));
     });
   } catch (e) {
     const c = created as { id: number } | null;
@@ -308,8 +360,45 @@ export async function holdStay(d: StayRequest): Promise<{ id: number; invoice_no
     throw e;
   }
   const c = created as unknown as { id: number; invoice_no: string; token: string };
-  await addBookingNote(c.id, null, `Website instant booking: ${roomName}, ${nights} night(s). Room held for ${HOLD_MINUTES} minutes for online payment.`).catch(() => {});
-  return { ...c, total: price * nights, nights };
+  await addBookingNote(c.id, null, `Website instant booking: ${roomNames}, ${nights} night(s). Room${units > 1 ? 's' : ''} held for ${HOLD_MINUTES} minutes for online payment.`).catch(() => {});
+  return { ...c, total: perNight * nights, nights };
+}
+
+/**
+ * Rooms for a booking staff take by phone or at the office. Same checks and locks as a website booking, but any room
+ * of the property may be used (also inactive ones) and staff may set their own price per night.
+ * Returns the per-night total of the rooms.
+ */
+export async function reserveRoomsForBooking(bookingId: number, propertyId: number, wanted: { roomId: number; qty: number; price?: number | null }[], ci: string, co: string) {
+  const nights = nightsOf(ci, co);
+  if (!nights.length) throw new HttpError(422, 'Pick check-in and check-out dates for the rooms.');
+  if (nights.length > MAX_NIGHTS) throw new HttpError(422, `A room booking can be at most ${MAX_NIGHTS} nights.`);
+  const merged = new Map<number, { qty: number; price?: number | null }>();
+  for (const w of wanted) {
+    const cur = merged.get(w.roomId);
+    merged.set(w.roomId, { qty: (cur?.qty || 0) + Math.max(1, Math.floor(w.qty)), price: w.price ?? cur?.price });
+  }
+  const lines: (RoomLine & { price: number })[] = [];
+  for (const [roomId, w] of merged) {
+    const room = await queryOne<Room & { p_price: string | null }>(
+      'SELECT r.*, p.price_from AS p_price FROM property_rooms r JOIN properties p ON p.id = r.property_id WHERE r.id = ? AND r.property_id = ?', [roomId, propertyId]);
+    if (!room) throw new HttpError(422, 'A chosen room does not belong to this property.');
+    if (w.qty > Math.max(1, room.units)) throw new HttpError(409, `${room.name_en || room.name_bn} has only ${room.units} unit(s).`);
+    lines.push({ room, qty: w.qty, price: w.price !== undefined && w.price !== null && w.price >= 0 ? w.price : roomPrice(room) });
+  }
+  await transaction(async (conn) => {
+    const ids = lines.map((l) => l.room.id).sort((a, b) => a - b);
+    await conn.query(`SELECT id FROM property_rooms WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY id FOR UPDATE`, ids);
+    const taken = await lineConflicts(lines, ci, co, bookingId, conn);
+    if (taken.length) throw new HttpError(409, `Not enough free rooms on ${taken.join(', ')}. Check Room availability.`);
+    await conn.query('DELETE FROM booking_rooms WHERE booking_id = ?', [bookingId]);
+    await conn.query("DELETE FROM room_blocks WHERE booking_id = ? AND source = 'booking'", [bookingId]);
+    await conn.query(`INSERT INTO booking_rooms (booking_id, room_id, qty, price_per_night) VALUES ${lines.map(() => '(?, ?, ?, ?)').join(',')}`,
+      lines.flatMap((l) => [bookingId, l.room.id, l.qty, l.price]));
+    await conn.query('UPDATE bookings SET room_id = ?, rooms = ? WHERE id = ?', [lines[0].room.id, lines.reduce((n, l) => n + l.qty, 0), bookingId]);
+    await insertBlocks(conn, bookingId, lines.map((l) => ({ roomId: l.room.id, qty: l.qty })), nights);
+  });
+  return { perNight: lines.reduce((n, l) => n + l.price * l.qty, 0), nights: nights.length, lines };
 }
 
 /**
@@ -318,11 +407,11 @@ export async function holdStay(d: StayRequest): Promise<{ id: number; invoice_no
  */
 export async function recheckStay(b: Booking) {
   if (!b.room_id || !b.check_in || !b.check_out) return;
-  const room = await queryOne<Room & { has_source: number }>(
-    'SELECT r.*, (s.id IS NOT NULL AND s.enabled = 1) AS has_source FROM property_rooms r LEFT JOIN availability_sources s ON s.property_id = r.property_id WHERE r.id = ?', [b.room_id]);
-  if (!room) return;
-  if (room.has_source) await syncProperty(room.property_id).catch(() => null);
-  const taken = await takenNights(room, String(b.check_in).slice(0, 10), String(b.check_out).slice(0, 10), b.id);
+  const lines = await linesOf(b);
+  if (!lines.length) return;
+  const src = await loadSource(lines[0].room.property_id);
+  if (src?.enabled) await syncProperty(lines[0].room.property_id).catch(() => null);
+  const taken = await lineConflicts(lines, String(b.check_in).slice(0, 10), String(b.check_out).slice(0, 10), b.id);
   if (taken.length) throw new HttpError(409, 'roomTaken', { nights: taken });
   if (b.status === 'pending' && !Number(b.paid_amount)) {
     await execute(`UPDATE bookings SET hold_expires_at = GREATEST(COALESCE(hold_expires_at, NOW()), NOW() + INTERVAL ${HOLD_MINUTES} MINUTE) WHERE id = ?`, [b.id]);
@@ -335,9 +424,10 @@ export async function ensureBlocks(bookingId: number) {
   const b = await getBooking(bookingId);
   if (!b?.room_id || !b.check_in || !b.check_out) return;
   const ns = nightsOf(String(b.check_in).slice(0, 10), String(b.check_out).slice(0, 10));
+  const lines = await linesOf(b);
   await transaction(async (conn) => {
     await conn.query("DELETE FROM room_blocks WHERE booking_id = ? AND source = 'booking'", [b.id]);
-    if (ns.length) await conn.query(`INSERT INTO room_blocks (room_id, day, source, booking_id) VALUES ${ns.map(() => "(?, ?, 'booking', ?)").join(',')}`, ns.flatMap((n) => [b.room_id, n, b.id]));
+    if (ns.length) await insertBlocks(conn, b.id, lines.map((l) => ({ roomId: l.room.id, qty: l.qty })), ns);
   });
 }
 
@@ -355,22 +445,24 @@ export async function settleStay(bookingId: number, reason: 'paid' | 'confirmed'
   const claim = await execute(`UPDATE bookings SET sheet_status = 'pending', sheet_error = NULL WHERE id = ? AND sheet_status IN (${reason === 'retry' ? "'failed','conflict'" : "'none'"})`, [b.id]);
   if (!claim.affectedRows) return;
   try {
-    const room = await queryOne<Room>('SELECT * FROM property_rooms WHERE id = ?', [b.room_id]);
-    if (!room) throw new Error('The room was deleted');
-    const src = await loadSource(room.property_id);
-    if (src?.enabled) await syncProperty(room.property_id).catch(() => null);
+    const lines = await linesOf(b);
+    if (!lines.length) throw new Error('The room was deleted');
+    const pid = lines[0].room.property_id;
+    const src = await loadSource(pid);
+    if (src?.enabled) await syncProperty(pid).catch(() => null);
     const ci = String(b.check_in).slice(0, 10), co = String(b.check_out).slice(0, 10);
-    const taken = await takenNights(room, ci, co, b.id);
-    if (taken.length) {
+    for (const l of lines) {
+      const taken = await takenNights(l.room, ci, co, b.id, undefined, l.qty);
+      if (!taken.length) continue;
       await execute("UPDATE bookings SET sheet_status = 'conflict', sheet_error = ? WHERE id = ?", [`Taken in the partner sheet on ${taken.join(', ')}`, b.id]);
-      await addBookingNote(b.id, null, `ROOM CONFLICT: the partner sheet shows ${room.name_en || room.name_bn} booked on ${taken.join(', ')}. Call the resort, then move the guest or refund.`);
+      await addBookingNote(b.id, null, `ROOM CONFLICT: the partner sheet shows ${l.room.name_en || l.room.name_bn} booked on ${taken.join(', ')}. Call the resort, then move the guest or refund.`);
       return;
     }
     if (b.status === 'pending') {
       await execute("UPDATE bookings SET status = 'confirmed', confirmed_at = NOW(), hold_expires_at = NULL WHERE id = ? AND status = 'pending'", [b.id]);
       await addBookingNote(b.id, null, 'Auto-confirmed after payment: the room was still free in the partner sheet.');
     } else await execute('UPDATE bookings SET hold_expires_at = NULL WHERE id = ?', [b.id]);
-    await writeBack(b.id, room, src);
+    await writeBack(b.id, lines, src);
   } catch (e) {
     await execute("UPDATE bookings SET sheet_status = 'failed', sheet_error = ? WHERE id = ?", [((e as Error).message || 'failed').slice(0, 500), b.id]).catch(() => {});
   }
@@ -378,7 +470,7 @@ export async function settleStay(bookingId: number, reason: 'paid' | 'confirmed'
 
 const roomLabel = (r: Room) => (r.sheet_label ? r.sheet_label.split(/[,\n]/)[0].trim() : '') || r.name_en || r.name_bn;
 
-async function writeBack(bookingId: number, room: Room, src: Source | null) {
+async function writeBack(bookingId: number, lines: RoomLine[], src: Source | null) {
   const b = (await getBooking(bookingId))!;
   if (!src || !src.enabled || src.write_mode === 'none') {
     await execute("UPDATE bookings SET sheet_status = 'done', sheet_error = ? WHERE id = ?", ['Not written: write-back is off for this property. Tell the resort.', b.id]);
@@ -390,43 +482,49 @@ async function writeBack(bookingId: number, room: Room, src: Source | null) {
   }
   const ci = String(b.check_in).slice(0, 10), co = String(b.check_out).slice(0, 10);
   const tag = `${b.invoice_no} ${b.name} (website)`;
+  const pid = lines[0].room.property_id;
   if (src.write_mode === 'mark_cell') {
     let grid = gridOf(src);
-    if (!grid || grid.layout === 'booking_list' || grid.layout === 'day_blocks') { await syncProperty(room.property_id); grid = gridOf(await loadSource(room.property_id)); }
+    if (!grid || grid.layout === 'booking_list' || grid.layout === 'day_blocks') { await syncProperty(pid); grid = gridOf(await loadSource(pid)); }
     if (!grid || grid.layout === 'booking_list' || grid.layout === 'day_blocks' || !grid.tab) throw new Error('Mark-cell write-back needs a date grid sheet (dates in rows or columns).');
-    const slots = grid.rooms[String(room.id)] || [];
-    if (!slots.length) throw new Error(`"${roomLabel(room)}" was not found in the sheet header.`);
-    const cellOf = (day: string, k: number) => {
-      const di = (grid as { dates: Record<string, number> }).dates[day];
-      if (di === undefined) return null;
-      return grid!.layout === 'dates_rows' ? a1(grid!.tab!, di, slots[k]) : a1(grid!.tab!, slots[k], di);
-    };
-    const nights = nightsOf(ci, co);
-    const missing = nights.filter((d) => cellOf(d, 0) === null);
-    if (missing.length) throw new Error(`The sheet has no row/column for ${missing.join(', ')}. Add the dates to the sheet, then retry.`);
-    const ranges = nights.flatMap((d) => slots.map((_, k) => cellOf(d, k)!));
-    const cur = await readCells(src.spreadsheet_id, ranges);
+    const g = grid;
     const writes: { range: string; value: string }[] = [];
-    for (let i = 0; i < nights.length; i++) {
-      const vals = slots.map((_, k) => cur[i * slots.length + k]);
-      if (vals.some((v) => String(v ?? '').includes(b.invoice_no))) continue; // written before
-      const k = vals.findIndex((v) => !String(v ?? '').trim());
-      if (k < 0) {
-        await execute("UPDATE bookings SET sheet_status = 'conflict', sheet_error = ? WHERE id = ?", [`No empty cell for ${nights[i]} in the sheet`, b.id]);
-        await addBookingNote(b.id, null, `ROOM CONFLICT while writing to the sheet: every ${roomLabel(room)} cell for ${nights[i]} is filled. Call the resort.`);
-        return;
+    for (const { room, qty } of lines) {
+      const slots = g.rooms[String(room.id)] || [];
+      if (!slots.length) throw new Error(`"${roomLabel(room)}" was not found in the sheet header.`);
+      const cellOf = (day: string, k: number) => {
+        const di = (g as { dates: Record<string, number> }).dates[day];
+        if (di === undefined) return null;
+        return g.layout === 'dates_rows' ? a1(g.tab!, di, slots[k]) : a1(g.tab!, slots[k], di);
+      };
+      const nights = nightsOf(ci, co);
+      const missing = nights.filter((d) => cellOf(d, 0) === null);
+      if (missing.length) throw new Error(`The sheet has no row/column for ${missing.join(', ')}. Add the dates to the sheet, then retry.`);
+      const ranges = nights.flatMap((d) => slots.map((_, k) => cellOf(d, k)!));
+      const cur = await readCells(src.spreadsheet_id, ranges);
+      for (let i = 0; i < nights.length; i++) {
+        const vals = slots.map((_, k) => cur[i * slots.length + k]);
+        const done = vals.filter((v) => String(v ?? '').includes(b.invoice_no)).length; // written before
+        const empty = vals.map((v, k) => (!String(v ?? '').trim() ? k : -1)).filter((k) => k >= 0);
+        const need = qty - done;
+        if (need <= 0) continue;
+        if (empty.length < need) {
+          await execute("UPDATE bookings SET sheet_status = 'conflict', sheet_error = ? WHERE id = ?", [`No empty cell for ${nights[i]} in the sheet`, b.id]);
+          await addBookingNote(b.id, null, `ROOM CONFLICT while writing to the sheet: every ${roomLabel(room)} cell for ${nights[i]} is filled. Call the resort.`);
+          return;
+        }
+        for (const k of empty.slice(0, need)) writes.push({ range: ranges[i * slots.length + k], value: tag });
       }
-      writes.push({ range: ranges[i * slots.length + k], value: tag });
     }
     await writeCells(src.spreadsheet_id, writes);
   } else {
-    await appendBooking(b, room, src, 'Booked');
+    for (const l of lines) await appendBooking(b, l, src, 'Booked');
   }
   await execute("UPDATE bookings SET sheet_status = 'done', sheet_error = NULL WHERE id = ?", [b.id]);
   await addBookingNote(b.id, null, `Written to the partner sheet (${src.write_mode === 'mark_cell' ? 'cells marked' : 'row added'}).`);
 }
 
-async function appendBooking(b: Booking, room: Room, src: Source, status: string) {
+async function appendBooking(b: Booking, { room, qty }: RoomLine, src: Source, status: string) {
   const sameSheet = !src.write_spreadsheet_id || src.write_spreadsheet_id === src.spreadsheet_id;
   const target = src.write_spreadsheet_id || src.spreadsheet_id;
   let tab = src.write_sheet_name || (sameSheet ? src.sheet_name : null);
@@ -438,7 +536,9 @@ async function appendBooking(b: Booking, room: Room, src: Source, status: string
   let row: (string | number)[];
   if (intoList && grid?.layout === 'booking_list') {
     // Write into the partner's own booking list, in their columns.
-    row = Array(grid.width).fill('');
+    // One row per room unit, as partners usually keep one line per room.
+    const one: (string | number)[] = Array(grid.width).fill('');
+    row = one;
     const put = (k: keyof typeof grid.cols, v: string | number) => { const c = grid.cols[k]; if (c !== undefined) row[c] = v; };
     put('room', roomLabel(room)); put('check_in', ci); put('check_out', co);
     put('guest', `${b.name} (website)`); put('phone', b.phone || '');
@@ -449,10 +549,10 @@ async function appendBooking(b: Booking, room: Room, src: Source, status: string
     else row.push(b.invoice_no);
   } else {
     const stamp = new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 16).replace('T', ' ');
-    row = [stamp, b.invoice_no, roomLabel(room), ci, co, nightsOf(ci, co).length, b.name, b.phone || '', Number(b.adults || 0), Number(b.children || 0), Number(b.paid_amount || 0), Number(b.total || 0), status];
+    row = [stamp, b.invoice_no, `${roomLabel(room)}${qty > 1 ? ` ×${qty}` : ''}`, ci, co, nightsOf(ci, co).length, b.name, b.phone || '', Number(b.adults || 0), Number(b.children || 0), Number(b.paid_amount || 0), Number(b.total || 0), status];
   }
   if (!INVOICE_RE.test(row.join(' '))) row.push(b.invoice_no);
-  await appendRow(target, tab, row);
+  for (let k = 0; k < (intoList ? qty : 1); k++) await appendRow(target, tab, row);
 }
 
 /** Booking cancelled: free the room here and, if it was written to the sheet, undo it there. */
@@ -460,23 +560,25 @@ export async function releaseStay(bookingId: number) {
   await execute("DELETE FROM room_blocks WHERE booking_id = ? AND source = 'booking'", [bookingId]);
   const b = await getBooking(bookingId);
   if (!b?.room_id || b.sheet_status !== 'done') return;
-  const room = await queryOne<Room>('SELECT * FROM property_rooms WHERE id = ?', [b.room_id]);
-  const src = room ? await loadSource(room.property_id) : null;
-  if (!room || !src?.enabled || src.write_mode === 'none' || !(await connectionInfo()).canWrite) return;
+  const lines = await linesOf(b);
+  const src = lines.length ? await loadSource(lines[0].room.property_id) : null;
+  if (!lines.length || !src?.enabled || src.write_mode === 'none' || !(await connectionInfo()).canWrite) return;
   try {
     if (src.write_mode === 'mark_cell') {
       const grid = gridOf(src);
       if (!grid || grid.layout === 'booking_list' || grid.layout === 'day_blocks' || !grid.tab) throw new Error('sheet layout changed');
-      const slots = grid.rooms[String(room.id)] || [];
       const ranges: string[] = [];
-      for (const d of nightsOf(String(b.check_in).slice(0, 10), String(b.check_out).slice(0, 10))) {
-        const di = grid.dates[d];
-        if (di === undefined) continue;
-        for (const s of slots) ranges.push(grid.layout === 'dates_rows' ? a1(grid.tab, di, s) : a1(grid.tab, s, di));
+      for (const { room } of lines) {
+        const slots = grid.rooms[String(room.id)] || [];
+        for (const d of nightsOf(String(b.check_in).slice(0, 10), String(b.check_out).slice(0, 10))) {
+          const di = grid.dates[d];
+          if (di === undefined) continue;
+          for (const s of slots) ranges.push(grid.layout === 'dates_rows' ? a1(grid.tab, di, s) : a1(grid.tab, s, di));
+        }
       }
       const cur = await readCells(src.spreadsheet_id, ranges);
       await writeCells(src.spreadsheet_id, ranges.filter((_, i) => String(cur[i] ?? '').includes(b.invoice_no)).map((range) => ({ range, value: '' })));
-    } else await appendBooking(b, room, src, 'Cancelled');
+    } else for (const l of lines) await appendBooking(b, l, src, 'Cancelled');
     await execute("UPDATE bookings SET sheet_error = 'Cancelled in the sheet' WHERE id = ?", [b.id]);
     await addBookingNote(b.id, null, 'Cancellation written to the partner sheet.');
   } catch (e) {

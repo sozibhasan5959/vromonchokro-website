@@ -58,7 +58,28 @@ function roomFrom(b: Record<string, any>) {
     units: num(b.units || 1, 1, 500, 'Units')!, max_guests: num(b.max_guests, 1, 100, 'Max guests', true),
     price_per_night: num(b.price_per_night, 0, 10_000_000, 'Price per night', true), note_bn: cleanText(b.note_bn, 255) || null,
     note_en: cleanText(b.note_en, 255) || null, is_active: b.is_active === false || b.is_active === 0 ? 0 : 1, sort_order: num(b.sort_order || 0, -1000, 1000, 'Order')!,
+    media_json: roomMedia(b.media), description_bn: longText(b.description_bn), description_en: longText(b.description_en),
+    amenities_bn: longText(b.amenities_bn, 2000), amenities_en: longText(b.amenities_en, 2000),
+    bed_bn: cleanText(b.bed_bn, 120) || null, bed_en: cleanText(b.bed_en, 120) || null,
   };
+}
+
+function longText(v: unknown, max = 4000) {
+  const s = String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B-\u001F]/g, '').trim();
+  return s ? s.slice(0, max) : null;
+}
+
+/** Room photos and videos: site uploads or https links (Cloudinary, YouTube, …), at most 40. */
+function roomMedia(v: unknown) {
+  if (!Array.isArray(v)) return null;
+  const out: { type: 'image' | 'video'; url: string }[] = [];
+  for (const m of v.slice(0, 40)) {
+    const url = String((m as { url?: unknown })?.url || '').trim().slice(0, 600);
+    const type = (m as { type?: unknown })?.type === 'video' ? 'video' : 'image';
+    if (!url || !(/^\/(uploads|seed)\//.test(url) || /^https:\/\//.test(url))) continue;
+    if (!out.some((x) => x.url === url)) out.push({ type, url });
+  }
+  return out.length ? JSON.stringify(out) : null;
 }
 
 /**
@@ -92,7 +113,9 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
         }
         case 'deleteRoom': {
           const id = await roomOf(b.room_id);
-          const used = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM bookings WHERE room_id = ? AND status <> 'cancelled' AND check_out >= CURDATE()", [id]);
+          const used = await queryOne<{ n: number }>(
+            `SELECT COUNT(*) AS n FROM bookings b WHERE b.status <> 'cancelled' AND b.check_out >= CURDATE()
+               AND (b.room_id = ? OR EXISTS (SELECT 1 FROM booking_rooms br WHERE br.booking_id = b.id AND br.room_id = ?))`, [id, id]);
           if (Number(used?.n)) throw new HttpError(409, 'This room has upcoming bookings. Turn it off (Active: no) instead.');
           await execute('DELETE FROM property_rooms WHERE id = ?', [id]);
           await logActivity(user.id, 'delete', 'property_room', String(id));

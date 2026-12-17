@@ -40,7 +40,7 @@ export function LightboxDialog({ shots, index, onIndex }: { shots: Shot[]; index
       data-lightbox
     >
       {shot ? (
-        <div className="relative flex h-full items-center justify-center p-4 md:p-12" onClick={(e) => { if (e.target === e.currentTarget) onIndex(null); }}>
+        <div className={`relative flex h-full items-center justify-center p-4 md:p-12 ${count > 1 ? 'pb-28 md:pb-32' : ''}`} onClick={(e) => { if (e.target === e.currentTarget) onIndex(null); }}>
           <div className="relative h-full w-full">
             <CImage src={shot.src} alt={shot.alt} fill sizes="100vw" className="object-contain" />
           </div>
@@ -49,7 +49,17 @@ export function LightboxDialog({ shots, index, onIndex }: { shots: Shot[]; index
             <>
               <button type="button" onClick={() => step(-1)} className="absolute left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20"><ChevronLeft aria-hidden /><span className="sr-only">Previous</span></button>
               <button type="button" onClick={() => step(1)} className="absolute right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20"><ChevronRight aria-hidden /><span className="sr-only">Next</span></button>
-              <p className="absolute bottom-4 left-1/2 -translate-x-1/2 text-sm text-white/70">{(index ?? 0) + 1} / {count}</p>
+              <div className="absolute inset-x-0 bottom-3 flex flex-col items-center gap-2 px-4">
+                <p className="text-sm text-white/70">{(index ?? 0) + 1} / {count}</p>
+                <div className="flex max-w-full gap-2 overflow-x-auto pb-1" data-lightbox-thumbs>
+                  {shots.map((s, i) => (
+                    <button key={s.src + i} type="button" onClick={() => onIndex(i)} aria-label={`${i + 1}`} aria-current={i === index}
+                      className={`relative h-12 w-16 shrink-0 overflow-hidden rounded-md ring-2 transition md:h-14 md:w-20 ${i === index ? 'opacity-100 ring-white' : 'opacity-50 ring-transparent hover:opacity-90'}`}>
+                      <CImage src={s.src} alt="" fill sizes="80px" className="object-cover" />
+                    </button>
+                  ))}
+                </div>
+              </div>
             </>
           ) : null}
         </div>

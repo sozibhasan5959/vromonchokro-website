@@ -158,7 +158,9 @@ test.describe.serial('room availability from Google Sheets', () => {
   });
 
   test('ERP: rooms, Google connection, sheet test and sync', async ({ browser }) => {
-    await erp(`/api/erp/availability/${ids.resort}`, { action: 'room', name_bn: 'ক্লাউড স্যুট', name_en: 'E2E Cloud Suite', sheet_label: 'Cloud Suite', units: 1, max_guests: 3, price_per_night: 5000, note_en: 'Valley view' });
+    await erp(`/api/erp/availability/${ids.resort}`, { action: 'room', name_bn: 'ক্লাউড স্যুট', name_en: 'E2E Cloud Suite', sheet_label: 'Cloud Suite', units: 1, max_guests: 3, price_per_night: 5000, note_en: 'Valley view',
+      bed_en: '1 king bed', description_en: 'Corner suite above the valley.', amenities_en: 'AC\nBalcony\nHot water',
+      media: [{ type: 'image', url: '/seed/1655648195177.webp' }, { type: 'video', url: 'https://youtu.be/dQw4w9WgXcQ' }, { type: 'image', url: 'javascript:alert(1)' }] });
     await erp(`/api/erp/availability/${ids.resort}`, { action: 'room', name_bn: 'হিল ভিউ', name_en: 'E2E Hill View', sheet_label: 'Hill View', units: 2, max_guests: 4, price_per_night: 3000 });
     const conn = await db();
     const [rooms] = await conn.query<RowDataPacket[]>("SELECT id, name_en FROM property_rooms WHERE name_en LIKE 'E2E %'");
@@ -200,6 +202,10 @@ test.describe.serial('room availability from Google Sheets', () => {
     const r = await (await pub.get(`/api/public/stay/${RESORT}`)).json();
     expect(r.connected).toBe(true);
     expect(JSON.stringify(r)).not.toContain('Karim');
+    const cloud = r.rooms.find((x: { id: number }) => x.id === ids.cloud);
+    expect(cloud.bed_en).toBe('1 king bed');
+    expect(cloud.amenities_en).toEqual(['AC', 'Balcony', 'Hot water']);
+    expect(cloud.media).toEqual([{ type: 'image', url: '/seed/1655648195177.webp' }, { type: 'video', url: 'https://youtu.be/dQw4w9WgXcQ' }]);
     expect(await freeOf(RESORT, ids.cloud, D(3))).toBe(0); // typed date 13/12/2026
     expect(await freeOf(RESORT, ids.cloud, D(5))).toBe(0);
     expect(await freeOf(RESORT, ids.cloud, D(6))).toBe(1); // "Available"
@@ -212,13 +218,14 @@ test.describe.serial('room availability from Google Sheets', () => {
     await page.goto(`/resorts/${RESORT}`);
     const box = page.getByTestId('stay-booker');
     await box.scrollIntoViewIfNeeded();
-    await box.getByRole('radio', { name: /E2E Hill View/ }).click();
+    await box.getByRole('button', { name: 'Add E2E Hill View' }).click();
+    await expect(box.getByTestId('stay-summary')).toContainText('1 rooms selected');
     await expect(box.locator(`[data-day="${D(7)}"]`).first()).toHaveAttribute('data-free', '0');
     await box.locator(`[data-day="${D(10)}"]`).first().click();
     await box.locator(`[data-day="${D(12)}"]`).first().click();
     await expect(box.getByTestId('stay-total')).toContainText('6,000');
     await box.getByLabel('Your name').fill('E2E Stay Guest');
-    await box.getByLabel('Mobile number').fill('01712345678');
+    await box.getByLabel('Phone / WhatsApp number').fill('01712345678');
     await page.waitForTimeout(2600); // forms submitted faster than a person could are treated as bots
     await box.getByRole('button', { name: /Book and pay/ }).click();
     await page.waitForURL(/\/booking\/[a-f0-9]{32}\?new=1/);
@@ -258,6 +265,37 @@ test.describe.serial('room availability from Google Sheets', () => {
     await erp(`/api/erp/availability/${ids.resort}`, { action: 'unblock', room_id: ids.cloud, from: D(16), to: D(16) });
     expect(await freeOf(RESORT, ids.cloud, D(15))).toBe(0);
     expect(await freeOf(RESORT, ids.cloud, D(16))).toBe(1);
+  });
+
+  test('one guest books several rooms at once; units are counted per room', async () => {
+    // Own client address: the public form limit (6 per 10 minutes) is per address.
+    const GROUP_IP = { 'X-Forwarded-For': `10.77.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` };
+    const res = await pub.post('/api/public/stay/book', { headers: GROUP_IP, data: {
+      rooms: [{ room_id: ids.cloud, qty: 1 }, { room_id: ids.hill, qty: 2 }], check_in: D(25), check_out: D(27),
+      adults: 6, children: 0, name: 'E2E Group Guest', phone: '01712345678', locale: 'en' } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    const token = (await res.json()).url.match(/booking\/([a-f0-9]{32})/)[1];
+    const conn = await db();
+    const [[b]] = await conn.query<RowDataPacket[]>('SELECT id, total, rooms, item_title AS title FROM bookings WHERE token = ?', [token]);
+    const [lines] = await conn.query<RowDataPacket[]>('SELECT room_id, qty FROM booking_rooms WHERE booking_id = ? ORDER BY room_id', [b.id]);
+    const [[n]] = await conn.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM room_blocks WHERE booking_id = ? AND source = 'booking'", [b.id]);
+    await conn.end();
+    expect(Number(b.total)).toBe((5000 + 2 * 3000) * 2);
+    expect(b.rooms).toBe(3);
+    expect(String(b.title)).toContain('×2');
+    expect(lines.map((l) => [l.room_id, l.qty])).toEqual([[ids.cloud, 1], [ids.hill, 2]].sort((x, y) => x[0] - y[0]));
+    expect(n.n).toBe(6);
+    expect(await freeOf(RESORT, ids.hill, D(25))).toBe(0);
+    expect(await freeOf(RESORT, ids.cloud, D(26))).toBe(0);
+    expect((await pub.post('/api/public/stay/book', { headers: GROUP_IP, data: { room_id: ids.hill, check_in: D(26), check_out: D(28), adults: 2, children: 0, name: 'E2E Late Guest', phone: '01712345678', locale: 'en' } })).status()).toBe(409);
+    // More units than the room has, and too many guests, are refused.
+    const tooMany = await pub.post('/api/public/stay/book', { headers: GROUP_IP, data: { rooms: [{ room_id: ids.hill, qty: 3 }], check_in: D(30), check_out: D(31), adults: 2, children: 0, name: 'E2E Big', phone: '01712345678', locale: 'en' } });
+    expect(tooMany.ok()).toBeFalsy();
+    const crowd = await pub.post('/api/public/stay/book', { headers: GROUP_IP, data: { rooms: [{ room_id: ids.hill, qty: 1 }], check_in: D(30), check_out: D(31), adults: 9, children: 0, name: 'E2E Crowd', phone: '01712345678', locale: 'en' } });
+    expect(crowd.ok()).toBeFalsy();
+    await erp(`/api/erp/bookings/${b.id}`, { status: 'cancelled', cancelled_reason: 'E2E test' }, 'PATCH');
+    expect(await freeOf(RESORT, ids.hill, D(25))).toBe(2);
+    expect(await freeOf(RESORT, ids.cloud, D(26))).toBe(1);
   });
 
   test('payment confirms the booking and writes it into the room cells', async ({ browser }) => {

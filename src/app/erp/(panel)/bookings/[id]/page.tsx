@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, FileText, Mail, MessageCircle, Phone } from 'lucide-react';
 import { query, queryOne } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
-import { bookingItem, bookingPayments, getBooking, invoiceTotals, staffList } from '@/lib/server/bookings';
+import { bookingItem, bookingPayments, getBooking, invoiceTotals, bookingRoomLines, staffList } from '@/lib/server/bookings';
 import { publicOrigin } from '@/lib/server/request';
 import { lp } from '@/lib/i18n';
 import { BookingNoteForm, BookingWorkflow, DetailsForm, InternalNote, PaymentActions, PaymentForm, PricingForm, ShareLink, TripPlanForm } from '@/components/admin/BookingAdmin';
@@ -26,6 +26,10 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
   if (!b) notFound();
   const room = b.room_id ? await queryOne<{ name: string; property: string; property_id: number }>(
     'SELECT COALESCE(r.name_en, r.name_bn) AS name, COALESCE(p.name_en, p.name_bn) AS property, p.id AS property_id FROM property_rooms r JOIN properties p ON p.id = r.property_id WHERE r.id = ?', [b.room_id]).catch(() => null) : null;
+  // Every room of a multi-room booking (older bookings have only bookings.room_id).
+  const roomLines = b.room_id ? await query<{ name: string; qty: number; price: string }>(
+    `SELECT COALESCE(r.name_en, r.name_bn) AS name, br.qty, br.price_per_night AS price FROM booking_rooms br JOIN property_rooms r ON r.id = br.room_id
+      WHERE br.booking_id = ? ORDER BY br.id`, [id]).catch(() => []) : [];
   const [item, payments, staff, notes, enquiry, origin] = await Promise.all([
     bookingItem(b, 'en'), bookingPayments(id), staffList(),
     query<Record<string, any>>('SELECT n.*, u.name AS author FROM booking_notes n LEFT JOIN users u ON u.id = n.user_id WHERE n.booking_id = ? ORDER BY n.id DESC', [id]),
@@ -34,7 +38,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
   ]);
   const [docItems, docs] = await Promise.all([checklistFor(b).catch(() => []), listDocs(id).catch(() => [])]);
   const extraKeys = new Set(parseDocItems(b.doc_items, 'x').map((x) => x.key));
-  const tot = invoiceTotals(b);
+  const tot = invoiceTotals(b, await bookingRoomLines(b, 'en'));
   const canEdit = can.editBookings(me.role);
   const canVerify = can.verifyPayments(me.role);
   const n = nights(b.check_in, b.check_out);
@@ -134,7 +138,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
           {b.room_id ? (
             <Card title="Room & partner sheet">
               <div data-testid="room-sheet">
-                <p className="text-sm text-ink-700">Instant room booking{room ? <>: <b>{room.name}</b> at <Link className="underline" href={`/erp/availability/${room.property_id}`}>{room.property}</Link></> : null}.</p>
+                <p className="text-sm text-ink-700">Instant room booking{room ? <>: <b>{roomLines.length ? roomLines.map((l) => `${l.name}${l.qty > 1 ? ` ×${l.qty}` : ''}`).join(', ') : room.name}</b> at <Link className="underline" href={`/erp/availability/${room.property_id}`}>{room.property}</Link></> : null}.</p>
                 {b.hold_expires_at && b.status === 'pending' ? <p className="mt-1 text-xs text-ink-500">Held for online payment until {fmtDate(b.hold_expires_at, true)}.</p> : null}
                 <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">Partner sheet: <SheetBadge s={b.sheet_status || 'none'} note={b.sheet_error} /></p>
                 {b.sheet_error ? <p className={`mt-2 rounded-md px-3 py-2 text-sm ${b.sheet_status === 'conflict' ? 'bg-ember-50 font-semibold text-ember-800' : 'bg-sand-100 text-ink-700'}`}>{b.sheet_error}</p> : null}

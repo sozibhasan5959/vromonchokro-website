@@ -35,7 +35,7 @@ Set these in hPanel > Node.js app > Environment variables (or in a `.env` file o
 | `ADMIN_SETUP_TOKEN` | *(48 random hex chars)* | Only for the first admin account. Remove after setup. |
 | `UPLOAD_DIR` | `/home/<user>/vromonchokro-uploads` | Absolute path outside the app folder so redeploys never delete uploads. |
 | `PRIVATE_DIR` | `/home/<user>/vromonchokro-private` | Optional. Customer documents (passport copies etc.) are stored here, never under `/uploads`, and only logged-in staff can open them. Default: a `private-documents` folder next to `UPLOAD_DIR`. Keep it outside the app folder and outside `public_html`. |
-| `UPLOAD_MAX_MB` | `8` | |
+| `UPLOAD_MAX_MB` | `25` | Largest photo upload in MB (photos are converted to WebP). Videos use Settings > Media. |
 | `NODE_ENV` | `production` | Usually set by Hostinger. Enables secure cookies and HSTS. |
 | `PORT` | *(set by Hostinger)* | `npm start` honours it. |
 | `PAYMENT_ENCRYPTION_KEY` | *(64 random hex chars)* | Encrypts payment gateway and Google keys stored in the database. Keep a private copy. |

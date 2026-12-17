@@ -57,6 +57,9 @@ const SEO: Field[] = [
 ];
 const CURRENCY: Field = { name: 'currency', label: 'Currency', type: 'select', group: 'side', default: 'BDT', options: [{ value: 'BDT', label: 'BDT (৳)' }, { value: 'USD', label: 'USD ($)' }] };
 const DEST: Field = { name: 'destination_id', label: 'Destination', type: 'relation', group: 'side', relation: { table: 'destinations', label: 'name_en' } };
+export const SERVICE_KINDS = [
+  { value: 'service', label: 'Service' }, { value: 'food', label: 'Food' }, { value: 'transport', label: 'Transport' }, { value: 'ticket', label: 'Ticket / activity' }, { value: 'other', label: 'Other' },
+];
 const EXPENSE_CATEGORIES = [
   { value: 'supplier', label: 'Supplier / operator' }, { value: 'hotel', label: 'Hotel / resort' }, { value: 'transport', label: 'Transport / ship' },
   { value: 'food', label: 'Food' }, { value: 'guide', label: 'Guide' }, { value: 'visa', label: 'Visa / embassy' }, { value: 'marketing', label: 'Marketing / ads' },
@@ -218,6 +221,20 @@ export const RESOURCES: Resource[] = [
       { name: 'method', label: 'Paid by', type: 'select', group: 'side', default: 'cash', options: [{ value: 'cash', label: 'Cash' }, { value: 'bkash', label: 'bKash' }, { value: 'nagad', label: 'Nagad' }, { value: 'rocket', label: 'Rocket' }, { value: 'bank', label: 'Bank' }, { value: 'card', label: 'Card' }, { value: 'other', label: 'Other' }] },
       { name: 'reference', label: 'Receipt / reference no.', type: 'text', max: 120, group: 'side' },
       { name: 'invoice_no', label: 'Booking invoice (optional)', type: 'text', max: 24, group: 'side', help: 'e.g. VC-2612-00012, to see profit per booking' },
+    ],
+  },
+  {
+    key: 'services', table: 'service_catalog', label: 'Services & food', singular: 'Service / food item', orderBy: 'sort_order, id', sortable: true, perm: 'verifyPayments',
+    search: ['name_bn', 'name_en'],
+    filters: [{ col: 'kind', label: 'Type', options: SERVICE_KINDS }],
+    list: [{ col: 'name_en', label: 'Name' }, { col: 'kind', label: 'Type' }, { col: 'unit_en', label: 'Unit' }, { col: 'price', label: 'Price', kind: 'money' }, { col: 'is_active', label: 'Active', kind: 'bool' }],
+    fields: [
+      { name: 'name', label: 'Name', type: 'text', i18n: true, required: true, max: 160, help: 'e.g. Tour guide, Room cleaning, Lunch, Bungee jumping' },
+      { name: 'unit', label: 'Unit', type: 'text', i18n: true, max: 60, help: 'What the price is for: person, day, plate, trip…' },
+      { name: 'price', label: 'Price per unit (৳)', type: 'money', required: true, help: 'Staff can still change the price on a booking.' },
+      { name: 'kind', label: 'Type', type: 'select', group: 'side', default: 'service', options: SERVICE_KINDS },
+      { name: 'is_active', label: 'Active (shown on the booking form)', type: 'checkbox', group: 'side', default: true },
+      SORT,
     ],
   },
   {

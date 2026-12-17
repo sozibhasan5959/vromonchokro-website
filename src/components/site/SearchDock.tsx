@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { BedDouble, CalendarDays, Compass, FileCheck2, MapPin, Minus, Plane, Plus, Search, Ship, Users, UsersRound } from 'lucide-react';
 import { lp, type Locale } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
+import { saveTrip } from '@/lib/trip-prefill';
 import { LogoWalker } from './LogoWalker';
 
 export type SearchType = 'tour' | 'event' | 'houseboat' | 'resort' | 'visa' | 'air';
@@ -127,6 +128,7 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
       p.set('type', type);
       url = `${lp(locale, '/search')}?${p.toString()}`;
     }
+    saveTrip({ date: date || undefined, adults, children: kids });
     router.prefetch(url);
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     setPaxOpen(false);

@@ -48,3 +48,30 @@ export function CoverZoom({ images, alt, className, viewAllLabel }: { images: st
     </>
   );
 }
+
+/** Hotel-style photo grid: one large photo and four smaller ones, "Show all photos" opens the lightbox. */
+export function PhotoMosaic({ images, alt, showAllLabel }: { images: string[]; alt: string; showAllLabel: string }) {
+  const [index, setIndex] = useState<number | null>(null);
+  if (!images.length) return null;
+  const shots = images.map((src, n) => ({ src, alt: `${alt} ${n + 1}` }));
+  const small = images.slice(1, 5);
+  return (
+    <div className="relative" data-mosaic>
+      <div className={cn('grid gap-2 overflow-hidden rounded-[1.5rem]', small.length ? 'md:h-[26rem] md:grid-cols-4 md:grid-rows-2 lg:h-[30rem]' : '')}>
+        <button type="button" onClick={() => setIndex(0)} className={cn('group relative block aspect-[4/3] w-full overflow-hidden bg-sand-200 md:aspect-auto', small.length ? 'md:col-span-2 md:row-span-2' : 'md:aspect-[21/9]')}>
+          <CImage src={images[0]} alt={alt} fill priority sizes="(min-width:768px) 50vw, 100vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+        </button>
+        {small.map((src, n) => (
+          <button key={src} type="button" onClick={() => setIndex(n + 1)} className={cn('group relative hidden overflow-hidden bg-sand-200 md:block', small.length < 4 && n === small.length - 1 && 'md:col-span-2', small.length < 3 && 'md:row-span-2')}>
+            <CImage src={src} alt={`${alt} ${n + 2}`} fill sizes="25vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.05]" />
+          </button>
+        ))}
+      </div>
+      <button type="button" onClick={() => setIndex(0)} className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-sm font-semibold text-forest-950 shadow-lg backdrop-blur hover:bg-white" data-cover-zoom={JSON.stringify(images)}>
+        <svg aria-hidden viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+        {showAllLabel} ({images.length})
+      </button>
+      <LightboxDialog shots={shots} index={index} onIndex={setIndex} />
+    </div>
+  );
+}

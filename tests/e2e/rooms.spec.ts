@@ -107,6 +107,24 @@ test.describe.serial('rooms & photos', () => {
     await expect(li).toContainText('1 king bed');
     await expect(li.locator('img').first()).toBeVisible();
     if (process.env.SHOTS_DIR) await li.screenshot({ path: `${process.env.SHOTS_DIR}/public-room.png` });
+
+    // Clicking the room name (or photo) opens the room popup: photos, details, facilities, and adds it to the stay.
+    await li.getByTestId('room-name').click();
+    const dlg = page.getByTestId('room-dialog');
+    await expect(dlg).toBeVisible();
+    await expect(dlg.getByRole('heading', { name: 'E2E Sea View Deluxe' })).toBeVisible();
+    await expect(dlg.getByTestId('room-amenities')).toContainText('Sea view balcony');
+    await expect(dlg).toContainText('3 rooms of this type');
+    await expect(dlg.getByTestId('room-thumbs').getByRole('button')).toHaveCount(2);
+    await dlg.getByRole('button', { name: 'Select this room' }).click();
+    await dlg.getByRole('button', { name: 'Done' }).click();
+    await expect(dlg).toBeHidden();
+    await expect(li.getByTestId('stay-qty')).toHaveText('1');
+    await expect(page.getByTestId('stay-summary')).toContainText('E2E Sea View Deluxe');
+    await li.getByTestId('room-photo').click();
+    await expect(dlg).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dlg).toBeHidden();
   });
 
   test('sheet "Rooms" tab fills prices and photos; website bookings are written to "Website bookings"', async () => {

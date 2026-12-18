@@ -3,7 +3,20 @@
 Everything below is editable from the ERP. Migrations 013 and 014 apply themselves on the first start after deploy.
 
 ## Rooms (resorts and houseboats)
-ERP > Room availability > a property > Rooms. Each room has photos/videos (upload, media library, YouTube or Cloudinary link), bed, description and amenities. The property page shows room cards with a gallery (thumbnails) and lets one guest book several rooms at once.
+ERP > **Rooms & photos** (sidebar, under Travel content) lists every resort and houseboat with its rooms, a photo count and a status ("No rooms yet", "N without photos", "Ready"). Open one to add rooms. The same page opens from the **Rooms** card at the top of each resort / houseboat edit page, and from Room availability > a property.
+
+Each room type has: name (Bangla/English), units (how many identical rooms), max guests, price per night, bed, short note, description, amenities (one per line) and photos/videos (upload from the device, media library, or a Cloudinary / YouTube / Google Drive link). The first photo is the cover. Content editors and booking staff can both edit rooms.
+
+The public resort / houseboat page shows every active room with its photos (gallery), bed, guests, amenities and price. A guest picks one or several rooms and books only those. A property with no rooms keeps the old whole-property enquiry form.
+
+### Room details from the sheet ("Rooms" tab)
+Add a tab named **Rooms** to the partner sheet (any row in the first five can be the header):
+
+| Room | Units | Price | Guests | Bed | Amenities | Photo 1 | Photo 2 | Video |
+|---|---|---|---|---|---|---|---|---|
+| Deluxe | 4 | 4500 | 3 | 1 king bed | AC, Balcony, Hot water | https://... | https://... | https://youtu.be/... |
+
+Bangla headers work too (রুম, ইউনিট, ভাড়া, অতিথি, বেড, সুবিধা, ছবি). Only filled cells change a room; photos are added, never removed. Google Drive photo links work when the file is shared "Anyone with the link". A new name creates a new room. Import the sheet (Rooms & photos > a property > Import from link) and it is read again every 30 minutes with the availability sync. A tab named "Rooms" that is a date grid is treated as availability, not as room details.
 
 ## Booking desk (walk-in and phone bookings)
 ERP > New booking. Customer, item, rooms with quantities and price override, extra services and food (catalogue: ERP > Services & food), advance payment (cash, or bKash/Nagad/bank with Transaction ID), who received it and who handles it. In the bookings list the eye icon opens and edits a booking, the printer icon opens the invoice.
@@ -33,3 +46,5 @@ ERP > Reports (owner and accounts). Per month: bookings, booked value, verified 
 
 ## Google Sheets (two-way)
 Room availability pulls from the partner's sheet every few minutes while people browse (default 5 for new sources, "Sync now" for instant). Website and ERP bookings are written back to the sheet only when a Google service account is saved and the sheet is shared with that service account email as **Editor**. Without it the site still reads the sheet; it just cannot write.
+
+One-step import (link) switches write-back on by itself when the service account can open the sheet: bookings are appended to a tab named **Website bookings** (created automatically, with a header row). Staff settings made in Advanced sheet settings are kept on re-import.

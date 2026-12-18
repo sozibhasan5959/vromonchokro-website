@@ -3,7 +3,7 @@ import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
 import { parseId } from '@/lib/server/admin-resource';
 import { importSheet } from '@/lib/server/availability';
-import { parseCsv, readAllTabs, spreadsheetIdFrom, SheetsError } from '@/lib/server/google-sheets';
+import { parseCsv, readAllTabs, sheetTitles, spreadsheetIdFrom, SheetsError } from '@/lib/server/google-sheets';
 import { readXlsx } from '@/lib/xlsx-read';
 
 /**
@@ -12,7 +12,7 @@ import { readXlsx } from '@/lib/xlsx-read';
  */
 export function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => {
-    const user = await adminGuard(req, can.editBookings);
+    const user = await adminGuard(req, (r) => can.editBookings(r) || can.manageContent(r));
     const pid = parseId((await params).id);
     if (!(await queryOne('SELECT id FROM properties WHERE id = ?', [pid]))) throw new HttpError(404, 'Property not found');
     const form = await req.formData().catch(() => null);
@@ -36,7 +36,9 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
       const sid = spreadsheetIdFrom(link);
       if (!sid) throw new HttpError(422, 'Paste a Google Sheet link (https://docs.google.com/spreadsheets/d/...) or choose an Excel file.');
       const tabs = await readAllTabs(sid);
-      const r = await importSheet(pid, tabs, { link, spreadsheetId: sid });
+      // Write-back is switched on only when our service account can open the sheet (shared with it).
+      const api = await sheetTitles(sid).then((t) => t.length > 0, () => false);
+      const r = await importSheet(pid, tabs, { link, spreadsheetId: sid, api });
       await logActivity(user.id, 'update', 'availability_import', `${pid} ${sid}`);
       return json(r);
     } catch (e) {

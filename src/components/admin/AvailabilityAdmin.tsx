@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, Copy, FileUp, Film, ImagePlus, Link2, Loader2, Lock, Plus, RefreshCw, Save, TestTube2, Trash2, Unlock, X } from 'lucide-react';
 import { MediaPicker } from './MediaPicker';
@@ -230,13 +230,18 @@ export function AvailabilityAdmin(p: Props) {
   );
 }
 
-function RoomsEditor({ rooms, url, canEdit }: { rooms: RoomRow[]; url: string; canEdit: boolean }) {
+export function RoomsEditor({ rooms, url, canEdit }: { rooms: RoomRow[]; url: string; canEdit: boolean }) {
   const [adding, setAdding] = useState(rooms.length === 0);
   return (
     <section className="rounded-xl border border-ink-100 bg-white p-5" data-testid="rooms-editor">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500">Rooms / cabins</h2>
         {canEdit && !adding ? <button type="button" className={btn.secondary} onClick={() => setAdding(true)}><Plus className="size-4" />Add room</button> : null}
+      </div>
+      <div className="mb-4 grid gap-3 rounded-lg bg-forest-50 p-4 text-sm text-forest-950 md:grid-cols-3" data-testid="rooms-howto">
+        <p><b>1. Add here.</b> Click <i>Add room</i> (or open a room), fill price, guests, bed, amenities, and upload photos or a video. Save.</p>
+        <p><b>2. Or from the sheet.</b> Importing the resort&apos;s sheet adds every room name it finds. A tab named <b>Rooms</b> with columns Room, Units, Price, Guests, Bed, Amenities, Photo links fills the details too.</p>
+        <p><b>3. Guests see it.</b> Every active room shows on the property page with its photos, and guests pick one or several rooms to book.</p>
       </div>
       <p className="mb-4 text-sm text-ink-700"><b>Units</b> = how many identical rooms of this type. <b>Name in sheet</b> = exactly how the resort writes it (for several, separate with commas: <i>Deluxe 1, Deluxe 2</i>; numbered names like &quot;Deluxe 3&quot; also match &quot;Deluxe&quot;). The price per night is what guests pay online.</p>
       <div className="space-y-3">
@@ -251,9 +256,10 @@ function RoomForm({ r, url, canEdit, onDone }: { r?: RoomRow; url: string; canEd
   const { busy, run } = useRun();
   const [media, setMedia] = useState<RoomMediaItem[]>(() => parseMedia(r?.media_json));
   const [open, setOpen] = useState(!r);
+  useEffect(() => { if (r && location.hash === `#room-${r.id}`) { setOpen(true); document.getElementById(`room-${r.id}`)?.scrollIntoView({ block: 'start' }); } }, [r]);
   const cover = media.find((m) => m.type === 'image')?.url;
   return (
-    <form className={cn('rounded-lg border', r && !r.is_active ? 'border-dashed border-ink-200 bg-ink-50' : 'border-ink-100')} data-testid="room-form"
+    <form id={r ? `room-${r.id}` : undefined} className={cn('scroll-mt-24 rounded-lg border', r && !r.is_active ? 'border-dashed border-ink-200 bg-ink-50' : 'border-ink-100')} data-testid="room-form"
       onSubmit={async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.currentTarget));
@@ -344,10 +350,11 @@ function RoomMediaEditor({ value, onChange }: { value: RoomMediaItem[]; onChange
 type ImportResult = {
   layout: string; tab: string; rooms: { id: number; name: string; found: number }[]; created: string[];
   booked: number; unmatched: string[]; next: { day: string; room: string }[]; auto: boolean;
+  roomsTab?: { tab: string; updated: string[]; created: string[] } | null; writeTo?: string | null;
 };
 
 /** The simple way: paste the Google Sheet link or upload the Excel file, press one button. */
-function SheetImport({ url, source: s }: { url: string; source: SourceRow | null }) {
+export function SheetImport({ url, source: s }: { url: string; source: SourceRow | null }) {
   const { busy, run } = useRun();
   const [res, setRes] = useState<ImportResult | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -370,7 +377,7 @@ function SheetImport({ url, source: s }: { url: string; source: SourceRow | null
         <form className="rounded-lg bg-ink-50 p-4" onSubmit={(e) => { e.preventDefault(); void go(new FormData(e.currentTarget), 'link'); }}>
           <p className="mb-2 text-sm font-semibold">1. Google Sheet link</p>
           <input name="link" aria-label="Google Sheet link" className={inputCls} placeholder="https://docs.google.com/spreadsheets/d/..." required />
-          <p className="mt-1 text-xs text-ink-500">The sheet must be shared as Share &gt; &quot;Anyone with the link&quot; &gt; Viewer. Keeps updating by itself.</p>
+          <p className="mt-1 text-xs text-ink-500">The sheet must be shared as Share &gt; &quot;Anyone with the link&quot; &gt; Viewer. Keeps updating by itself. To also write website bookings into the sheet, share it with the service account email (Room availability page) as Editor.</p>
           <button className={cn(btn.primary, 'mt-3')} disabled={!!busy}><Spin on={busy === 'link'} icon={<Link2 className="size-4" />} />Import from link</button>
         </form>
         <form className="rounded-lg bg-ink-50 p-4" onSubmit={(e) => { e.preventDefault(); if (!file) return; const f = new FormData(); f.set('file', file); void go(f, 'file'); }}>
@@ -383,6 +390,8 @@ function SheetImport({ url, source: s }: { url: string; source: SourceRow | null
       {res ? (
         <div className="mt-4 space-y-2 rounded-lg border border-forest-200 bg-forest-50 p-4 text-sm text-forest-950" data-testid="import-result">
           <p className="font-semibold">Done. {res.rooms.filter((r) => r.found).length} rooms found, {res.booked} booked room-nights saved{res.tab ? ` (from ${res.tab})` : ''}.</p>
+          {res.roomsTab ? <p data-testid="rooms-tab-result"><b>Room details from the &quot;{res.roomsTab.tab}&quot; tab:</b> {res.roomsTab.updated.length + res.roomsTab.created.length} rooms updated (price, guests, bed, photos where filled).</p> : null}
+          <p className={res.writeTo ? '' : 'text-amber-900'} data-testid="write-result">{res.writeTo ? <>Website and ERP bookings will be written to the <b>{res.writeTo}</b> tab of this sheet (keep it shared with the service account email as Editor).</> : <>Bookings are <b>not</b> written back to this sheet yet. {res.auto ? 'Save a Google service account (Room availability page) and share the sheet with its email as Editor, then import again.' : 'An uploaded file cannot be written to; use the Google Sheet link.'}</>}</p>
           {res.created.length ? <p className="text-amber-900"><b>New rooms added from the sheet:</b> {res.created.join(', ')}. Set their price and guests below (Rooms), otherwise guests cannot book them online.</p> : null}
           <ul className="flex flex-wrap gap-2">{res.rooms.map((r) => <li key={r.id} className={cn('rounded-full px-3 py-1 text-xs font-semibold', r.found ? 'bg-white text-forest-800' : 'bg-ember-50 text-ember-700')}>{r.name}: {r.found ? 'found' : 'not in sheet'}</li>)}</ul>
           {res.unmatched.length ? <p className="text-amber-900"><b>Names in the sheet that match no room:</b> {res.unmatched.join(', ')}</p> : null}

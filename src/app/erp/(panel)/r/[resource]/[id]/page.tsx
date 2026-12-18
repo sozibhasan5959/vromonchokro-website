@@ -3,6 +3,7 @@ import { getResource } from '@/lib/admin/resources';
 import { getRow, relationOptions } from '@/lib/server/admin-crud';
 import { can, requireUser } from '@/lib/server/auth';
 import { ResourceForm } from '@/components/admin/ResourceForm';
+import { PropertyRoomsCard } from '@/components/admin/PropertyRoomsCard';
 
 type Props = { params: Promise<{ resource: string; id: string }> };
 export async function generateMetadata({ params }: Props) {
@@ -18,5 +19,7 @@ export default async function EditPage({ params }: Props) {
   await requireUser(can[r.perm || 'manageContent']);
   const row = await getRow(r, id);
   if (!row) notFound();
-  return <ResourceForm key={`${row.id}:${row.updated_at ?? ''}`} resourceKey={r.key} row={row} relations={await relationOptions(r)} />;
+  const form = <ResourceForm key={`${row.id}:${row.updated_at ?? ''}`} resourceKey={r.key} row={row} relations={await relationOptions(r)} />;
+  if (r.table !== 'properties') return form;
+  return <>{<PropertyRoomsCard propertyId={id} />}{form}</>;
 }

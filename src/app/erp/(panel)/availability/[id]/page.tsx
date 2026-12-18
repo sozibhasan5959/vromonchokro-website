@@ -57,7 +57,7 @@ export default async function PropertyAvailability({ params, searchParams }: { p
   return (
     <>
       <PageTitle title={p.name_en || p.name_bn} sub={<span><span className="capitalize">{p.type}</span> · room availability{p.status !== 'published' ? ` · ${p.status} (not on the website)` : ''}</span>}
-        actions={<><Link className={btn.secondary} href="/erp/availability">All properties</Link><a className={btn.secondary} href={`/${p.type === 'houseboat' ? 'houseboats' : 'resorts'}/${p.slug}#availability`} target="_blank" rel="noreferrer">View on website</a></>} />
+        actions={<><Link className={btn.secondary} href="/erp/availability">All properties</Link><Link className={btn.primary} href={`/erp/rooms/${p.id}`}>Rooms &amp; photos</Link><a className={btn.secondary} href={`/${p.type === 'houseboat' ? 'houseboats' : 'resorts'}/${p.slug}#availability`} target="_blank" rel="noreferrer">View on website</a></>} />
       <AvailabilityAdmin property={{ id: p.id, name: p.name_en || p.name_bn, type: p.type, slug: p.slug }} rooms={rooms} source={src ? (source as never) : null}
         days={days} today={today} cells={cells} month={month} prev={month > shift(today.slice(0, 7), -12) ? shift(month, -1) : null} next={shift(month, 1)}
         canEdit={can.editBookings(me.role)} canSettings={can.manageSettings(me.role)} google={info.mode} />

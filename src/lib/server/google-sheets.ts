@@ -256,6 +256,19 @@ export async function writeCells(spreadsheetId: string, data: { range: string; v
   });
 }
 
+const knownTabs = new Set<string>();
+/** Make sure a tab exists (created with a header row when missing). Needs Editor access. */
+export async function ensureTab(spreadsheetId: string, tab: string, header: string[]) {
+  const k = `${spreadsheetId}/${tab}`;
+  if (knownTabs.has(k)) return;
+  const titles = await sheetTitles(spreadsheetId);
+  if (!titles.includes(tab)) {
+    await call(`/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}:batchUpdate`, { method: 'POST', write: true, body: { requests: [{ addSheet: { properties: { title: tab } } }] } });
+    await appendRow(spreadsheetId, tab, header);
+  }
+  knownTabs.add(k);
+}
+
 export async function appendRow(spreadsheetId: string, tab: string, row: (string | number)[]) {
   await call(`/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${quoteTab(tab)}!A1`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
     method: 'POST', write: true, body: { values: [row] },

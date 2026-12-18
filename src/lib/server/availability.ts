@@ -3,7 +3,8 @@ import type { PoolConnection } from 'mysql2/promise';
 import { execute, query, queryOne, transaction } from '../db';
 import { dhakaToday } from '../dates';
 import { addDays, autoParse, nightsOf, parseDayBlocks, parseSheet, roomLikeNames, type SheetTab, INVOICE_RE, type GridMap, type Layout, type ListColumns, type ParseResult } from '../stay-parse';
-import { a1, appendRow, connectionInfo, readAllTabs, readCells, readTab, sheetTitles, writeCells } from './google-sheets';
+import { a1, appendRow, connectionInfo, ensureTab, readAllTabs, readCells, readTab, sheetTitles, writeCells } from './google-sheets';
+import { applyRoomsTab, findRoomsTab, isSpecialTab, WRITE_TAB } from './room-sheet';
 import { addBookingNote, createBooking, getBooking, resolveBookable, type Booking } from './bookings';
 import { HttpError } from './api';
 
@@ -65,11 +66,12 @@ export async function readSource(src: Pick<Source, 'spreadsheet_id' | 'sheet_nam
   const from = addDays(today, -1), to = addDays(today, HORIZON_DAYS);
   if (layoutOf(src) === 'day_blocks') {
     // One tab per month: read them all, so a new month's tab is picked up without anyone touching the ERP.
-    const tabs = await readAllTabs(src.spreadsheet_id);
+    const all = await readAllTabs(src.spreadsheet_id);
+    const tabs = all.filter((t) => !isSpecialTab(t));
     const parsed = parseDayBlocks(tabs, { ...src, layout: 'day_blocks', list_columns: lc }, rooms, from, to);
     const used = parsed.grid?.layout === 'day_blocks' ? parsed.grid.tabs : [];
     const tab = used.length ? `tabs ${used.join(', ')}` : `${tabs.length} tabs`;
-    return { tab, values: (tabs.find((t) => used.includes(t.title)) || tabs[0])?.values || [], parsed, tabs: tabs.map((t) => t.title) };
+    return { tab, values: (tabs.find((t) => used.includes(t.title)) || tabs[0])?.values || [], parsed, tabs: tabs.map((t) => t.title), workbook: all };
   }
   if (src.sheet_name) {
     // A named tab: read the workbook (by link the CSV export knows tabs only by gid, not by name).
@@ -77,11 +79,11 @@ export async function readSource(src: Pick<Source, 'spreadsheet_id' | 'sheet_nam
     const hit = all.find((t) => t.title === src.sheet_name);
     if (!hit) throw new Error(`No tab named "${src.sheet_name}". Tabs: ${all.map((t) => t.title).join(', ')}`);
     const parsed = parseSheet(hit.values, { ...src, list_columns: lc }, rooms, from, to);
-    return { tab: hit.title, values: hit.values as (string | number)[][], parsed, tabs: all.map((t) => t.title) };
+    return { tab: hit.title, values: hit.values as (string | number)[][], parsed, tabs: all.map((t) => t.title), workbook: all };
   }
   const { tab, values } = await readTab(src.spreadsheet_id, src.sheet_name, { gid: lc._gid });
   const parsed = parseSheet(values, { ...src, list_columns: lc }, rooms, from, to);
-  return { tab, values, parsed, tabs: null as string[] | null };
+  return { tab, values, parsed, tabs: null as string[] | null, workbook: null as SheetTab[] | null };
 }
 
 const running = new Map<number, Promise<SyncResult>>();
@@ -118,6 +120,7 @@ async function storeSheetBlocks(propertyId: number, parsed: ParseResult) {
 export type ImportResult = {
   ok: true; layout: Layout; tab: string; rooms: { id: number; name: string; found: number }[]; created: string[];
   booked: number; unmatched: string[]; next: { day: string; room: string }[]; auto: boolean;
+  roomsTab: { tab: string; updated: string[]; created: string[] } | null; writeTo: string | null;
 };
 
 /**
@@ -125,11 +128,14 @@ export type ImportResult = {
  * rooms created from the sheet when the property has none yet, booked days stored.
  * A link keeps updating by itself; an uploaded file is a snapshot (upload again after changes).
  */
-export async function importSheet(propertyId: number, tabs: SheetTab[], origin: { link: string; spreadsheetId: string } | { file: string }): Promise<ImportResult> {
+export async function importSheet(propertyId: number, tabs: SheetTab[], origin: { link: string; spreadsheetId: string; api?: boolean } | { file: string }): Promise<ImportResult> {
   const today = dhakaToday();
   const from = addDays(today, -1), to = addDays(today, HORIZON_DAYS);
+  // Room details and photos from an optional "Rooms" tab come first, so its rooms are matched below.
+  const roomsTab = await applyRoomsTab(propertyId, tabs);
+  tabs = tabs.filter((t) => !isSpecialTab(t));
   let rooms = await listRooms(propertyId);
-  const created: string[] = [];
+  const created: string[] = [...(roomsTab?.created || [])];
   let found = autoParse(tabs, {}, rooms, from, to);
   if (!rooms.length || 'error' in found || !Object.keys(found.parsed.matched).length) {
     // No (matching) rooms yet: read the room names from the sheet and add them.
@@ -151,12 +157,20 @@ export async function importSheet(propertyId: number, tabs: SheetTab[], origin: 
   const tab = layout === 'day_blocks' && parsed.grid?.layout === 'day_blocks' ? parsed.grid.tabs.join(', ') : found.sheet_name || '';
   const where = 'link' in origin ? `"${tab}"` : `file ${origin.file}`;
   const summary = `${parsed.rows} rows read from ${where}, ${blocks.length} booked room-nights${parsed.unmatched.length ? `, ${parsed.unmatched.length} unknown room names` : ''}`;
-  const lc = JSON.stringify(layout === 'day_blocks' ? { _layout: 'day_blocks' } : {});
+  const lc = JSON.stringify({ ...(layout === 'day_blocks' ? { _layout: 'day_blocks' } : {}), ...(roomsTab ? { _rooms_tab: roomsTab.tab } : {}) });
+  // Keep write-back the staff already set; otherwise send website bookings to a "Website bookings" tab
+  // of the same sheet when the website has a Google service account (it needs Editor access).
+  const prev = await loadSource(propertyId);
+  const canWrite = 'link' in origin && origin.api === true;
+  const keepWrite = prev && prev.write_mode !== 'none' && 'link' in origin;
+  const write = keepWrite
+    ? { write_mode: prev!.write_mode, write_spreadsheet_id: prev!.write_spreadsheet_id, write_sheet_name: prev!.write_sheet_name }
+    : canWrite ? { write_mode: 'append_row', write_spreadsheet_id: null, write_sheet_name: WRITE_TAB } : { write_mode: 'none', write_spreadsheet_id: null, write_sheet_name: null };
   const cols = {
     enabled: 'link' in origin ? 1 : 0, spreadsheet_id: 'link' in origin ? origin.spreadsheetId : 'uploaded-file',
     sheet_name: (layout === 'day_blocks' ? null : found.sheet_name) ?? ('file' in origin ? origin.file.slice(0, 120) : null),
     layout: layout === 'day_blocks' ? 'dates_rows' : layout, header_row: found.header_row, list_columns: lc,
-    booked_words: null, free_words: null, write_mode: 'none', write_spreadsheet_id: null, write_sheet_name: null,
+    booked_words: null, free_words: null, ...write,
     grid_map: JSON.stringify({ ...parsed.grid, tab }), last_summary: summary.slice(0, 255), last_error: null,
   };
   const names = Object.keys(cols);
@@ -167,6 +181,7 @@ export async function importSheet(propertyId: number, tabs: SheetTab[], origin: 
   const byId = new Map(rooms.map((r) => [r.id, r.name_en || r.name_bn]));
   return {
     ok: true, layout, tab, created, booked: blocks.length, unmatched: parsed.unmatched, auto: 'link' in origin,
+    roomsTab, writeTo: write.write_mode === 'none' ? null : write.write_sheet_name || 'the same tab',
     rooms: rooms.map((r) => ({ id: r.id, name: r.name_en || r.name_bn, found: parsed.matched[r.id] || 0 })),
     next: blocks.filter((b) => b.day >= today).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 40).map((b) => ({ day: b.day, room: byId.get(b.roomId) || '' })),
   };
@@ -178,8 +193,9 @@ async function doSync(propertyId: number): Promise<SyncResult> {
   const rooms = await listRooms(propertyId);
   try {
     if (!rooms.length) throw new Error('Add the rooms first, with the names used in the sheet.');
-    const { tab, parsed } = await readSource(src, rooms);
+    const { tab, parsed, workbook } = await readSource(src, rooms);
     if (parsed.error) throw new Error(parsed.error);
+    await refreshRoomsTab(propertyId, src, workbook).catch(() => {});
     // Our own bookings written into the sheet are already counted as 'booking' blocks (or were cancelled).
     const blocks = await storeSheetBlocks(propertyId, parsed);
     const summary = `${parsed.rows} rows read from "${tab}", ${blocks.length} booked room-nights${parsed.unmatched.length ? `, ${parsed.unmatched.length} unknown room names` : ''}`;
@@ -191,6 +207,16 @@ async function doSync(propertyId: number): Promise<SyncResult> {
     await execute('UPDATE availability_sources SET last_synced_at = NOW(), last_error = ? WHERE property_id = ?', [msg, propertyId]).catch(() => {});
     return { ok: false, summary: 'Sync failed', error: msg };
   }
+}
+
+const roomsTabAt = new Map<number, number>();
+/** Room details from the sheet's "Rooms" tab: on every sync when the whole workbook was read anyway, else every 30 minutes. */
+async function refreshRoomsTab(propertyId: number, src: Source, workbook: SheetTab[] | null) {
+  if (workbook) { if (findRoomsTab(workbook)) await applyRoomsTab(propertyId, workbook); return; }
+  if (!listColumnsOf(src)._rooms_tab || src.spreadsheet_id === 'uploaded-file') return;
+  if (Date.now() - (roomsTabAt.get(propertyId) || 0) < 30 * 60_000) return;
+  roomsTabAt.set(propertyId, Date.now());
+  await applyRoomsTab(propertyId, await readAllTabs(src.spreadsheet_id));
 }
 
 /** Sync in the background when the last sync is older than the source's interval. Waits only on the very first sync. */
@@ -530,6 +556,7 @@ async function appendBooking(b: Booking, { room, qty }: RoomLine, src: Source, s
   let tab = src.write_sheet_name || (sameSheet ? src.sheet_name : null);
   if (!tab) tab = (await sheetTitles(target))[0];
   if (!tab) throw new Error('The target spreadsheet has no tabs.');
+  if (tab === WRITE_TAB || src.write_sheet_name) await ensureTab(target, tab, ['Time', 'Invoice', 'Room', 'Check-in', 'Check-out', 'Nights', 'Guest', 'Phone', 'Adults', 'Children', 'Paid', 'Total', 'Status']);
   const ci = String(b.check_in).slice(0, 10), co = String(b.check_out).slice(0, 10);
   const grid = gridOf(src);
   const intoList = sameSheet && (!src.write_sheet_name || src.write_sheet_name === src.sheet_name || src.write_sheet_name === grid?.tab) && grid?.layout === 'booking_list';

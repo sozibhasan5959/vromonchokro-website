@@ -14,7 +14,7 @@ export type Layout = 'dates_rows' | 'dates_cols' | 'booking_list' | 'day_blocks'
 export type Cell = string | number | boolean | null | undefined;
 export type RoomLabel = { id: number; name_bn: string; name_en: string | null; sheet_label: string | null };
 /** `_gid`: the tab a pasted link points at. `_layout`: layouts newer than the database column (stored there as dates_rows). */
-export type ListColumns = { room?: string; check_in?: string; check_out?: string; status?: string; _gid?: string; _layout?: 'day_blocks' };
+export type ListColumns = { room?: string; check_in?: string; check_out?: string; status?: string; _gid?: string; _layout?: 'day_blocks'; _rooms_tab?: string };
 export type ParseConfig = {
   layout: Layout; header_row: number; list_columns?: ListColumns | null;
   booked_words?: string | null; free_words?: string | null;

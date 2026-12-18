@@ -91,7 +91,8 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
     const pid = parseId((await params).id);
     const b = await readJson(req);
     const action = String(b.action || '');
-    const user = await adminGuard(req, ['source', 'test'].includes(action) ? can.manageSettings : action === 'sync' ? can.manageBookings : can.editBookings);
+    const user = await adminGuard(req, ['source', 'test'].includes(action) ? can.manageSettings : action === 'sync' ? can.manageBookings
+      : ['room', 'deleteRoom'].includes(action) ? (r) => can.editBookings(r) || can.manageContent(r) : can.editBookings);
     const prop = await queryOne<{ id: number }>('SELECT id FROM properties WHERE id = ?', [pid]);
     if (!prop) throw new HttpError(404, 'Not found');
     const roomOf = async (v: unknown) => {

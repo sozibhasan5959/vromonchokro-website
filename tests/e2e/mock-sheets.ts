@@ -88,6 +88,17 @@ export function startMockSheets(port = 3999): Promise<http.Server> {
         }
         const authed = req.headers.authorization === 'Bearer mock-token' || url.searchParams.get('key');
         if (!authed) return send(res, 401, { error: { message: 'unauthenticated' } });
+        const add = url.pathname.match(/^\/v4\/spreadsheets\/([^/:]+):batchUpdate$/);
+        if (add) {
+          const b = books[decodeURIComponent(add[1])];
+          if (!b) return send(res, 404, { error: { message: 'Requested entity was not found' } });
+          if (b.apiDenied || !b.writable || url.searchParams.get('key')) return send(res, 403, { error: { message: 'The caller does not have permission' } });
+          for (const r of (raw ? JSON.parse(raw) : {}).requests || []) {
+            const title = r.addSheet?.properties?.title;
+            if (title && !b.tabs[title]) b.tabs[title] = [];
+          }
+          return send(res, 200, { replies: [] });
+        }
         const m = url.pathname.match(/^\/v4\/spreadsheets\/([^/]+)(?:\/values(?::(batchGet|batchUpdate)|\/(.+)))?$/);
         if (!m) return send(res, 404, { error: { message: 'not found' } });
         const book = books[decodeURIComponent(m[1])];

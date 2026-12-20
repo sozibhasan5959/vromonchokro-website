@@ -4,6 +4,7 @@ import { query } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
 import { BOOKING_STATUSES, PAYMENT_STATUSES, listBookings, staffList } from '@/lib/server/bookings';
 import { Badge, Empty, PageTitle, Pager, btn, fmtDate, inputCls } from '@/components/admin/ui';
+import { PayStatusButton, type PayRow } from '@/components/admin/PayStatusButton';
 
 export const metadata = { title: 'Bookings' };
 type SP = Record<string, string | undefined>;
@@ -12,16 +13,22 @@ const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximu
 export default async function BookingsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const me = await requireUser(can.manageBookings);
   const sp = await searchParams;
-  const f = { q: sp.q, status: sp.status, pay: sp.pay, type: sp.type, from: sp.from, to: sp.to, staff: sp.mine ? String(me.id) : sp.staff };
+  const f = { q: sp.q, status: sp.status, pay: sp.pay, type: sp.type, from: sp.from, to: sp.to, staff: sp.mine ? String(me.id) : sp.staff, stage: sp.stage };
   const [data, staff, [kpi]] = await Promise.all([
     listBookings(f, Number(sp.page) || 1),
     staffList(),
     query<Record<string, string>>(`SELECT
-      (SELECT COUNT(*) FROM bookings WHERE status = 'pending') AS pending,
+      (SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND awaiting_payment = 0) AS pending,
+      (SELECT COUNT(*) FROM bookings WHERE awaiting_payment = 1 AND status <> 'cancelled') AS unpaid,
       (SELECT COUNT(*) FROM bookings WHERE status = 'confirmed' AND check_in >= CURDATE()) AS upcoming,
       (SELECT COUNT(*) FROM booking_payments WHERE status = 'pending') AS pay_pending,
       (SELECT COALESCE(SUM(total - paid_amount), 0) FROM bookings WHERE status IN ('confirmed','completed')) AS receivable`),
   ]);
+  const ids = data.rows.map((b) => Number(b.id));
+  const pays = ids.length ? await query<PayRow & { booking_id: number }>(
+    `SELECT id, booking_id, amount, method, channel, status, trx_id, sender, submitted_by, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS created_at
+       FROM booking_payments WHERE booking_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`, ids) : [];
+  const paysOf = (id: number) => pays.filter((p) => Number(p.booking_id) === id).map((p) => ({ ...p, amount: Number(p.amount) }));
   const qs = (extra: SP = {}) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
   const cards = [
     { l: 'Waiting for confirmation', v: kpi.pending, href: '/erp/bookings?status=pending' },
@@ -39,12 +46,16 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
       </div>
       <nav className="mb-4 flex flex-wrap gap-2" aria-label="Status">
         {['', ...BOOKING_STATUSES].map((s) => (
-          <Link key={s || 'all'} href={`/erp/bookings?${qs({ status: s, page: '' })}`} aria-current={(sp.status || '') === s ? 'true' : undefined}
-            className={`rounded-full border px-3 py-1 text-sm font-semibold capitalize ${(sp.status || '') === s ? 'border-forest-800 bg-forest-800 text-white' : 'border-ink-100 bg-white text-ink-700'}`}>{s || 'All'}</Link>
+          <Link key={s || 'all'} href={`/erp/bookings?${qs({ status: s, stage: '', page: '' })}`} aria-current={!sp.stage && (sp.status || '') === s ? 'true' : undefined}
+            className={`rounded-full border px-3 py-1 text-sm font-semibold capitalize ${!sp.stage && (sp.status || '') === s ? 'border-forest-800 bg-forest-800 text-white' : 'border-ink-100 bg-white text-ink-700'}`}>{s || 'All'}</Link>
         ))}
+        <Link href={`/erp/bookings?${qs({ stage: 'unpaid', status: '', page: '' })}`} aria-current={sp.stage === 'unpaid' ? 'true' : undefined} data-testid="tab-unpaid"
+          title="Guests who filled the booking form but have not paid yet. Call them to follow up."
+          className={`rounded-full border px-3 py-1 text-sm font-semibold ${sp.stage === 'unpaid' ? 'border-ember-600 bg-ember-600 text-white' : 'border-dashed border-ember-600/50 bg-white text-ember-700'}`}>Not paid yet{Number(kpi.unpaid) ? ` (${kpi.unpaid})` : ''}</Link>
       </nav>
       <form className="mb-4 flex flex-wrap items-end gap-2" role="search">
         {sp.status ? <input type="hidden" name="status" value={sp.status} /> : null}
+        {sp.stage ? <input type="hidden" name="stage" value={sp.stage} /> : null}
         <input name="q" defaultValue={sp.q} placeholder="Invoice no., name, phone, trx ID…" aria-label="Search bookings" className={`${inputCls} max-w-xs`} />
         <select name="pay" defaultValue={sp.pay || ''} aria-label="Payment" className={`${inputCls} w-auto`}><option value="">Any payment</option>{PAYMENT_STATUSES.map((p) => <option key={p} value={p}>{p}</option>)}</select>
         <select name="staff" defaultValue={sp.staff || ''} aria-label="Staff" className={`${inputCls} w-auto`}><option value="">Any staff</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
@@ -69,7 +80,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                   <td className="whitespace-nowrap px-3 py-3">{b.check_in || '–'}{b.check_out ? <div className="text-xs text-ink-500">→ {b.check_out}</div> : null}</td>
                   <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{Number(b.total) ? tk(b.total) : '–'}<div className="text-xs text-ember-700">{Number(b.total) - Number(b.paid_amount) > 0 ? `due ${tk(Number(b.total) - Number(b.paid_amount))}` : ''}</div></td>
                   <td className="px-3 py-3 text-xs text-ink-700">{b.assignee || b.receiver || '–'}</td>
-                  <td className="px-4 py-3"><div className="flex flex-wrap gap-1"><Badge value={b.status} /><Badge value={b.payment_status} />{Number(b.pending_payments) ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{b.pending_payments} to verify</span> : null}{b.sheet_status === 'conflict' ? <span className="rounded-full bg-ember-600 px-2 py-0.5 text-xs font-semibold text-white">Room conflict</span> : b.sheet_status === 'failed' ? <span className="rounded-full bg-ember-50 px-2 py-0.5 text-xs font-semibold text-ember-700">Sheet write failed</span> : null}</div></td>
+                  <td className="px-4 py-3"><div className="flex flex-wrap gap-1">{Number(b.awaiting_payment) ? <Badge value="not paid yet" /> : <Badge value={b.status} />}<PayStatusButton bookingId={Number(b.id)} invoiceNo={b.invoice_no} status={b.payment_status} total={Number(b.total)} paid={Number(b.paid_amount)} payments={paysOf(Number(b.id))} />{Number(b.pending_payments) ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{b.pending_payments} to verify</span> : null}{b.sheet_status === 'conflict' ? <span className="rounded-full bg-ember-600 px-2 py-0.5 text-xs font-semibold text-white">Room conflict</span> : b.sheet_status === 'failed' ? <span className="rounded-full bg-ember-50 px-2 py-0.5 text-xs font-semibold text-ember-700">Sheet write failed</span> : null}</div></td>
                   <td className="whitespace-nowrap px-3 py-3"><div className="flex gap-1">
                     <Link href={`/erp/bookings/${b.id}`} className={btn.ghost} title="View and edit" aria-label={`View and edit ${b.invoice_no}`}><Eye className="size-4" /></Link>
                     <Link href={`/erp/bookings/${b.id}/invoice`} className={btn.ghost} title="Invoice (print / PDF)" aria-label={`Invoice ${b.invoice_no}`}><Printer className="size-4" /></Link>
@@ -79,7 +90,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
             </tbody>
           </table>
         </div>
-      ) : <Empty>No bookings match. Website bookings appear here automatically.</Empty>}
+      ) : <Empty>{sp.stage === 'unpaid' ? 'No unpaid booking forms. Guests who fill the form but do not pay show up here.' : 'No bookings match. Website bookings appear here automatically.'}</Empty>}
+      {sp.stage === 'unpaid' ? null : <p className="mt-3 text-xs text-ink-500">Website bookings appear here once the guest pays or reports a payment. Forms filled without paying are under “Not paid yet”.</p>}
       <Pager page={data.page} pages={data.pages} href={(p) => `/erp/bookings?${qs({ page: String(p) })}`} />
     </>
   );

@@ -12,7 +12,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   );
   // Tolerate a database where migration 005 has not been imported yet.
   const [{ bk, pay }] = await query<{ bk: number; pay: number }>(
-    "SELECT (SELECT COUNT(*) FROM bookings WHERE status = 'pending') AS bk, (SELECT COUNT(*) FROM booking_payments WHERE status = 'pending') AS pay",
+    "SELECT (SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND awaiting_payment = 0) AS bk, (SELECT COUNT(*) FROM booking_payments WHERE status = 'pending') AS pay",
   ).catch(() => [{ bk: 0, pay: 0 }]);
   const [{ mem }] = await query<{ mem: number }>(
     "SELECT COUNT(*) AS mem FROM memories WHERE status = 'pending'",

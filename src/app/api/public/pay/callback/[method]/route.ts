@@ -20,11 +20,14 @@ async function handleReturn(req: Request) {
   }
   const origin = await publicOrigin();
   if (!/^VCP[A-Z0-9]{8,40}$/.test(ref)) return NextResponse.redirect(`${origin}/`, 303);
+  const before = await queryOne<{ awaiting_payment: number }>('SELECT b.awaiting_payment FROM booking_payments p JOIN bookings b ON b.id = p.booking_id WHERE p.gateway_ref = ?', [ref]);
   const res = await settleOnlinePayment(ref, { valId });
   const b = await queryOne<{ locale: string }>('SELECT b.locale FROM booking_payments p JOIN bookings b ON b.id = p.booking_id WHERE p.gateway_ref = ?', [ref]);
   if (!res.token) return NextResponse.redirect(`${origin}/`, 303);
   const flag = res.ok ? 'success' : r === 'cancel' ? 'cancelled' : 'failed';
-  return NextResponse.redirect(`${origin}${lp((b?.locale as Locale) || 'en', `/booking/${res.token}`)}?pay=${flag}`, 303);
+  const loc = (b?.locale as Locale) || 'en';
+  if (res.ok) return NextResponse.redirect(`${origin}${lp(loc, `/booking/${res.token}`)}?pay=success${Number(before?.awaiting_payment) ? '&new=1' : ''}`, 303);
+  return NextResponse.redirect(`${origin}${lp(loc, `/booking/${res.token}${Number(before?.awaiting_payment) ? '/pay' : ''}`)}?pay=${flag}`, 303);
 }
 
 export const GET = handleReturn;

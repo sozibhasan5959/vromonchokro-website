@@ -20,7 +20,7 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await ctx.close();
   });
 
-  test('guest books from a tour page in three steps and lands on the thank-you page', async ({ page }) => {
+  test('guest fills the short form and goes to the payment page; the booking is not pending yet', async ({ page }) => {
     await page.goto('/tours/sreemangal-tour');
     const form = page.getByTestId('booking-form');
     await page.locator('#bk-in').fill('2030-01-10');
@@ -31,36 +31,59 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await expect(page.locator('#bk-adults')).toHaveValue('2');
     await expect(page.getByTestId('booking-estimate')).toBeVisible();
     await form.getByRole('button', { name: 'Continue' }).click();
-    // Step 2 validates before moving on.
-    await form.getByRole('button', { name: 'Continue' }).click();
+    // Step 2 validates before sending. The form has no payment fields any more.
+    await expect(page.locator('#bk-trx')).toHaveCount(0);
+    await page.waitForTimeout(2600);
+    await form.getByRole('button', { name: 'Continue to payment' }).click();
     await expect(page.locator('#bk-name')).toHaveAttribute('aria-invalid', 'true');
     await page.locator('#bk-name').fill('E2E Booker');
     await page.locator('#bk-phone').fill('01712345678');
-    await form.getByRole('button', { name: 'Continue' }).click();
-    // Step 3: bKash is offered with its number; this guest pays later.
-    await expect(page.getByTestId('pay-box')).toContainText('01700000000');
-    await form.getByText('Pay later', { exact: true }).click();
-    await expect(page.getByTestId('pay-box')).toHaveCount(0);
-    await page.waitForTimeout(2600);
-    await form.getByRole('button', { name: 'Book now' }).click();
-    await page.waitForURL(/\/booking\/[a-f0-9]{32}\?new=1/);
-    await expect(page.getByTestId('thank-you')).toHaveText('Thank you, E2E!');
+    await form.getByRole('button', { name: 'Continue to payment' }).click();
+    await page.waitForURL(/\/booking\/[a-f0-9]{32}\/pay$/);
+    await expect(page.getByTestId('pay-title')).toHaveText('Pay to complete your booking');
+    await expect(page.getByTestId('pay-summary')).toContainText('15,998');
+    await expect(page.getByTestId('pay-manual')).toContainText('01700000000');
     invoice = (await page.getByTestId('invoice-no').textContent())!.trim();
     expect(invoice).toMatch(/^VC-\d{4}-\d{5}$/);
-    await expect(page.getByTestId('booking-status')).toContainText('Pending');
-    await expect(page.getByTestId('payment-pending')).toHaveCount(0);
-    bookingUrl = new URL(page.url()).pathname;
+    bookingUrl = new URL(page.url()).pathname.replace(/\/pay$/, '');
+    // The status page is not reachable before paying: it sends the guest back to pay.
+    await page.goto(bookingUrl);
+    await page.waitForURL(/\/pay$/);
   });
 
-  test('guest reports a bKash payment', async ({ page }) => {
-    await page.goto(bookingUrl);
-    await expect(page.getByText('01700000000').first()).toBeVisible();
-    await page.getByText('I have paid, send details').click();
-    await page.locator('#pm-amount').fill('5000');
-    await page.locator('#pm-trx').fill('E2ETRX12345');
+  test('ERP: an unpaid form is under "Not paid yet", not in the pending list', async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: STATE });
+    const page = await ctx.newPage();
+    await page.goto(`/erp/bookings?q=${invoice}`);
+    await expect(page.getByText('No bookings match')).toBeVisible();
+    await page.goto(`/erp/bookings?status=pending&q=${invoice}`);
+    await expect(page.getByRole('link', { name: invoice, exact: true })).toHaveCount(0);
+    await page.goto('/erp/bookings');
+    await page.getByTestId('tab-unpaid').click();
+    await page.waitForURL(/stage=unpaid/);
+    const row = page.locator('tr').filter({ hasText: invoice });
+    await expect(row).toContainText('not paid yet');
+    await row.getByRole('link', { name: invoice, exact: true }).click();
+    await expect(page.getByTestId('draft-note')).toBeVisible();
+    await ctx.close();
+  });
+
+  test('guest submits the bKash TrxID on the payment page and lands on the pending page', async ({ page }) => {
+    await page.goto(bookingUrl + '/pay');
+    await page.locator('#pay-trx').fill('e2e trx 12345');
+    await expect(page.locator('#pay-trx')).toHaveValue('E2ETRX12345');
+    await page.getByText(/^Amount you sent:/).click();
+    await page.locator('#pay-amount').fill('5000');
     await page.waitForTimeout(2600);
-    await page.getByRole('button', { name: 'Send payment details' }).click();
-    await expect(page.getByText('Our accounts team will verify')).toBeVisible();
+    await page.getByTestId('pay-submit').click();
+    await page.waitForURL(/\/booking\/[a-f0-9]{32}\?new=1$/);
+    await expect(page.getByTestId('thank-you')).toHaveText('Thank you, E2E!');
+    await expect(page.getByTestId('booking-status')).toContainText('Pending');
+    await expect(page.getByTestId('payment-pending')).toContainText('E2ETRX12345');
+    await expect(page.getByTestId('payment-pending')).toContainText('5,000');
+    // Paid forms are real bookings now: the payment page sends back to the status page.
+    await page.goto(bookingUrl + '/pay');
+    await page.waitForURL(new RegExp(`${bookingUrl}$`));
   });
 
   test('invoice number + phone finds the booking', async ({ page }) => {
@@ -76,20 +99,20 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await expect(page.getByText('No booking matches these details.')).toBeVisible();
   });
 
-  test('Bengali guest books and submits the bKash TrxID in the same form', async ({ page }) => {
+  test('Bengali guest books, pays the advance by bKash and sees the pending page', async ({ page }) => {
     await page.goto('/bn/book?item=tour:sreemangal-tour');
     const form = page.getByTestId('booking-form');
     await form.getByRole('button', { name: 'পরের ধাপ' }).click();
     await page.locator('#bk-name').fill('E2E বাংলা');
     await page.locator('#bk-phone').fill('01812345678');
-    await form.getByRole('button', { name: 'পরের ধাপ' }).click();
-    const box = page.getByTestId('pay-box');
-    await expect(box).toContainText('01700000000');
-    await page.locator('#bk-trx').fill('e2e bn 777');
-    await expect(page.locator('#bk-trx')).toHaveValue('E2EBN777');
     await page.waitForTimeout(2600);
-    await form.getByRole('button', { name: 'বুক করুন ও পেমেন্ট জমা দিন' }).click();
-    await page.waitForURL(/\/bn\/booking\//);
+    await form.getByRole('button', { name: 'পেমেন্টে যান' }).click();
+    await page.waitForURL(/\/bn\/booking\/[a-f0-9]{32}\/pay$/);
+    await expect(page.getByTestId('pay-manual')).toContainText('01700000000');
+    await page.locator('#pay-trx').fill('E2EBN777');
+    await page.waitForTimeout(2600);
+    await page.getByTestId('pay-submit').click();
+    await page.waitForURL(/\/bn\/booking\/[a-f0-9]{32}\?new=1$/);
     await expect(page.getByTestId('thank-you')).toContainText('ধন্যবাদ');
     await expect(page.getByTestId('booking-status')).toContainText('পেন্ডিং');
     await expect(page.getByTestId('payment-pending')).toContainText('E2EBN777');
@@ -101,13 +124,15 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await form.getByRole('button', { name: 'Continue' }).click();
     await page.locator('#bk-name').fill('E2E Duplicate');
     await page.locator('#bk-phone').fill('01912345678');
-    await form.getByRole('button', { name: 'Continue' }).click();
-    await page.locator('#bk-trx').fill('E2EBN777');
     await page.waitForTimeout(2600);
-    await form.getByRole('button', { name: 'Book and submit payment' }).click();
-    await expect(form.getByRole('alert')).toContainText('This transaction ID has already been submitted');
-    await expect(page.locator('#bk-trx')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page).toHaveURL(/\/book\?/);
+    await form.getByRole('button', { name: 'Continue to payment' }).click();
+    await page.waitForURL(/\/pay$/);
+    await page.locator('#pay-trx').fill('E2EBN777');
+    await page.waitForTimeout(2600);
+    await page.getByTestId('pay-submit').click();
+    await expect(page.getByTestId('pay-manual').getByRole('alert')).toContainText('This transaction ID has already been submitted');
+    await expect(page.locator('#pay-trx')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page).toHaveURL(/\/pay$/);
   });
 
   test('staff search the invoice, confirm price and booking, verify the payment', async ({ browser }) => {
@@ -115,6 +140,14 @@ test.describe.serial('booking, invoice and payment flow', () => {
     const page = await ctx.newPage();
     page.on('dialog', (d) => d.accept());
     await page.goto(`/erp/bookings?q=${invoice}`);
+    // Clicking the payment status shows what the guest sent.
+    await page.getByTestId('pay-status-btn').first().click();
+    const dlg = page.getByTestId('pay-dialog').first();
+    await expect(dlg).toBeVisible();
+    await expect(dlg).toContainText('E2ETRX12345');
+    await expect(dlg).toContainText('৳5,000');
+    await expect(dlg).toContainText('pending');
+    await dlg.getByRole('button', { name: 'Close' }).click();
     await page.getByRole('link', { name: invoice, exact: true }).click();
     await expect(page.getByText('E2E Booker')).toBeVisible();
     await page.getByRole('button', { name: 'Save price' }).click();

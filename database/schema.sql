@@ -559,6 +559,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   token CHAR(32) NOT NULL COMMENT 'Unguessable key for the customer booking page',
   status ENUM('pending','confirmed','completed','cancelled') NOT NULL DEFAULT 'pending',
   payment_status ENUM('unpaid','partial','paid','refunded') NOT NULL DEFAULT 'unpaid',
+  awaiting_payment TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = guest has not paid yet (draft, hidden from pending)',
   item_type VARCHAR(30) NULL,
   item_id INT UNSIGNED NULL,
   item_title VARCHAR(255) NULL,

@@ -130,7 +130,7 @@ export async function recalcBooking(id: number) {
   const paid = Number(row.paid || 0) - Number(row.refunded || 0);
   const total = Number(row.total || 0);
   const status = paid <= 0 ? (Number(row.refunded) > 0 ? 'refunded' : 'unpaid') : total > 0 && paid >= total ? 'paid' : 'partial';
-  await execute('UPDATE bookings SET paid_amount = ?, payment_status = ? WHERE id = ?', [Math.max(0, paid), status, id]);
+  await execute(`UPDATE bookings SET paid_amount = ?, payment_status = ?${paid > 0 ? ', awaiting_payment = 0' : ''} WHERE id = ?`, [Math.max(0, paid), status, id]);
   // Room bookings: once money is in, confirm and write the booking into the partner's sheet (runs once).
   if (paid > 0) {
     const { settleStay } = await import('./availability');
@@ -211,11 +211,14 @@ export function invoiceTotals(b: Booking, rooms: RoomInvoiceLine[] = []) {
   return { lines, subtotal, discount: Number(b.discount || 0), total, paid, due: Math.max(0, total - paid) };
 }
 
-export type BookingFilter = { q?: string; status?: string; pay?: string; staff?: string; from?: string; to?: string; type?: string };
+export type BookingFilter = { q?: string; status?: string; pay?: string; staff?: string; from?: string; to?: string; type?: string; stage?: string };
 
 export function bookingWhere(f: BookingFilter) {
   const where: string[] = [];
   const params: (string | number)[] = [];
+  // Drafts (guest has not paid yet) have their own tab; every other view leaves them out.
+  if (f.stage === 'unpaid') where.push("b.awaiting_payment = 1 AND b.status <> 'cancelled'");
+  else where.push('b.awaiting_payment = 0');
   if (f.status && (BOOKING_STATUSES as readonly string[]).includes(f.status)) { where.push('b.status = ?'); params.push(f.status); }
   if (f.pay && (PAYMENT_STATUSES as readonly string[]).includes(f.pay)) { where.push('b.payment_status = ?'); params.push(f.pay); }
   if (f.type && (ITEM_TYPES as readonly string[]).includes(f.type)) { where.push('b.item_type = ?'); params.push(f.type); }

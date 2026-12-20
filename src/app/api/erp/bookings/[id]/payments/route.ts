@@ -33,6 +33,8 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'staff', ?, ?, ${verify ? 'NOW()' : 'NULL'})`,
       [id, amount, b.method, ['eps', 'sslcommerz'].includes(b.method) ? 'online' : 'manual', verify ? 'verified' : 'pending', trx,
         b.sender ? cleanText(b.sender, 60) : null, b.note ? cleanText(b.note, 500) : null, user.id, confirmedBy]);
+    // Staff took a payment for a form the guest never paid: it is a real booking now.
+    await execute('UPDATE bookings SET awaiting_payment = 0 WHERE id = ?', [id]);
     await recalcBooking(id);
     await addBookingNote(id, user.id, `Payment recorded: ${amount.toFixed(2)} via ${b.method}${trx ? ` (${trx})` : ''} · ${verify ? 'verified' : 'pending verification'}`);
     await logActivity(user.id, 'create', 'payment', String(id), { amount, method: b.method, verified: verify });

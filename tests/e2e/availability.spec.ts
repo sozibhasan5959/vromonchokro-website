@@ -228,7 +228,7 @@ test.describe.serial('room availability from Google Sheets', () => {
     await box.getByLabel('Phone / WhatsApp number').fill('01712345678');
     await page.waitForTimeout(2600); // forms submitted faster than a person could are treated as bots
     await box.getByRole('button', { name: /Book and pay/ }).click();
-    await page.waitForURL(/\/booking\/[a-f0-9]{32}\?new=1/);
+    await page.waitForURL(/\/booking\/[a-f0-9]{32}(\/pay|\?new=1)$/);
     await expect(page.getByTestId('stay-hold')).toContainText('held for you until');
     const token = page.url().match(/booking\/([a-f0-9]{32})/)![1];
     const conn = await db();

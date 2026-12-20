@@ -44,13 +44,16 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
     await expect(form.getByTestId('promo-discount').locator('visible=true')).toContainText('500');
     await expect(form.getByTestId('summary-total').locator('visible=true')).toContainText('15,498');
     await page.waitForTimeout(2600);
-    if (await form.getByRole('button', { name: 'Continue' }).isVisible()) {
-      await form.getByRole('button', { name: 'Continue' }).click();
-      const later = form.getByText('Pay later', { exact: true });
-      if (await later.isVisible()) await later.click();
-    }
     await form.locator('button[type="submit"]').click();
-    await page.waitForURL(/\/booking\/[a-f0-9]{32}\?new=1/);
+    // With a payment method on, the guest pays next; without one the request goes straight in.
+    await page.waitForURL(/\/booking\/[a-f0-9]{32}(\/pay|\?new=1)$/);
+    if (/\/pay$/.test(page.url())) {
+      await expect(page.getByTestId('pay-total')).toContainText('15,498');
+      await page.locator('#pay-trx').fill(`E2EPROMO${Date.now().toString(36).toUpperCase()}`);
+      await page.waitForTimeout(2600);
+      await page.getByTestId('pay-submit').click();
+      await page.waitForURL(/\/booking\/[a-f0-9]{32}\?new=1$/);
+    }
 
     const conn = await db();
     const [[b]] = await conn.query<RowDataPacket[]>("SELECT promo_code, discount, total FROM bookings WHERE name = 'E2E Promo Booker' ORDER BY id DESC LIMIT 1");

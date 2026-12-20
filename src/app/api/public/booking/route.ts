@@ -7,7 +7,7 @@ import { lp } from '@/lib/i18n';
 import { execute, queryOne } from '@/lib/db';
 import { cleanText } from '@/lib/server/sanitize';
 import { getSettings } from '@/lib/repos/content';
-import { paySettings } from '@/lib/server/booking-pay';
+import { paySettings, startsAsDraft } from '@/lib/server/booking-pay';
 import { checkPromo } from '@/lib/server/offers';
 
 export async function POST(req: Request) {
@@ -34,10 +34,6 @@ export async function POST(req: Request) {
         if (Number(used?.n)) return json({ error: 'trxUsed', fields: { trx_id: 'trxUsed' } }, 409);
       }
     }
-    if (ps.atBooking === 'required' && !payMethod) {
-      const any = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM payment_methods WHERE kind = 'manual' AND is_enabled = 1 AND code <> 'cash'");
-      if (Number(any?.n)) return json({ error: 'payRequired', fields: { pay_method: 'required' } }, 422);
-    }
     // Promo code: checked again here (never trust the browser), then one use is reserved atomically.
     let promo: { code: string; discount: number } | null = null;
     if (d.promo_code) {
@@ -62,6 +58,13 @@ export async function POST(req: Request) {
       await execute(
         "INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, sender, submitted_by) VALUES (?, ?, ?, 'manual', 'pending', ?, ?, 'customer')",
         [b.id, Math.round(Number(d.pay_amount) * 100) / 100, payMethod, cleanText(d.trx_id, 80), d.sender ? cleanText(d.sender, 60) : null]);
+      return json({ ok: true, invoice_no: b.invoice_no, url: lp(d.locale, `/booking/${b.token}?new=1`) });
+    }
+    // Priced booking: the guest pays next. Staff only see it as "pending" once a payment comes in.
+    const row = await queryOne<{ total: string }>('SELECT total FROM bookings WHERE id = ?', [b.id]);
+    if (await startsAsDraft(Number(row?.total), ps)) {
+      await execute('UPDATE bookings SET awaiting_payment = 1 WHERE id = ?', [b.id]);
+      return json({ ok: true, invoice_no: b.invoice_no, url: lp(d.locale, `/booking/${b.token}/pay`) });
     }
     return json({ ok: true, invoice_no: b.invoice_no, url: lp(d.locale, `/booking/${b.token}?new=1`) });
   });

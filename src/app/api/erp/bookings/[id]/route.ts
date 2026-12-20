@@ -28,6 +28,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
     if (b.status !== undefined && b.status !== old.status) {
       if (!(BOOKING_STATUSES as readonly string[]).includes(b.status)) throw new HttpError(422, 'Invalid status');
       set('status', b.status);
+      if (b.status === 'confirmed' || b.status === 'completed') set('awaiting_payment', 0);
       if (b.status === 'confirmed') {
         const by = (await staffId(b.confirmed_by)) ?? user.id;
         set('confirmed_by', by); sets.push('confirmed_at = NOW()');

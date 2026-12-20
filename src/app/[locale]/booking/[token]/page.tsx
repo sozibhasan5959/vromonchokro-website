@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { CalendarDays, Check, CheckCircle2, Clock3, MapPin, MessageCircle, Phone, Users, XCircle } from 'lucide-react';
 import { ctx } from '@/lib/page';
 import { formatMoney, lp } from '@/lib/i18n';
@@ -28,6 +28,8 @@ export default async function BookingPage({ params, searchParams }: Props) {
   const sp = await searchParams;
   const b = await getBookingByToken(token);
   if (!b) notFound();
+  // Not paid yet: the guest finishes the payment step first.
+  if (Number(b.awaiting_payment) === 1 && b.status === 'pending') redirect(lp(locale, `/booking/${token}/pay${sp.pay ? `?pay=${encodeURIComponent(sp.pay)}` : ''}`));
   const biz = settings.business || {};
   const [item, payments, methods, defaults] = await Promise.all([bookingItem(b, locale), bookingPayments(b.id, true), publicMethods(locale), invoiceDefaults()]);
   const [invData, trip, docItems, docs] = await Promise.all([loadInvoiceData(b, locale), loadTripDetails(b, locale), checklistFor(b).catch(() => []), listDocs(b.id).catch(() => [])]);
@@ -49,7 +51,8 @@ export default async function BookingPage({ params, searchParams }: Props) {
     { key: 'done', label: t.st_completed, done: st === 'completed' },
   ];
   const statusTone = st === 'cancelled' ? 'bg-ink-100 text-ink-700' : st === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-forest-100 text-forest-800';
-  const payTone = b.payment_status === 'paid' ? 'bg-forest-100 text-forest-800' : b.payment_status === 'partial' ? 'bg-river-100 text-river-800' : 'bg-ember-50 text-ember-700';
+  const verifying = b.payment_status === 'unpaid' && payments.some((p) => p.status === 'pending');
+  const payTone = verifying ? 'bg-amber-100 text-amber-800' : b.payment_status === 'paid' ? 'bg-forest-100 text-forest-800' : b.payment_status === 'partial' ? 'bg-river-100 text-river-800' : 'bg-ember-50 text-ember-700';
   const wa = `https://wa.me/${biz.whatsapp}?text=${encodeURIComponent(`${t.invoiceNo}: ${b.invoice_no}`)}`;
 
   return (
@@ -104,7 +107,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
               {st === 'cancelled' ? <XCircle aria-hidden className="size-4" /> : st === 'pending' ? <Clock3 aria-hidden className="size-4" /> : <CheckCircle2 aria-hidden className="size-4" />}
               {t.bookingStatus}: {(t as Record<string, string>)[`st_${st}`]}
             </span>
-            <span className={cn('rounded-full px-3 py-1 text-sm font-semibold', payTone)} data-testid="payment-status">{t.paymentStatus}: {(t as Record<string, string>)[`ps_${b.payment_status}`]}</span>
+            <span className={cn('rounded-full px-3 py-1 text-sm font-semibold', payTone)} data-testid="payment-status">{t.paymentStatus}: {(t as Record<string, string>)[`ps_${verifying ? 'verifying' : b.payment_status}`]}</span>
           </div>
           <p className="mt-3 text-ink-700">{st === 'pending' ? t.pendingExplain : st === 'cancelled' ? t.cancelledExplain : t.confirmedExplain}</p>
           {st !== 'cancelled' ? (

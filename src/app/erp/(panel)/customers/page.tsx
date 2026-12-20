@@ -13,7 +13,7 @@ const PER = 30;
 const KEY = (col: string) => `RIGHT(REGEXP_REPLACE(${col}, '[^0-9]', ''), 11)`;
 const BASE = `
   SELECT ${KEY('phone')} AS k, phone, name, email, 1 AS b, 0 AS e,
-         CASE WHEN status = 'cancelled' THEN 0 ELSE total END AS spent, paid_amount AS paid, created_at AS at FROM bookings
+         CASE WHEN status = 'cancelled' THEN 0 ELSE total END AS spent, paid_amount AS paid, created_at AS at FROM bookings WHERE awaiting_payment = 0
   UNION ALL
   SELECT ${KEY('phone')} AS k, phone, name, email, 0, 1, 0, 0, created_at FROM enquiries WHERE phone IS NOT NULL AND phone <> ''`;
 

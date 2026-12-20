@@ -31,8 +31,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   const showBookings = can.manageBookings(me.role);
   const [bk] = showBookings ? await query<Record<string, string>>(`SELECT
-      (SELECT COUNT(*) FROM bookings WHERE status = 'pending') AS pending,
-      (SELECT COUNT(*) FROM bookings WHERE created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS month,
+      (SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND awaiting_payment = 0) AS pending,
+      (SELECT COUNT(*) FROM bookings WHERE awaiting_payment = 0 AND created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS month,
       (SELECT COUNT(*) FROM bookings WHERE status = 'confirmed' AND check_in BETWEEN CURDATE() AND CURDATE() + INTERVAL 7 DAY) AS week,
       (SELECT COUNT(*) FROM booking_payments WHERE status = 'pending') AS pay_pending,
       (SELECT COALESCE(SUM(amount), 0) FROM booking_payments WHERE status = 'verified' AND confirmed_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS collected,
@@ -41,7 +41,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const [ex] = showBookings && can.verifyPayments(me.role)
     ? await query<{ spent: string; n: number }>("SELECT COALESCE(SUM(amount), 0) AS spent, COUNT(*) AS n FROM expenses WHERE spent_on >= DATE_FORMAT(NOW(), '%Y-%m-01')").catch(() => [null])
     : [null];
-  const latestBookings = showBookings ? await query<Record<string, any>>('SELECT id, invoice_no, name, phone, item_title, destination, status, payment_status, check_in FROM bookings ORDER BY id DESC LIMIT 6').catch(() => []) : [];
+  const latestBookings = showBookings ? await query<Record<string, any>>('SELECT id, invoice_no, name, phone, item_title, destination, status, payment_status, check_in FROM bookings WHERE awaiting_payment = 0 ORDER BY id DESC LIMIT 6').catch(() => []) : [];
   const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
   const stats = [
     { label: 'New enquiries', value: c.new_enq, href: '/erp/enquiries?status=new', icon: Inbox, tone: Number(c.new_enq) ? 'text-ember-600' : 'text-forest-800' },

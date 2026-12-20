@@ -24,24 +24,24 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const [sales, cash, spent, dues, leaving, items, staff, sources] = await Promise.all([
     queryOne<{ n: number; total: number; cancelled: number }>(
       `SELECT SUM(status <> 'cancelled') AS n, COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN total END), 0) AS total, SUM(status = 'cancelled') AS cancelled
-         FROM bookings WHERE created_at >= ? AND created_at < ?`, [from, to]),
+         FROM bookings WHERE awaiting_payment = 0 AND created_at >= ? AND created_at < ?`, [from, to]),
     queryOne<{ amount: number; n: number }>(
       `SELECT COALESCE(SUM(amount), 0) AS amount, COUNT(*) AS n FROM booking_payments WHERE status = 'verified' AND COALESCE(confirmed_at, created_at) >= ? AND COALESCE(confirmed_at, created_at) < ?`, [from, to]),
     queryOne<{ amount: number }>('SELECT COALESCE(SUM(amount), 0) AS amount FROM expenses WHERE spent_on >= ? AND spent_on < ?', [from, to]).catch(() => ({ amount: 0 })),
     query<{ id: number; invoice_no: string; name: string; phone: string; item_title: string | null; check_in: string | null; total: number; paid_amount: number; status: string }>(
       `SELECT id, invoice_no, name, phone, item_title, DATE_FORMAT(check_in, '%Y-%m-%d') AS check_in, total, paid_amount, status FROM bookings
-        WHERE status <> 'cancelled' AND total > paid_amount AND total > 0 ORDER BY check_in IS NULL, check_in, id LIMIT 60`),
+        WHERE awaiting_payment = 0 AND status <> 'cancelled' AND total > paid_amount AND total > 0 ORDER BY check_in IS NULL, check_in, id LIMIT 60`),
     query<{ id: number; invoice_no: string; name: string; phone: string; item_title: string | null; check_in: string; adults: number; children: number; status: string; due: number }>(
       `SELECT id, invoice_no, name, phone, item_title, DATE_FORMAT(check_in, '%Y-%m-%d') AS check_in, adults, children, status, GREATEST(total - paid_amount, 0) AS due FROM bookings
-        WHERE status IN ('confirmed', 'pending') AND check_in BETWEEN ? AND ? ORDER BY check_in, id LIMIT 60`, [today, week]),
+        WHERE awaiting_payment = 0 AND status IN ('confirmed', 'pending') AND check_in BETWEEN ? AND ? ORDER BY check_in, id LIMIT 60`, [today, week]),
     query<{ item_title: string; n: number; total: number }>(
       `SELECT COALESCE(item_title, destination, 'Other') AS item_title, COUNT(*) AS n, COALESCE(SUM(total), 0) AS total FROM bookings
-        WHERE status <> 'cancelled' AND created_at >= ? AND created_at < ? GROUP BY 1 ORDER BY total DESC, n DESC LIMIT 8`, [from, to]),
+        WHERE awaiting_payment = 0 AND status <> 'cancelled' AND created_at >= ? AND created_at < ? GROUP BY 1 ORDER BY total DESC, n DESC LIMIT 8`, [from, to]),
     query<{ name: string; n: number; total: number }>(
       `SELECT u.name, COUNT(*) AS n, COALESCE(SUM(b.total), 0) AS total FROM bookings b JOIN users u ON u.id = COALESCE(b.received_by, b.assigned_to, b.created_by)
-        WHERE b.status <> 'cancelled' AND b.created_at >= ? AND b.created_at < ? GROUP BY u.id ORDER BY n DESC LIMIT 12`, [from, to]),
+        WHERE b.awaiting_payment = 0 AND b.status <> 'cancelled' AND b.created_at >= ? AND b.created_at < ? GROUP BY u.id ORDER BY n DESC LIMIT 12`, [from, to]),
     query<{ source: string; n: number }>(
-      `SELECT COALESCE(NULLIF(source, ''), 'website') AS source, COUNT(*) AS n FROM bookings WHERE created_at >= ? AND created_at < ? GROUP BY 1 ORDER BY n DESC`, [from, to]),
+      `SELECT COALESCE(NULLIF(source, ''), 'website') AS source, COUNT(*) AS n FROM bookings WHERE awaiting_payment = 0 AND created_at >= ? AND created_at < ? GROUP BY 1 ORDER BY n DESC`, [from, to]),
   ]);
   const totalDue = dues.reduce((s, d) => s + Number(d.total) - Number(d.paid_amount), 0);
   const net = Number(cash?.amount) - Number(spent?.amount);

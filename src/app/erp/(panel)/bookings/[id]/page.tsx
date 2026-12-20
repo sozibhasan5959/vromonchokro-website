@@ -67,7 +67,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
       <Link href="/erp/bookings" className="mb-4 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-900"><ArrowLeft className="size-4" />All bookings</Link>
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <h1 className="font-mono text-2xl font-bold text-forest-950">{b.invoice_no}</h1>
-        <Badge value={b.status} /><Badge value={b.payment_status} />
+        {Number(b.awaiting_payment) ? <Badge value="not paid yet" /> : null}<Badge value={b.status} /><a href="#payments" title="Show payments" data-testid="detail-pay-status"><Badge value={b.payment_status} /></a>
         <div className="ml-auto flex flex-wrap gap-2">
           <Link href={`/erp/bookings/${id}/invoice`} className={btn.primary}><FileText className="size-4" />Invoice (print / PDF)</Link>
         </div>
@@ -91,6 +91,8 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
             {b.cancelled_reason ? <p className="mt-3 text-sm text-ember-700">Cancelled: {b.cancelled_reason}</p> : null}
             <DetailsForm id={id} b={b} canEdit={canEdit} />
           </Card>
+          <div id="payments" className="scroll-mt-24" />
+          {Number(b.awaiting_payment) ? <p className="rounded-xl border border-ember-600/30 bg-ember-50 px-4 py-3 text-sm text-ember-800" data-testid="draft-note"><b>Not paid yet.</b> The guest filled the booking form on the website but has not paid or reported a payment. Call them to follow up. Recording a payment or confirming moves it into the normal list.</p> : null}
           <Card title="Payments">
             <div className="mb-4 grid grid-cols-3 gap-3 text-center">
               <div className="rounded-lg bg-sand-100 p-3"><p className="text-xs text-ink-500">Total</p><p className="font-bold tabular-nums">{tot.total ? tk(tot.total) : '–'}</p></div>

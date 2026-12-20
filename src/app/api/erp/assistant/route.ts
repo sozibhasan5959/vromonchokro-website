@@ -29,11 +29,14 @@ export function POST(req: Request) {
       }
       case 'provider.save': {
         const label = cleanText(b.label, 80);
-        const base = String(b.base_url || '').trim().replace(/\/+$/, '');
+        const KNOWN: [RegExp, string][] = [[/gemini|google/i, 'https://generativelanguage.googleapis.com/v1beta/openai'], [/groq/i, 'https://api.groq.com/openai/v1'],
+          [/openrouter/i, 'https://openrouter.ai/api/v1'], [/mistral/i, 'https://api.mistral.ai/v1'], [/cerebras/i, 'https://api.cerebras.ai/v1'], [/openai|gpt/i, 'https://api.openai.com/v1']];
+        // Staff should not need to know the address of a well-known provider: fill it in from the name or model.
+        const base = (String(b.base_url || '').trim() || KNOWN.find(([re]) => re.test(`${b.label} ${b.model}`))?.[1] || '').replace(/\/+$/, '');
         const model = String(b.model || '').trim().slice(0, 160);
         const errors: Record<string, string> = {};
         if (!label) errors.label = 'Give it a name';
-        if (!validBaseUrl(base)) errors.base_url = 'Must be an https:// address';
+        if (!validBaseUrl(base)) errors.base_url = base ? 'Must be an https:// address' : 'Choose a provider from the list, or paste its API address';
         if (!/^[\w.:/@-]{2,160}$/.test(model)) errors.model = 'Model name as the provider writes it';
         const key = typeof b.api_key === 'string' ? b.api_key.trim() : '';
         if (key && (key.length < 8 || key.length > 500 || /\s/.test(key))) errors.api_key = 'This does not look like an API key';

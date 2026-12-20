@@ -16,12 +16,12 @@ export type AssistantCfg = { enabled: boolean; name: string; greeting_bn: string
 
 /** Ready-made addresses of OpenAI-compatible APIs. Model names change over time: the Test button tells if one works. */
 const PRESETS: { name: string; base: string; model: string; note: string }[] = [
-  { name: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash', note: 'Key from aistudio.google.com. Good Bengali.' },
-  { name: 'Groq', base: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', note: 'Key from console.groq.com. Very fast.' },
-  { name: 'OpenRouter (free models)', base: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct:free', note: 'Key from openrouter.ai. Free models end in :free.' },
-  { name: 'Mistral', base: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', note: 'Key from console.mistral.ai.' },
-  { name: 'Cerebras', base: 'https://api.cerebras.ai/v1', model: 'llama-3.3-70b', note: 'Key from cloud.cerebras.ai.' },
-  { name: 'OpenAI (paid)', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', note: 'Paid. Set a monthly budget in the OpenAI dashboard.' },
+  { name: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash', note: 'Get the key at aistudio.google.com → Get API key. Good Bengali.' },
+  { name: 'Groq', base: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', note: 'Get the key at console.groq.com → API Keys. Very fast.' },
+  { name: 'OpenRouter (free models)', base: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct:free', note: 'Get the key at openrouter.ai → Keys. Free models end in :free.' },
+  { name: 'Mistral', base: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', note: 'Get the key at console.mistral.ai → API Keys.' },
+  { name: 'Cerebras', base: 'https://api.cerebras.ai/v1', model: 'llama-3.3-70b', note: 'Get the key at cloud.cerebras.ai → API Keys.' },
+  { name: 'OpenAI (paid)', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', note: 'Paid: set a monthly budget in the OpenAI dashboard.' },
 ];
 
 function useAct() {
@@ -70,7 +70,9 @@ export function ProviderManager({ rows }: { rows: ProviderRow[] }) {
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [tests, setTests] = useState<Record<number, { ok: boolean; text: string }>>({});
   const { api } = useAdmin();
+  const [custom, setCustom] = useState(false);
   const d = draft;
+  const preset = d ? PRESETS.find((p) => p.base === d.base_url) : undefined;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -134,15 +136,23 @@ export function ProviderManager({ rows }: { rows: ProviderRow[] }) {
       {d ? (
         <form onSubmit={save} className="grid gap-3 rounded-xl border border-forest-600/40 bg-forest-50/40 p-4" data-testid="ai-provider-form">
           <p className="font-semibold">{d.id ? `Edit ${d.label}` : 'Add a provider'}</p>
-          {!d.id ? (
-            <div className="flex flex-wrap gap-1.5">
-              {PRESETS.map((p) => <button key={p.name} type="button" onClick={() => setDraft({ ...d, label: p.name, base_url: p.base, model: p.model })} className="rounded-full border border-ink-100 bg-white px-3 py-1 text-xs font-semibold hover:border-forest-600" title={p.note}>{p.name}</button>)}
-            </div>
-          ) : null}
+          <div className="text-sm font-semibold text-ink-700"><label htmlFor="ai-provider-pick">Provider</label>
+            <select id="ai-provider-pick" value={preset ? preset.name : custom || d.base_url ? 'custom' : ''} data-testid="ai-provider-pick"
+              onChange={(e) => {
+                const p = PRESETS.find((x) => x.name === e.target.value);
+                if (p) { setCustom(false); setDraft({ ...d, label: d.label && !PRESETS.some((x) => x.name === d.label) ? d.label : p.name, base_url: p.base, model: p.model }); }
+                else if (e.target.value === 'custom') { setCustom(true); setDraft({ ...d, base_url: '' }); }
+              }} className={`${inputCls} mt-1`}>
+              <option value="">Choose…</option>
+              {PRESETS.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+              <option value="custom">Other (I have the API address)</option>
+            </select>
+          </div>
+          {preset ? <p className="-mt-1 text-xs text-ink-500">{preset.note} The address is filled in for you: <span className="font-mono">{preset.base}</span></p> : null}
           <div className="grid gap-3 md:grid-cols-2">
             <label className="text-sm font-semibold text-ink-700">Name<input value={d.label} onChange={(e) => setDraft({ ...d, label: e.target.value })} className={`${inputCls} mt-1`} aria-invalid={!!errs.label} /></label>
             <label className="text-sm font-semibold text-ink-700">Model<input value={d.model} onChange={(e) => setDraft({ ...d, model: e.target.value })} className={`${inputCls} mt-1 font-mono`} aria-invalid={!!errs.model} />{errs.model ? <span className="text-xs text-ember-700">{errs.model}</span> : null}</label>
-            <label className="text-sm font-semibold text-ink-700 md:col-span-2">API address (OpenAI-compatible)<input value={d.base_url} onChange={(e) => setDraft({ ...d, base_url: e.target.value })} placeholder="https://…/v1" className={`${inputCls} mt-1 font-mono`} aria-invalid={!!errs.base_url} />{errs.base_url ? <span className="text-xs text-ember-700">{errs.base_url}</span> : null}</label>
+            {preset || !(custom || d.base_url) ? null : <label className="text-sm font-semibold text-ink-700 md:col-span-2">API address (OpenAI-compatible)<input value={d.base_url} onChange={(e) => setDraft({ ...d, base_url: e.target.value })} placeholder="https://…/v1" className={`${inputCls} mt-1 font-mono`} aria-invalid={!!errs.base_url} />{errs.base_url ? <span className="text-xs text-ember-700">{errs.base_url}</span> : null}<span className="block text-xs font-normal text-ink-500">Only for providers not in the list: the provider&apos;s documentation calls it &quot;base URL&quot; (ends in /v1 or /openai).</span></label>}
             <label className="text-sm font-semibold text-ink-700 md:col-span-2">API key {d.id ? <span className="font-normal text-ink-500">(leave empty to keep the saved key)</span> : null}
               <input type="password" autoComplete="off" value={d.api_key} onChange={(e) => setDraft({ ...d, api_key: e.target.value })} className={`${inputCls} mt-1 font-mono`} aria-invalid={!!errs.api_key} />{errs.api_key ? <span className="text-xs text-ember-700">{errs.api_key}</span> : null}</label>
             <label className="text-sm font-semibold text-ink-700">Order <span className="font-normal text-ink-500">(lower is tried first)</span><input inputMode="numeric" value={d.priority} onChange={(e) => setDraft({ ...d, priority: e.target.value.replace(/\D/g, '') })} className={`${inputCls} mt-1`} /></label>
@@ -152,7 +162,7 @@ export function ProviderManager({ rows }: { rows: ProviderRow[] }) {
           <p className="text-xs text-ink-500">Keys are stored encrypted and are never shown again. When a provider hits its limit or fails, it rests for a while (limit: 15 minutes or as long as the provider asks; wrong key: 6 hours) and the next one answers.</p>
           <div className="flex gap-2"><button className={btn.primary}>Save provider</button><button type="button" onClick={() => setDraft(null)} className={btn.ghost}>Cancel</button></div>
         </form>
-      ) : <button type="button" onClick={() => { setErrs({}); setDraft({ ...empty, priority: String((rows.at(-1)?.priority ?? 0) + 10) }); }} className={btn.secondary} data-testid="ai-add-provider"><Plus className="size-4" />Add provider</button>}
+      ) : <button type="button" onClick={() => { setErrs({}); setCustom(false); setDraft({ ...empty, priority: String((rows.at(-1)?.priority ?? 0) + 10) }); }} className={btn.secondary} data-testid="ai-add-provider"><Plus className="size-4" />Add provider</button>}
     </div>
   );
 }

@@ -84,6 +84,9 @@ test.describe.serial('AI assistant with automatic provider switching', () => {
   test('admin adds providers in the ERP; keys are stored encrypted; Test shows the answer', async ({ browser }) => {
     await erp({ action: 'provider.save', label: 'E2E Limit', base_url: `${M}/limit`, model: 'mock-limit', api_key: 'sk-e2e-limit', priority: 10 });
     await erp({ action: 'provider.save', label: 'E2E Down', base_url: `${M}/down`, model: 'mock-down', api_key: 'sk-e2e-down', priority: 20 });
+    // A known provider saved without an address gets it filled in.
+    await erp({ action: 'provider.save', label: 'E2E Gemini named', base_url: '', model: 'gemini-2.5-flash', api_key: 'sk-e2e-gemini', priority: 90, is_enabled: false });
+    expect((await provider('E2E Gemini named')).base_url).toBe('https://generativelanguage.googleapis.com/v1beta/openai');
     // Plain http is refused for anything but localhost.
     const bad = await admin.post('/api/erp/assistant', { data: { action: 'provider.save', label: 'E2E Evil', base_url: 'http://example.com/v1', model: 'x', api_key: 'sk-e2e-evil-key' } });
     expect(bad.status()).toBe(422);
@@ -93,8 +96,12 @@ test.describe.serial('AI assistant with automatic provider switching', () => {
     await page.goto('/erp/assistant');
     await page.getByTestId('ai-add-provider').click();
     const form = page.getByTestId('ai-provider-form');
-    await form.getByRole('button', { name: 'Groq' }).click();
+    // Picking a known provider fills the address in; staff only paste the key.
+    await form.getByTestId('ai-provider-pick').selectOption('Groq');
     await expect(form.getByLabel('Model')).toHaveValue('llama-3.3-70b-versatile');
+    await expect(form.getByText('https://api.groq.com/openai/v1')).toBeVisible();
+    await expect(form.getByLabel('API address (OpenAI-compatible)')).toHaveCount(0);
+    await form.getByTestId('ai-provider-pick').selectOption('custom');
     await form.getByLabel('Name').fill('E2E Works');
     await form.getByLabel('Model').fill('mock-ok');
     await form.getByLabel('API address (OpenAI-compatible)').fill(`${M}/ok`);

@@ -164,7 +164,7 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
   return (
     <section id="availability" className="scroll-mt-28" data-testid="stay-booker">
       {/* Date + guests bar */}
-      <div className="rounded-3xl bg-gradient-to-br from-forest-900 via-forest-800 to-forest-700 p-4 text-white shadow-[0_18px_50px_-24px_rgba(7,31,23,.7)] sm:p-6">
+      <div className="rounded-3xl bg-gradient-to-br from-forest-900 via-forest-800 to-forest-700 p-4 text-white shadow-[0_18px_50px_-24px_rgba(18,21,48,.7)] sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h2 className="flex items-center gap-2 text-xl font-bold sm:text-2xl"><CalendarCheck2 aria-hidden className="size-6 text-ember-300" />{t.stayTitle}</h2>
           {updated ? <p className="text-xs text-white/60" data-testid="stay-updated">{t.stayUpdated.replace('{time}', digits(updated.slice(0, 16), locale))}</p> : null}
@@ -264,7 +264,7 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
               const soldOut = nights.length > 0 && max === 0;
               return (
                 <li key={r.id} data-room={r.id} data-testid="stay-room"
-                  className={cn('group/room overflow-hidden rounded-2xl border bg-white transition hover:shadow-[0_14px_40px_-22px_rgba(7,31,23,.45)]', q ? 'border-forest-600 shadow-[0_0_0_3px_rgba(21,94,68,.12)]' : 'border-sand-200', soldOut && 'opacity-70')}>
+                  className={cn('group/room overflow-hidden rounded-2xl border bg-white transition hover:shadow-[0_14px_40px_-22px_rgba(18,21,48,.45)]', q ? 'border-forest-600 shadow-[0_0_0_3px_rgba(39,44,87,.12)]' : 'border-sand-200', soldOut && 'opacity-70')}>
                   <div className="flex flex-col sm:flex-row">
                     <button type="button" onClick={() => setView(r.id)} className="relative aspect-[16/10] shrink-0 overflow-hidden bg-sand-100 text-left sm:aspect-auto sm:min-h-52 sm:w-64 md:w-72" aria-label={`${t.stayViewRoom}: ${name(r)}`} data-testid="room-photo">
                       {imgs[0] ? <CImage src={imgs[0].url} alt={name(r)} fill sizes="(min-width:640px) 290px, 100vw" className="object-cover transition duration-500 group-hover/room:scale-105" />
@@ -320,7 +320,7 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
 
         {/* Your stay */}
         <div ref={asideRef} className="scroll-mt-28">
-          <div className="rounded-3xl border border-sand-200 bg-white shadow-[0_14px_40px_-22px_rgba(7,31,23,.45)] lg:sticky lg:top-36 xl:top-40">
+          <div className="rounded-3xl border border-sand-200 bg-white shadow-[0_14px_40px_-22px_rgba(18,21,48,.45)] lg:sticky lg:top-36 xl:top-40">
             <div className="border-b border-sand-200 p-5" data-testid="stay-summary">
               <p className="text-lg font-bold text-forest-950">{t.stayYourStay}</p>
               <p className="mt-1 text-sm text-ink-600">{ci && co ? `${fmtDay(ci)} → ${fmtDay(co)} · ${t.stayNights.replace('{n}', n(nights.length))}` : <button type="button" className="font-semibold text-forest-800 underline" onClick={() => { setCalOpen(true); document.getElementById('availability')?.scrollIntoView({ behavior: 'smooth' }); }}>{t.stayEditDates}</button>}</p>

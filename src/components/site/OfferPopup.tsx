@@ -101,7 +101,7 @@ export function OfferPopup({ offer, seconds, labels }: { offer: PopupOffer; seco
       >
         <div className="relative h-48 sm:h-56">
           <Img src={offer.image} alt="" sizes="420px" className="absolute inset-0 bg-forest-900" />
-          <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(7,31,23,.1),rgba(7,31,23,.15)_45%,rgba(7,31,23,.85))]" />
+          <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(18,21,48,.1),rgba(18,21,48,.15)_45%,rgba(18,21,48,.85))]" />
           <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[.14em] text-white ring-1 ring-white/30 backdrop-blur">
             <Sparkles aria-hidden className="size-3.5 text-amber-300" />{labels.special}
           </span>

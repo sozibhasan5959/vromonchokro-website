@@ -224,7 +224,7 @@ async function Visa({ s, locale, t, phone }: P & { phone: string }) {
   return (
     <section className="py-20 md:py-24">
       <div className="container-x">
-        <div className="relative mb-14 overflow-hidden rounded-3xl bg-gradient-to-br from-forest-900 via-forest-950 to-[#0b2a3a] p-7 text-white md:p-12">
+        <div className="relative mb-14 overflow-hidden rounded-3xl bg-gradient-to-br from-forest-900 via-forest-950 to-[#272c57] p-7 text-white md:p-12">
           <div aria-hidden className="absolute -right-24 -top-24 size-72 rounded-full bg-ember-600/20 blur-3xl" />
           <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-forest-100"><FileCheck2 aria-hidden className="size-3.5" />{t.homeVisaBadge}</span>
           <h2 className="mt-4 max-w-2xl text-[1.9rem] font-bold leading-tight md:text-[2.6rem]">{t.homeVisaTitle}</h2>

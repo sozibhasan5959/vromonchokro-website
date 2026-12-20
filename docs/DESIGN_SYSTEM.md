@@ -1,18 +1,18 @@
 # Design system
 
-Direction: **"river and forest"**. Deep forest green from the brand's mountains, a red accent from the logo's "ণ", river teal for secondary information, warm paper backgrounds. Photography carries the emotion; the interface stays calm, structured and readable in Bengali. The reference sites were studied for information architecture only; layout and styling are original.
+Direction: **logo navy and red**. The colours are taken from the logo file (VromonChokro.ai): deep navy **#1D2142** (CMYK 98/94/40/43) carries the brand, the red of the logo's "ণ" **#ED1C24** (CMYK 0/100/100/0) is the accent, river teal for secondary information, warm paper backgrounds. Photography carries the emotion; the interface stays calm, structured and readable in Bengali. The reference sites were studied for information architecture only; layout and styling are original.
 
-The logo is never redrawn or recoloured. It is a white mark, so it always sits on forest green or on darkened photography.
+The logo is never redrawn or recoloured. It is a white mark, so it always sits on the logo navy or on darkened photography.
 
 ## Tokens (`src/app/globals.css`, Tailwind v4 `@theme`)
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `forest-950` | `#071f17` | Footer, admin sidebar, darkest text on light |
-| `forest-900` | `#0c3326` | Header, primary buttons, headings |
-| `forest-800 … 50` | | Hover states, tints, success badges |
-| `ember-600` | `#d7141a` | Main call to action ("Plan a trip", "Send enquiry"), prices |
-| `ember-700` | `#b10f14` | CTA hover, error text |
+| `forest-950` | `#121530` | Footer, admin sidebar, darkest text on light |
+| `forest-900` | `#1d2142` | Logo navy: header, primary buttons, headings |
+| `forest-800 … 50` | | Navy hover states and tints (`#272c57` … `#f1f2f8`). The token names stay "forest" so no component changed. |
+| `ember-600` | `#ed1c24` | Main call to action ("Plan a trip", "Send enquiry"), prices |
+| `ember-700` | `#c4141b` | CTA hover, error text |
 | `river-800 … 50` | | Secondary info, scheduled badges, notices |
 | `paper` | `#fbfaf7` | Page background |
 | `sand-100 … 300` | | Section bands, borders, admin background |
@@ -46,7 +46,7 @@ Contrast: body text `ink-900`/`ink-700` on paper and white on `forest-900`/`embe
 
 ## Admin (`src/components/admin/`)
 
-Same palette, denser. Dark forest sidebar, sand background, white cards. Status badges: published = forest, draft = sand, scheduled = river, new enquiry = ember. Forms put content on the left and publishing/meta on the right, with a Bengali/English tab switch and a live Google preview for SEO fields.
+Same palette, denser. Dark navy sidebar, sand background, white cards. Status badges: published = forest, draft = sand, scheduled = river, new enquiry = ember. Forms put content on the left and publishing/meta on the right, with a Bengali/English tab switch and a live Google preview for SEO fields.
 
 ## Motion and accessibility
 

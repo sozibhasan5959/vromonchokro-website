@@ -1,13 +1,14 @@
 /**
  * Site colour themes (ERP > Customize). The whole site is built on two Tailwind colour scales:
- * "forest" (brand: header, footer, headings, links) and "ember" (call-to-action buttons, prices).
+ * "forest" (brand navy from the logo: header, footer, headings, links) and "ember" (call-to-action buttons, prices).
  * A theme only re-points those CSS variables, so every page follows without code changes.
  * Pure: safe on server and client.
  */
 export type ThemePreset = { key: string; name: string; primary: string; accent: string };
 
 export const THEME_PRESETS: ThemePreset[] = [
-  { key: 'forest', name: 'Forest (original)', primary: '#114433', accent: '#d7141a' },
+  { key: 'logo', name: 'Logo navy (brand)', primary: '#1d2142', accent: '#ed1c24' },
+  { key: 'forest', name: 'Forest green', primary: '#114433', accent: '#d7141a' },
   { key: 'river', name: 'River blue', primary: '#0f4459', accent: '#c4402a' },
   { key: 'tea', name: 'Tea garden', primary: '#2f5233', accent: '#c2410c' },
   { key: 'royal', name: 'Royal night', primary: '#252a6b', accent: '#b45309' },
@@ -34,12 +35,14 @@ const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice
 
 export function customizeConfig(raw: unknown): Customize {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const preset = THEME_PRESETS.find((p) => p.key === r.theme);
+  // "forest" was the default before the logo colours; a saved default now follows the logo.
+  const legacyDefault = r.theme === 'forest' && !r.theme_chosen;
+  const preset = legacyDefault ? THEME_PRESETS[0] : THEME_PRESETS.find((p) => p.key === r.theme);
   const custom = r.theme === 'custom' && HEX.test(String(r.primary)) && HEX.test(String(r.accent));
   const base = custom ? { primary: String(r.primary).toLowerCase(), accent: String(r.accent).toLowerCase() } : preset || THEME_PRESETS[0];
   const url = str(r.book_url, 300);
   return {
-    theme: custom ? 'custom' : preset?.key || 'forest',
+    theme: custom ? 'custom' : preset?.key || 'logo',
     primary: base.primary,
     accent: base.accent,
     book_label_bn: str(r.book_label_bn, 40),
@@ -65,8 +68,15 @@ function luminance(h: string) {
 /** Contrast of white text on this colour (WCAG ratio). */
 export const whiteContrast = (h: string) => 1.05 / (luminance(h) + 0.05);
 
+/** The logo theme, exactly as in globals.css (navy #1D2142 and red #ED1C24 from the logo file). */
+const BRAND = {
+  forest: { 950: '#121530', 900: '#1d2142', 800: '#272c57', 700: '#343a70', 600: '#454c8c', 200: '#c6c9e1', 100: '#e2e4f1', 50: '#f1f2f8' },
+  ember: { 700: '#c4141b', 600: '#ed1c24', 500: '#f13a41', 50: '#fdeced' },
+};
+
 /** Brand and accent scales derived from the two picked colours. */
 export function themeScales(primary: string, accent: string) {
+  if (primary === THEME_PRESETS[0].primary && accent === THEME_PRESETS[0].accent) return BRAND;
   return {
     forest: {
       950: mix(primary, 'b', 0.55), 900: mix(primary, 'b', 0.3), 800: primary, 700: mix(primary, 'w', 0.12),
@@ -76,9 +86,9 @@ export function themeScales(primary: string, accent: string) {
   };
 }
 
-/** CSS that re-points the site colours, or '' for the original theme. */
+/** CSS that re-points the site colours, or '' for the brand (logo) theme defined in globals.css. */
 export function themeCss(c: Customize): string {
-  if (c.theme === 'forest') return '';
+  if (c.theme === 'logo') return '';
   const s = themeScales(c.primary, c.accent);
   const vars = [
     ...Object.entries(s.forest).map(([k, v]) => `--color-forest-${k}:${v}`),

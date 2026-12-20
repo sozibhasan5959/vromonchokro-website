@@ -29,7 +29,7 @@ export async function BookingAside({ locale, t, price, currency = 'BDT', priceNo
   const enquiry = <EnquiryForm locale={locale} t={t} kind={kind} itemType={itemType} itemSlug={itemSlug} itemTitle={itemTitle} whatsapp={whatsapp} showTravelDetails={showTravelDetails} />;
   return (
     <>
-      <div id="enquire" className="rounded-2xl border border-sand-200 bg-white p-6 shadow-[0_10px_30px_-18px_rgba(7,31,23,0.35)] lg:sticky lg:top-28">
+      <div id="enquire" className="rounded-2xl border border-sand-200 bg-white p-6 shadow-[0_10px_30px_-18px_rgba(18,21,48,0.35)] lg:sticky lg:top-28">
         {money ? (
           <div className="border-b border-sand-200 pb-5">
             <p className="text-sm text-ink-500">{priceLabel || t.startsFrom}</p>

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   icons: { icon: '/icon.png' },
 };
-export const viewport: Viewport = { themeColor: '#0c3326' };
+export const viewport: Viewport = { themeColor: '#1d2142' };
 
 export default function AdminRoot({ children }: { children: React.ReactNode }) {
   return (

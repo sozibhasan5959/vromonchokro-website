@@ -11,12 +11,12 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   useEffect(() => { console.error(error); }, [error]);
   return (
     <html lang="bn">
-      <body style={{ margin: 0, fontFamily: 'system-ui, sans-serif', background: '#fbfaf7', color: '#0c3326' }}>
+      <body style={{ margin: 0, fontFamily: 'system-ui, sans-serif', background: '#fbfaf7', color: '#1d2142' }}>
         <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '2rem', textAlign: 'center' }}>
           <div style={{ maxWidth: 520 }}>
             <h1 style={{ fontSize: '1.6rem', margin: 0 }}>পেজটি লোড করা যায়নি</h1>
             <p style={{ color: '#4b5b53' }}>Something went wrong while loading this page. Please try again.</p>
-            <button type="button" onClick={() => reset()} style={{ marginTop: 12, padding: '10px 22px', borderRadius: 8, border: 0, background: '#0c3326', color: '#fff', fontSize: 16, cursor: 'pointer' }}>
+            <button type="button" onClick={() => reset()} style={{ marginTop: 12, padding: '10px 22px', borderRadius: 8, border: 0, background: '#1d2142', color: '#fff', fontSize: 16, cursor: 'pointer' }}>
               Reload
             </button>
             <p style={{ marginTop: 28, fontSize: 12, color: '#7a867f', wordBreak: 'break-word' }}>

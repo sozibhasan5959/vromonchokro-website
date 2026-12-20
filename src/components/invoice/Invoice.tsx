@@ -86,19 +86,19 @@ export function InvoiceStyles({ paper, screenScale = true }: { paper: Paper; scr
   return (
     <style>{`
       @page { size: ${p.v === 'Letter' ? 'letter' : p.v}; margin: 0; }
-      .inv-sheet { width: ${p.w}mm; min-height: ${p.h}mm; padding: ${small ? 8 : 13}mm ${small ? 9 : 14}mm; box-sizing: border-box; background: #fff; color: #1d2421;
+      .inv-sheet { width: ${p.w}mm; min-height: ${p.h}mm; padding: ${small ? 8 : 13}mm ${small ? 9 : 14}mm; box-sizing: border-box; background: #fff; color: #161a2e;
         font-size: ${small ? 8.2 : 10}pt; line-height: 1.45; position: relative; overflow: hidden; display: flex; flex-direction: column; font-family: "Hind Siliguri", system-ui, sans-serif; }
       .inv-sheet h1, .inv-sheet h2, .inv-sheet h3 { font-family: "Bricolage Grotesque Variable", "Hind Siliguri", sans-serif; }
       .inv-sheet table { width: 100%; border-collapse: collapse; }
       .inv-sheet .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-      .trip-prose { font-size: 0.95em; color: #2b3632; }
-      .trip-prose h1, .trip-prose h2, .trip-prose h3, .trip-prose h4 { font-size: 1.08em; font-weight: 700; color: #0c3326; margin: 3mm 0 1mm; }
+      .trip-prose { font-size: 0.95em; color: #393e55; }
+      .trip-prose h1, .trip-prose h2, .trip-prose h3, .trip-prose h4 { font-size: 1.08em; font-weight: 700; color: #1d2142; margin: 3mm 0 1mm; }
       .trip-prose p { margin: 0 0 1.6mm; }
       .trip-prose ul, .trip-prose ol { margin: 0 0 2mm 5mm; padding: 0; } .trip-prose ul { list-style: disc; } .trip-prose ol { list-style: decimal; }
       .trip-prose table { margin: 1mm 0 3mm; font-size: 0.95em; } .trip-prose td, .trip-prose th { border: 0.25mm solid #cfd8d3; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
-      .trip-prose th { background: #f3f7f5; } .trip-prose img, .trip-prose iframe, .trip-prose video { display: none; } .trip-prose a { color: #0c3326; }
+      .trip-prose th { background: #f1f2f8; } .trip-prose img, .trip-prose iframe, .trip-prose video { display: none; } .trip-prose a { color: #1d2142; }
       .inv-stamp { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%) rotate(-22deg); font-size: ${small ? 46 : 72}pt; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .06; pointer-events: none; white-space: nowrap; }
-      ${screenScale ? `@media screen { .inv-sheet { box-shadow: 0 12px 40px -18px rgba(7,31,23,.45); margin: 0 auto 24px; } .inv-wrap { overflow-x: auto; padding: 4px; } }` : ''}
+      ${screenScale ? `@media screen { .inv-sheet { box-shadow: 0 12px 40px -18px rgba(18,21,48,.45); margin: 0 auto 24px; } .inv-wrap { overflow-x: auto; padding: 4px; } }` : ''}
       @media print {
         html, body { background: #fff !important; }
         body * { visibility: hidden; }
@@ -118,7 +118,7 @@ function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
     <table><tbody>
       {rows.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => (
-        <tr key={k}><td style={{ padding: '1.2mm 0', color: '#5d6b65', width: '42%', verticalAlign: 'top' }}>{k}</td><td style={{ padding: '1.2mm 0', fontWeight: 600 }}>{v}</td></tr>
+        <tr key={k}><td style={{ padding: '1.2mm 0', color: '#60657a', width: '42%', verticalAlign: 'top' }}>{k}</td><td style={{ padding: '1.2mm 0', fontWeight: 600 }}>{v}</td></tr>
       ))}
     </tbody></table>
   );
@@ -131,7 +131,7 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
   const n = nights(b.check_in, b.check_out);
   const isStay = ['resort', 'houseboat'].includes(b.item_type);
   const typeLabel = t.types[b.item_type] || t.types.custom;
-  const accent = template === 'modern' ? '#d7141a' : '#0c3326';
+  const accent = template === 'modern' ? '#ed1c24' : '#1d2142';
   const stamp = b.status === 'cancelled' ? t.st.cancelled : b.payment_status === 'paid' ? t.ps.paid : t.st[b.status];
   const guests = `${b.adults} ${t.adults}${b.children ? `, ${b.children} ${t.children}` : ''}`;
   const tripRows: [string, React.ReactNode][] = [
@@ -167,7 +167,7 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
   );
 
   const header = template === 'modern' ? (
-    <div style={{ background: '#0c3326', color: '#fff', margin: '-13mm -14mm 6mm', padding: '9mm 14mm 7mm', display: 'flex', justifyContent: 'space-between', gap: '6mm', borderBottom: '2mm solid #d7141a' }}>
+    <div style={{ background: '#1d2142', color: '#fff', margin: '-13mm -14mm 6mm', padding: '9mm 14mm 7mm', display: 'flex', justifyContent: 'space-between', gap: '6mm', borderBottom: '2mm solid #ed1c24' }}>
       <div>
         <Logo light />
         <p style={{ marginTop: '2mm', opacity: 0.85, fontSize: '0.88em', maxWidth: '78mm' }}>{biz.address}<br />{biz.phone}{biz.email ? ` · ${biz.email}` : ''}{biz.website ? ` · ${biz.website}` : ''}</p>
@@ -182,7 +182,7 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6mm', paddingBottom: template === 'compact' ? '3mm' : '5mm', borderBottom: `${template === 'compact' ? 0.6 : 1.4}mm solid ${accent}`, marginBottom: template === 'compact' ? '4mm' : '6mm' }}>
       <div>
         <Logo />
-        <p style={{ marginTop: '2mm', color: '#5d6b65', fontSize: '0.88em', maxWidth: '80mm' }}><b style={{ color: '#1d2421' }}>{biz.name}</b><br />{biz.address}<br />{biz.phone}{biz.email ? ` · ${biz.email}` : ''}{biz.website ? <><br />{biz.website}</> : null}</p>
+        <p style={{ marginTop: '2mm', color: '#60657a', fontSize: '0.88em', maxWidth: '80mm' }}><b style={{ color: '#161a2e' }}>{biz.name}</b><br />{biz.address}<br />{biz.phone}{biz.email ? ` · ${biz.email}` : ''}{biz.website ? <><br />{biz.website}</> : null}</p>
       </div>
       <div style={{ textAlign: 'right' }}>
         <CopyTag />
@@ -193,14 +193,14 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
   );
 
   const box = (title: string, children: React.ReactNode) => (
-    <div style={template === 'classic' ? { border: '0.3mm solid #cfd8d3', borderRadius: '1.5mm', padding: '3mm 4mm' } : template === 'modern' ? { background: '#f3f7f5', borderRadius: '2mm', padding: '3mm 4mm' } : { padding: '0 0 2mm' }}>
+    <div style={template === 'classic' ? { border: '0.3mm solid #cfd8d3', borderRadius: '1.5mm', padding: '3mm 4mm' } : template === 'modern' ? { background: '#f1f2f8', borderRadius: '2mm', padding: '3mm 4mm' } : { padding: '0 0 2mm' }}>
       <h3 style={{ fontSize: '0.78em', fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: accent, marginBottom: '1.5mm' }}>{title}</h3>
       {children}
     </div>
   );
 
   const thStyle: React.CSSProperties = template === 'modern'
-    ? { background: '#0c3326', color: '#fff', padding: '2mm 2.5mm', fontWeight: 600, textAlign: 'left' }
+    ? { background: '#1d2142', color: '#fff', padding: '2mm 2.5mm', fontWeight: 600, textAlign: 'left' }
     : { borderBottom: `0.5mm solid ${accent}`, padding: '2mm 2.5mm', fontWeight: 700, textAlign: 'left', color: accent };
   const td: React.CSSProperties = { padding: '2mm 2.5mm', borderBottom: '0.25mm solid #e3e8e5', verticalAlign: 'top' };
 
@@ -208,7 +208,7 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
 
   return (
     <article className="inv-sheet" data-template={template} data-copy={copy}>
-      <div className="inv-stamp" style={{ color: b.status === 'cancelled' ? '#d7141a' : '#0c3326' }}>{stamp}</div>
+      <div className="inv-stamp" style={{ color: b.status === 'cancelled' ? '#ed1c24' : '#1d2142' }}>{stamp}</div>
       {header}
 
       <div style={{ display: 'grid', gridTemplateColumns: template === 'compact' ? '1fr 1fr' : '0.9fr 1.1fr', gap: '5mm', marginBottom: '5mm' }}>
@@ -232,7 +232,7 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
               <table style={{ fontSize: '0.9em' }}><tbody>
                 {verified.map((p) => (
                   <tr key={p.id}><td style={{ padding: '0.8mm 0' }}>{fmtDay(p.confirmed_at || p.created_at)}</td><td style={{ padding: '0.8mm 2mm', textTransform: 'capitalize' }}>{p.method}{p.trx_id ? ` · ${p.trx_id}` : ''}</td>
-                    {copy === 'office' ? <td style={{ padding: '0.8mm 2mm', color: '#5d6b65' }}>{p.confirmed_name || ''}</td> : null}
+                    {copy === 'office' ? <td style={{ padding: '0.8mm 2mm', color: '#60657a' }}>{p.confirmed_name || ''}</td> : null}
                     <td className="num" style={{ padding: '0.8mm 0' }}>{p.status === 'refunded' ? '−' : ''}{money(Number(p.amount), cur)}</td></tr>
                 ))}
               </tbody></table>
@@ -240,10 +240,10 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
           ) : null}
         </div>
         <table style={{ width: template === 'compact' ? '58mm' : '72mm', flexShrink: 0 }}><tbody>
-          {totals.lines.length > 1 || totals.discount ? <tr><td style={{ padding: '1mm 0', color: '#5d6b65' }}>{t.subtotal}</td><td className="num">{money(totals.subtotal, cur)}</td></tr> : null}
-          {totals.discount ? <tr><td style={{ padding: '1mm 0', color: '#5d6b65' }}>{t.discount}</td><td className="num">−{money(totals.discount, cur)}</td></tr> : null}
+          {totals.lines.length > 1 || totals.discount ? <tr><td style={{ padding: '1mm 0', color: '#60657a' }}>{t.subtotal}</td><td className="num">{money(totals.subtotal, cur)}</td></tr> : null}
+          {totals.discount ? <tr><td style={{ padding: '1mm 0', color: '#60657a' }}>{t.discount}</td><td className="num">−{money(totals.discount, cur)}</td></tr> : null}
           <tr><td style={{ padding: '1.5mm 0', fontWeight: 700, borderTop: '0.3mm solid #cfd8d3' }}>{t.total}</td><td className="num" style={{ fontWeight: 700, borderTop: '0.3mm solid #cfd8d3' }}>{totals.total ? money(totals.total, cur) : t.toConfirm}</td></tr>
-          <tr><td style={{ padding: '1mm 0', color: '#5d6b65' }}>{t.paid}</td><td className="num">{money(totals.paid, cur)}</td></tr>
+          <tr><td style={{ padding: '1mm 0', color: '#60657a' }}>{t.paid}</td><td className="num">{money(totals.paid, cur)}</td></tr>
           <tr><td style={{ padding: '2mm 2mm', fontWeight: 800, background: template === 'compact' ? 'transparent' : accent, color: template === 'compact' ? accent : '#fff', fontSize: '1.08em' }}>{t.due}</td>
             <td className="num" style={{ padding: '2mm 2mm', fontWeight: 800, background: template === 'compact' ? 'transparent' : accent, color: template === 'compact' ? accent : '#fff', fontSize: '1.08em' }}>{money(totals.due, cur)}</td></tr>
         </tbody></table>
@@ -256,7 +256,7 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
               {data.methods.map((m) => (
                 <div key={m.title}><b>{m.title}</b>{m.details.map(([k, v]) => <div key={k} style={{ color: '#3d4a44' }}>{k}: {v}</div>)}</div>
               ))}
-              <div style={{ gridColumn: '1 / -1', color: '#5d6b65' }}>{t.ref} <b>{b.invoice_no}</b></div>
+              <div style={{ gridColumn: '1 / -1', color: '#60657a' }}>{t.ref} <b>{b.invoice_no}</b></div>
             </div>
           ))}
         </div>
@@ -264,13 +264,13 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
 
       {copy === 'office' ? (
         <div style={{ marginTop: '4mm', border: '0.3mm dashed #9aa8a1', borderRadius: '1.5mm', padding: '3mm 4mm', fontSize: '0.9em' }}>
-          <h3 style={{ fontSize: '0.78em', fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: '#5d6b65', marginBottom: '1mm' }}>{t.office}</h3>
+          <h3 style={{ fontSize: '0.78em', fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: '#60657a', marginBottom: '1mm' }}>{t.office}</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '3mm' }}>
-            <div><span style={{ color: '#5d6b65' }}>{t.received}</span><br /><b>{data.staff?.received || '—'}</b></div>
-            <div><span style={{ color: '#5d6b65' }}>{t.handled}</span><br /><b>{data.staff?.assigned || '—'}</b></div>
-            <div><span style={{ color: '#5d6b65' }}>{t.confirmedBy}</span><br /><b>{data.staff?.confirmed || '—'}</b>{b.confirmed_at ? <span style={{ color: '#5d6b65' }}> · {fmtDay(b.confirmed_at)}</span> : null}</div>
+            <div><span style={{ color: '#60657a' }}>{t.received}</span><br /><b>{data.staff?.received || '—'}</b></div>
+            <div><span style={{ color: '#60657a' }}>{t.handled}</span><br /><b>{data.staff?.assigned || '—'}</b></div>
+            <div><span style={{ color: '#60657a' }}>{t.confirmedBy}</span><br /><b>{data.staff?.confirmed || '—'}</b>{b.confirmed_at ? <span style={{ color: '#60657a' }}> · {fmtDay(b.confirmed_at)}</span> : null}</div>
           </div>
-          {b.internal_note ? <p style={{ marginTop: '2mm' }}><span style={{ color: '#5d6b65' }}>{t.note}:</span> {b.internal_note}</p> : null}
+          {b.internal_note ? <p style={{ marginTop: '2mm' }}><span style={{ color: '#60657a' }}>{t.note}:</span> {b.internal_note}</p> : null}
         </div>
       ) : null}
 
@@ -278,10 +278,10 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
         {data.terms ? <div style={{ fontSize: '0.82em', color: '#4a5752', marginBottom: '7mm' }}><b style={{ color: accent }}>{t.terms}: </b>{data.terms}</div> : null}
         {template !== 'compact' ? (
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20mm', marginBottom: '5mm' }}>
-            {[t.sigCustomer, data.signature].map((s) => <div key={s} style={{ flex: 1, borderTop: '0.3mm solid #6b7a73', paddingTop: '1.5mm', textAlign: 'center', color: '#5d6b65', fontSize: '0.85em' }}>{s}</div>)}
+            {[t.sigCustomer, data.signature].map((s) => <div key={s} style={{ flex: 1, borderTop: '0.3mm solid #6b7a73', paddingTop: '1.5mm', textAlign: 'center', color: '#60657a', fontSize: '0.85em' }}>{s}</div>)}
           </div>
         ) : null}
-        <p style={{ textAlign: 'center', fontSize: '0.82em', color: '#5d6b65', borderTop: template === 'compact' ? '0.3mm solid #e3e8e5' : undefined, paddingTop: '2mm' }}>
+        <p style={{ textAlign: 'center', fontSize: '0.82em', color: '#60657a', borderTop: template === 'compact' ? '0.3mm solid #e3e8e5' : undefined, paddingTop: '2mm' }}>
           {data.footer} {biz.website ? `· ${biz.website}` : ''}
         </p>
       </div>
@@ -311,16 +311,16 @@ function ItemRowsFor({ data, lang, td, accent }: { data: InvoiceData; lang: InvL
             {grouped ? (
               <tr>
                 <td colSpan={3} style={{ padding: '2.2mm 2.5mm 1mm', fontSize: '0.78em', fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: accent }}>
-                  {t.groups[g] || g}{g === 'rooms' ? <span style={{ fontWeight: 600, color: '#5d6b65', letterSpacing: 0, textTransform: 'none' }}> · {b.item_title}{b.check_in ? ` · ${fmtDay(b.check_in)}` : ''}{b.check_out ? ` – ${fmtDay(b.check_out)}` : ''}</span> : null}
+                  {t.groups[g] || g}{g === 'rooms' ? <span style={{ fontWeight: 600, color: '#60657a', letterSpacing: 0, textTransform: 'none' }}> · {b.item_title}{b.check_in ? ` · ${fmtDay(b.check_in)}` : ''}{b.check_out ? ` – ${fmtDay(b.check_out)}` : ''}</span> : null}
                 </td>
-                <td className="num" style={{ padding: '2.2mm 2.5mm 1mm', fontSize: '0.8em', color: '#5d6b65' }}>{ls.length > 1 ? money(gsum, cur) : ''}</td>
+                <td className="num" style={{ padding: '2.2mm 2.5mm 1mm', fontSize: '0.8em', color: '#60657a' }}>{ls.length > 1 ? money(gsum, cur) : ''}</td>
               </tr>
             ) : null}
             {ls.map((l, i) => (
               <tr key={i}>
                 <td style={{ ...cell, paddingLeft: grouped ? '5mm' : cell.paddingLeft }}>{l.label}
-                  {sub(l) ? <span style={{ display: 'block', color: '#5d6b65', fontSize: '0.86em' }}>{sub(l)}</span> : null}
-                  {!grouped && l.group === 'package' && b.item_type !== 'custom' ? <span style={{ display: 'block', color: '#5d6b65', fontSize: '0.88em' }}>{typeLabel}{b.check_in ? ` · ${fmtDay(b.check_in)}` : ''}{b.check_out ? ` – ${fmtDay(b.check_out)}` : ''}</span> : null}
+                  {sub(l) ? <span style={{ display: 'block', color: '#60657a', fontSize: '0.86em' }}>{sub(l)}</span> : null}
+                  {!grouped && l.group === 'package' && b.item_type !== 'custom' ? <span style={{ display: 'block', color: '#60657a', fontSize: '0.88em' }}>{typeLabel}{b.check_in ? ` · ${fmtDay(b.check_in)}` : ''}{b.check_out ? ` – ${fmtDay(b.check_out)}` : ''}</span> : null}
                 </td>
                 <td style={cell} className="num">{l.qty}</td><td style={cell} className="num">{money(l.unit, cur)}</td><td style={cell} className="num">{money(l.amount, cur)}</td>
               </tr>
@@ -343,7 +343,7 @@ function SignatureInvoice({ data, copy, lang }: { data: InvoiceData; copy: Copy;
   const n = nights(b.check_in, b.check_out);
   const isStay = ['resort', 'houseboat'].includes(b.item_type);
   const typeLabel = t.types[b.item_type] || t.types.custom;
-  const green = '#0c3326', red = '#d7141a', gold = '#e8b04a', muted = '#5d6b65';
+  const green = '#1d2142', red = '#ed1c24', gold = '#e8b04a', muted = '#60657a';
   const stamp = b.status === 'cancelled' ? t.st.cancelled : b.payment_status === 'paid' ? t.ps.paid : t.st[b.status];
   const verified = data.payments.filter((p) => p.status === 'verified' || p.status === 'refunded');
   const label: React.CSSProperties = { fontSize: '0.72em', fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase' };
@@ -359,7 +359,7 @@ function SignatureInvoice({ data, copy, lang }: { data: InvoiceData; copy: Copy;
     <article className="inv-sheet" data-template="signature" data-copy={copy} style={{ padding: 0, display: 'grid', gridTemplateColumns: '56mm 1fr' }}>
       <div className="inv-stamp" style={{ color: b.status === 'cancelled' ? red : green, left: '60%' }}>{stamp}</div>
       {/* Side band */}
-      <aside style={{ background: `linear-gradient(180deg, ${green} 0%, #0f3f2f 55%, #082519 100%)`, color: '#fff', padding: '12mm 7mm 10mm', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+      <aside style={{ background: `linear-gradient(180deg, ${green} 0%, #272c57 55%, #121530 100%)`, color: '#fff', padding: '12mm 7mm 10mm', display: 'flex', flexDirection: 'column', position: 'relative' }}>
         <div style={{ position: 'absolute', top: 0, right: 0, width: '1.6mm', height: '100%', background: `linear-gradient(180deg, ${red}, ${gold})` }} />
         {biz.logo ? <img src={biz.logo} alt={biz.name} style={{ width: '40mm', height: 'auto', maxHeight: '22mm', objectFit: 'contain', filter: 'brightness(0) invert(1)' }} />
           : <img src="/brand/logo-white.png" alt={biz.name} style={{ width: '40mm', height: 'auto' }} />}
@@ -394,7 +394,7 @@ function SignatureInvoice({ data, copy, lang }: { data: InvoiceData; copy: Copy;
             <h1 style={{ fontSize: '26pt', fontWeight: 800, letterSpacing: '.08em', color: green, lineHeight: 1 }}>{t.invoice}</h1>
             <p style={{ marginTop: '1.5mm', color: muted }}>{t.billed} {b.item_title || b.destination || typeLabel}</p>
           </div>
-          <span style={{ display: 'inline-block', background: copy === 'office' ? '#1d2421' : red, color: '#fff', borderRadius: '1.2mm', padding: '1mm 3mm', fontSize: '7.5pt', fontWeight: 800, letterSpacing: '.14em', whiteSpace: 'nowrap' }}>
+          <span style={{ display: 'inline-block', background: copy === 'office' ? '#161a2e' : red, color: '#fff', borderRadius: '1.2mm', padding: '1mm 3mm', fontSize: '7.5pt', fontWeight: 800, letterSpacing: '.14em', whiteSpace: 'nowrap' }}>
             {copy === 'office' ? t.officeCopy : t.customerCopy}
           </span>
         </div>
@@ -494,27 +494,27 @@ export function TripSheet({ data, trip, lang }: { data: InvoiceData; trip: TripI
   const { b, item, business: biz } = data;
   const isStay = ['resort', 'houseboat'].includes(b.item_type);
   const dates = [fmtDay(b.check_in), fmtDay(b.check_out)].filter(Boolean).join(' – ');
-  const h3: React.CSSProperties = { fontSize: '0.78em', fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: '#0c3326', margin: '0 0 1.5mm' };
+  const h3: React.CSSProperties = { fontSize: '0.78em', fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: '#1d2142', margin: '0 0 1.5mm' };
   const section: React.CSSProperties = { marginBottom: '5mm', breakInside: 'avoid' };
   const list = (items: string[], mark: string, color: string) => (
     <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{items.map((x, i) => <li key={i} style={{ display: 'flex', gap: '2mm', padding: '0.5mm 0' }}><span style={{ color, fontWeight: 700 }}>{mark}</span><span>{x}</span></li>)}</ul>
   );
   return (
     <article className="inv-sheet trip-sheet" data-testid="trip-sheet">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6mm', paddingBottom: '4mm', borderBottom: '1.2mm solid #0c3326', marginBottom: '5mm' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6mm', paddingBottom: '4mm', borderBottom: '1.2mm solid #1d2142', marginBottom: '5mm' }}>
         <div>
           {biz.logo ? <img src={biz.logo} alt={biz.name} style={{ height: '12mm', width: 'auto', objectFit: 'contain' }} /> : <img src="/brand/logo-dark.png" alt={biz.name} style={{ height: '12mm', width: 'auto' }} />}
-          <p style={{ marginTop: '1.5mm', color: '#5d6b65', fontSize: '0.85em' }}>{biz.phone}{biz.website ? ` · ${biz.website}` : ''}</p>
+          <p style={{ marginTop: '1.5mm', color: '#60657a', fontSize: '0.85em' }}>{biz.phone}{biz.website ? ` · ${biz.website}` : ''}</p>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <h1 style={{ fontSize: '19pt', fontWeight: 800, color: '#0c3326', margin: 0 }}>{t.title}</h1>
-          <p style={{ color: '#5d6b65', marginTop: '1mm' }}>{t.ref} <b style={{ fontFamily: 'ui-monospace, monospace', color: '#1d2421' }}>{b.invoice_no}</b></p>
+          <h1 style={{ fontSize: '19pt', fontWeight: 800, color: '#1d2142', margin: 0 }}>{t.title}</h1>
+          <p style={{ color: '#60657a', marginTop: '1mm' }}>{t.ref} <b style={{ fontFamily: 'ui-monospace, monospace', color: '#161a2e' }}>{b.invoice_no}</b></p>
         </div>
       </div>
 
-      <div style={{ background: '#f3f7f5', borderRadius: '2mm', padding: '3.5mm 4mm', marginBottom: '5mm', display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '4mm' }}>
+      <div style={{ background: '#f1f2f8', borderRadius: '2mm', padding: '3.5mm 4mm', marginBottom: '5mm', display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '4mm' }}>
         <div>
-          <p style={{ fontSize: '1.25em', fontWeight: 800, color: '#0c3326' }}>{b.item_title || b.destination || L0.types[b.item_type] || ''}</p>
+          <p style={{ fontSize: '1.25em', fontWeight: 800, color: '#1d2142' }}>{b.item_title || b.destination || L0.types[b.item_type] || ''}</p>
           <p style={{ color: '#3d4a44' }}>{[item?.location, item?.duration].filter(Boolean).join(' · ')}</p>
           {trip.summary ? <p style={{ marginTop: '1.5mm', color: '#3d4a44' }}>{trip.summary}</p> : null}
         </div>
@@ -522,7 +522,7 @@ export function TripSheet({ data, trip, lang }: { data: InvoiceData; trip: TripI
       </div>
 
       {trip.plan ? (
-        <div style={{ ...section, border: '0.5mm solid #d7141a', borderRadius: '2mm', padding: '3.5mm 4mm' }}>
+        <div style={{ ...section, border: '0.5mm solid #ed1c24', borderRadius: '2mm', padding: '3.5mm 4mm' }}>
           <h3 style={{ ...h3, color: '#a50d12' }}>{t.plan}</h3>
           <p style={{ whiteSpace: 'pre-line', fontWeight: 600 }}>{trip.plan}</p>
         </div>
@@ -536,7 +536,7 @@ export function TripSheet({ data, trip, lang }: { data: InvoiceData; trip: TripI
           <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {trip.itinerary.map((d, i) => (
               <li key={i} style={{ display: 'flex', gap: '3mm', padding: '1.5mm 0', borderBottom: '0.25mm solid #e3e8e5', breakInside: 'avoid' }}>
-                <span style={{ flexShrink: 0, width: '14mm', fontWeight: 800, color: '#0c3326' }}>{t.day} {lang === 'bn' ? (i + 1).toLocaleString('bn-BD') : i + 1}</span>
+                <span style={{ flexShrink: 0, width: '14mm', fontWeight: 800, color: '#1d2142' }}>{t.day} {lang === 'bn' ? (i + 1).toLocaleString('bn-BD') : i + 1}</span>
                 <span><b>{d.title}</b>{d.body ? <span style={{ display: 'block', whiteSpace: 'pre-line', color: '#3d4a44' }}>{d.body}</span> : null}</span>
               </li>
             ))}
@@ -554,8 +554,8 @@ export function TripSheet({ data, trip, lang }: { data: InvoiceData; trip: TripI
       {trip.requirements ? <div style={section}><h3 style={h3}>{t.req}</h3><div className="trip-prose" dangerouslySetInnerHTML={{ __html: trip.requirements }} /></div> : null}
       {trip.about ? <div style={{ marginBottom: '5mm' }}><h3 style={h3}>{t.about}</h3><div className="trip-prose" dangerouslySetInnerHTML={{ __html: trip.about }} /></div> : null}
 
-      <p style={{ marginTop: '4mm', paddingTop: '2mm', borderTop: '0.3mm solid #e3e8e5', textAlign: 'center', fontSize: '0.85em', color: '#5d6b65' }}>
-        {t.help} <b style={{ color: '#1d2421' }}>{biz.phone}</b>{trip.url ? <> · {t.more}: <span style={{ color: '#0c3326' }}>{trip.url.replace(/^https?:\/\//, '')}</span></> : null}
+      <p style={{ marginTop: '4mm', paddingTop: '2mm', borderTop: '0.3mm solid #e3e8e5', textAlign: 'center', fontSize: '0.85em', color: '#60657a' }}>
+        {t.help} <b style={{ color: '#161a2e' }}>{biz.phone}</b>{trip.url ? <> · {t.more}: <span style={{ color: '#1d2142' }}>{trip.url.replace(/^https?:\/\//, '')}</span></> : null}
       </p>
     </article>
   );

@@ -124,7 +124,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
         </section>
 
         {st !== 'cancelled' && (online.length || manual.length) && tot.due > 0 ? (
-          <section className="mt-6 overflow-hidden rounded-2xl bg-white shadow-[0_18px_40px_-24px_rgba(7,31,23,.4)] ring-1 ring-forest-200" data-testid="pay-card">
+          <section className="mt-6 overflow-hidden rounded-2xl bg-white shadow-[0_18px_40px_-24px_rgba(18,21,48,.4)] ring-1 ring-forest-200" data-testid="pay-card">
             <div className="flex flex-wrap items-center justify-between gap-3 bg-forest-900 px-5 py-4 text-white sm:px-6">
               <h2 className="text-xl font-bold">{t.payNow}</h2>
               <p className="text-sm text-white/80">{t.due}: <b className="font-display text-2xl tabular-nums text-white">{m(tot.due)}</b></p>

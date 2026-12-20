@@ -12,6 +12,7 @@ export function PUT(req: Request) {
     const user = await adminGuard(req, can.manageSettings);
     const body = await readJson(req);
     for (const k of ['book_label_bn', 'book_label_en', 'track_label_bn', 'track_label_en']) body[k] = cleanText(body[k], 40);
+    body.theme_chosen = true; // a theme picked here is kept as chosen (also the old green one)
     const cfg = customizeConfig(body);
     const errors: Record<string, string> = {};
     if (body.theme === 'custom' && cfg.theme !== 'custom') errors.primary = 'Pick two colours in #RRGGBB form.';
@@ -19,7 +20,7 @@ export function PUT(req: Request) {
     if (whiteContrast(cfg.accent) < 3) errors.accent = 'This button colour is too light for white text. Pick a darker colour.';
     if (body.book_url && !cfg.book_url) errors.book_url = 'Use a site path like /book or a full https:// link.';
     if (Object.keys(errors).length) throw new HttpError(422, 'Please fix the highlighted fields', errors);
-    await execute('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', ['customize', JSON.stringify(cfg)]);
+    await execute('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', ['customize', JSON.stringify(cfg.theme === 'forest' ? { ...cfg, theme_chosen: true } : cfg)]);
     revalidateTag('content');
     await logActivity(user.id, 'update', 'settings', 'customize');
     return json({ ok: true, config: cfg });

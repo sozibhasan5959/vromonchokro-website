@@ -23,7 +23,7 @@ export function VideoPlayer({ video, poster, title, playLabel, className }: { vi
       ) : (
         <button type="button" onClick={() => (video.embed ? setOn(true) : window.open(video.original, '_blank', 'noopener'))} className="group absolute inset-0 size-full text-left" aria-label={`${playLabel}: ${title}`}>
           {cover ? <CImage src={cover} alt="" fill sizes="(min-width:1024px) 1100px, 100vw" className="object-cover transition-transform duration-[1.2s] group-hover:scale-[1.03]" /> :
-            video.platform === 'file' ? <video src={`${video.embed}#t=0.5`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" /> : <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#1d5a44,#071f17)]" />}
+            video.platform === 'file' ? <video src={`${video.embed}#t=0.5`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" /> : <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#343a70,#121530)]" />}
           <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/10" />
           <span aria-hidden className="absolute left-1/2 top-1/2 grid size-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-ember-600 shadow-2xl ring-8 ring-white/25 transition group-hover:scale-110 md:size-24">
             <span className="absolute inset-0 animate-ping rounded-full bg-white/30 [animation-duration:2.2s]" />
@@ -47,7 +47,7 @@ export function ReelTile({ video, poster, title, caption, closeLabel, openLabel,
       <button type="button" data-testid="reel-tile" onClick={() => (canEmbed ? setOpen(true) : window.open(video.original, '_blank', 'noopener'))}
         className={cn('group relative block aspect-[9/16] w-full overflow-hidden rounded-xl bg-forest-900 text-left text-white', className)} aria-label={title || video.label}>
         {cover ? <CImage src={cover} alt="" fill sizes="(min-width:1024px) 16vw, 50vw" className="object-cover transition-transform duration-700 group-hover:scale-105" /> :
-          video.platform === 'file' ? <video src={`${video.embed}#t=0.5`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" /> : <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#1d5a44,#071f17)]" />}
+          video.platform === 'file' ? <video src={`${video.embed}#t=0.5`} preload="metadata" muted playsInline className="absolute inset-0 size-full object-cover" /> : <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#343a70,#121530)]" />}
         <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20" />
         <span className="absolute left-2.5 top-2.5 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-semibold backdrop-blur">{video.label}</span>
         <span aria-hidden className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-ember-600 shadow-lg transition group-hover:scale-110"><Play className="ml-0.5 size-5 fill-current" /></span>

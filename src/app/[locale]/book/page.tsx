@@ -39,7 +39,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
         </div>
       </div>
       <div className="container-x relative -mt-20 grid max-w-5xl items-start gap-6 lg:grid-cols-[1fr_20rem]">
-        <section className="rounded-3xl bg-white p-6 shadow-[0_20px_50px_-24px_rgba(7,31,23,.35)] ring-1 ring-black/5 sm:p-8">
+        <section className="rounded-3xl bg-white p-6 shadow-[0_20px_50px_-24px_rgba(18,21,48,.35)] ring-1 ring-black/5 sm:p-8">
           <BookingForm locale={locale} t={t} options={options.map((o) => ({ key: o.key, type: o.type, title: o.title, price: o.price, currency: o.currency }))}
             methods={methods} payMode={paySettings(settings.booking).atBooking} advancePercent={paySettings(settings.booking).advancePercent}
             defaults={{ item: firstParam(sp.item), date: firstParam(sp.date), adults: firstParam(sp.pax), promo: firstParam(sp.promo) }} />

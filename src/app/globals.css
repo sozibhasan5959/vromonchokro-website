@@ -2,29 +2,31 @@
 
 /* ------------------------------------------------------------------
    VromonChokro design tokens (see DESIGN_SYSTEM.md)
-   Forest green carries the brand; the logo's red is reserved for prices,
-   the primary call to action and the occasional accent.
+   Colours come from the logo file (VromonChokro.ai):
+   navy  #1D2142 = CMYK 98/94/40/43  -> forest-900 (header, footer, brand)
+   red   #ED1C24 = CMYK 0/100/100/0  -> ember-600 (prices, main call to action)
+   The scale names "forest" / "ember" are kept so every component follows.
    ------------------------------------------------------------------ */
 @theme {
-  --color-forest-950: #071f17;
-  --color-forest-900: #0c3326;
-  --color-forest-800: #114433;
-  --color-forest-700: #185a44;
-  --color-forest-600: #217258;
-  --color-forest-200: #bcd8ca;
-  --color-forest-100: #dcebe3;
-  --color-forest-50: #eef5f1;
+  --color-forest-950: #121530;
+  --color-forest-900: #1d2142;
+  --color-forest-800: #272c57;
+  --color-forest-700: #343a70;
+  --color-forest-600: #454c8c;
+  --color-forest-200: #c6c9e1;
+  --color-forest-100: #e2e4f1;
+  --color-forest-50: #f1f2f8;
 
-  --color-ember-700: #b10f14;
-  --color-ember-600: #d7141a;
-  --color-ember-500: #e8262c;
-  --color-ember-50: #fdeeee;
+  --color-ember-700: #c4141b;
+  --color-ember-600: #ed1c24;
+  --color-ember-500: #f13a41;
+  --color-ember-50: #fdeced;
 
-  --color-river-800: #1d4f57;
-  --color-river-700: #245f69;
-  --color-river-600: #2e6e78;
-  --color-river-100: #d6e8ea;
-  --color-river-50: #ebf4f5;
+  --color-river-800: #232a5e;
+  --color-river-700: #2e3672;
+  --color-river-600: #3b4488;
+  --color-river-100: #dfe2f2;
+  --color-river-50: #eef0f8;
 
   --color-paper: #fbfaf7;
   --color-sand-50: #faf8f3;
@@ -32,17 +34,17 @@
   --color-sand-200: #e5ddcd;
   --color-sand-300: #d3c7af;
 
-  --color-ink-900: #16211c;
-  --color-ink-700: #37443e;
-  --color-ink-500: #5f6c66;
-  --color-ink-300: #a6b0ab;
-  --color-ink-100: #e6e9e7;
+  --color-ink-900: #161a2e;
+  --color-ink-700: #393e55;
+  --color-ink-500: #60657a;
+  --color-ink-300: #a8acbb;
+  --color-ink-100: #e6e7ee;
 
   --font-sans: "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Bricolage Grotesque Variable", "Hind Siliguri", ui-sans-serif, sans-serif;
 
   --radius-card: 0.875rem;
-  --shadow-lift: 0 1px 2px rgb(12 51 38 / 0.06), 0 8px 24px -12px rgb(12 51 38 / 0.25);
+  --shadow-lift: 0 1px 2px rgb(29 33 66 / 0.06), 0 8px 24px -12px rgb(29 33 66 / 0.25);
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -203,7 +205,7 @@
 /* First-visit intro overlay (IntroLoader). Hides itself with CSS even if JavaScript never runs. */
 .vc-intro {
   position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
-  background: radial-gradient(120% 90% at 50% 40%, #0c3326 0%, #071f17 70%);
+  background: radial-gradient(120% 90% at 50% 40%, #1d2142 0%, #121530 70%);
   animation: vcIntroOut .5s ease-in 2.5s forwards;
 }
 .vc-intro-seen .vc-intro { display: none; }

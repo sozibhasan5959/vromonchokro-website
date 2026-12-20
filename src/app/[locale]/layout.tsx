@@ -22,7 +22,7 @@ import { buildMetadata } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
-export const viewport: Viewport = { themeColor: '#0c3326', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#1d2142', width: 'device-width', initialScale: 1 };
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;

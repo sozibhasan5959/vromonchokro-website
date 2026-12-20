@@ -31,7 +31,7 @@ export function OfferCampaign({ o, locale, t, today }: { o: Row; locale: Locale;
   return (
     <article data-testid="offer-campaign" className="relative isolate overflow-hidden rounded-3xl bg-forest-950 text-white shadow-xl">
       {o.image ? <Img src={o.image} alt="" sizes="(min-width:1024px) 1200px, 100vw" className="absolute inset-0 -z-20 bg-forest-950" imgClassName="opacity-45" /> : null}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(90%_120%_at_0%_100%,rgba(196,30,36,.55),transparent_60%),linear-gradient(90deg,rgba(7,31,23,.95),rgba(7,31,23,.55))]" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(90%_120%_at_0%_100%,rgba(196,30,36,.55),transparent_60%),linear-gradient(90deg,rgba(18,21,48,.95),rgba(18,21,48,.55))]" />
       <div className="grid gap-6 p-7 sm:p-10 md:grid-cols-[1.6fr_1fr] md:items-end md:p-14">
         <div>
           <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[.14em] text-sand-100 ring-1 ring-white/20"><Sparkles aria-hidden className="size-3.5 text-ember-500" />{t.campaign}</p>

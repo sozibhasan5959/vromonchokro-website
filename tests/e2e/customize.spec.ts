@@ -1,5 +1,15 @@
 import { expect, test } from './fixtures';
 import { STATE, db } from './db';
+import { customizeConfig, themeCss } from '../../src/lib/theme';
+
+test('the logo colours are the default theme; an old saved default follows them', async ({ page }) => {
+  expect(customizeConfig({}).theme).toBe('logo');
+  expect(customizeConfig({ theme: 'forest' })).toMatchObject({ theme: 'logo', primary: '#1d2142', accent: '#ed1c24' });
+  expect(customizeConfig({ theme: 'forest', theme_chosen: true }).theme).toBe('forest');
+  expect(themeCss(customizeConfig({}))).toBe('');
+  await page.goto('/');
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('header')!).backgroundColor)).toBe('rgb(29, 33, 66)');
+});
 
 test.describe.serial('ERP customize: colours and header buttons', () => {
   test.afterAll(async () => {
@@ -45,7 +55,7 @@ test.describe.serial('ERP customize: colours and header buttons', () => {
     const ctx = await browser.newContext({ storageState: STATE });
     const erp = await ctx.newPage();
     await erp.goto('/erp/customize');
-    await erp.getByRole('radio', { name: 'Forest (original)' }).click();
+    await erp.getByRole('radio', { name: 'Logo navy (brand)' }).click();
     await erp.getByRole('button', { name: 'Show My booking link' }).click();
     await erp.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(erp.getByText('Saved. The website now uses')).toBeVisible();

@@ -19,6 +19,11 @@ import { getMenu, getPopupOffer, getSettings, type Row } from '@/lib/repos/conte
 import { getDict } from '@/lib/dictionary';
 import { formatDate, isLocale, pick, type Locale } from '@/lib/i18n';
 import { buildMetadata } from '@/lib/seo';
+import { unstable_cache } from 'next/cache';
+import { assistantAvailable, assistantSettings } from '@/lib/server/assistant';
+
+// Whether to show the AI chat button: cached with the rest of the site content (cleared when the ERP saves).
+const aiAvailable = unstable_cache(() => assistantAvailable().catch(() => false), ['ai-available'], { tags: ['content'], revalidate: 300 });
 
 export const dynamic = 'force-dynamic';
 
@@ -49,7 +54,8 @@ function toNav(items: Row[] | undefined, locale: Locale): NavItem[] {
 export default async function SiteLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const [s, menu, popup] = await Promise.all([getSettings(), getMenu(), getPopupOffer(dhakaToday())]);
+  const [s, menu, popup, aiOn] = await Promise.all([getSettings(), getMenu(), getPopupOffer(dhakaToday()), aiAvailable()]);
+  const ai = assistantSettings((s as Row).assistant);
   const t = getDict(locale, s.ui_text?.[locale]);
   const b = s.business || {};
   const siteLogo = typeof s.appearance?.site_logo === 'string' && /^(\/uploads\/|https:\/\/)/.test(s.appearance.site_logo) ? s.appearance.site_logo : undefined;
@@ -103,6 +109,11 @@ export default async function SiteLayout({ children, params }: { children: React
           whatsapp={b.whatsapp || ''}
           facebook={s.social?.facebook}
           labels={{ call: t.fabHotline, messenger: t.fabMessenger, whatsapp: t.fabWhatsapp, online: t.fabOnline }}
+          assistant={aiOn ? {
+            name: ai.name, locale, greeting: locale === 'en' ? ai.greeting_en : ai.greeting_bn,
+            suggestions: (locale === 'en' ? ai.suggestions_en : ai.suggestions_bn).split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 4),
+            labels: { open: t.aiOpen, subtitle: t.aiSubtitle, placeholder: t.aiPlaceholder, send: t.aiSend, close: t.close, disclaimer: t.aiDisclaimer, typing: t.aiTyping, error: t.aiError, tooMany: t.aiTooMany, restart: t.aiRestart },
+          } : null}
         />
         {gaId ? (
           <>

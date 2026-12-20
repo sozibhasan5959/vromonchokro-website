@@ -1,12 +1,16 @@
 import { Phone } from 'lucide-react';
+import { AssistantChat, type AssistantLabels } from './AssistantChat';
 
-/** Floating contact buttons: hotline, Messenger (only when a Facebook page is set) and WhatsApp. */
-export function ContactStack({ phone, whatsapp, facebook, labels }: { phone: string; whatsapp: string; facebook?: string; labels: { call: string; messenger: string; whatsapp: string; online: string } }) {
+type Assistant = { name: string; greeting: string; suggestions: string[]; locale: 'bn' | 'en'; labels: AssistantLabels };
+
+/** Floating contact buttons: AI assistant (when set up), hotline, Messenger (only when a Facebook page is set) and WhatsApp. */
+export function ContactStack({ phone, whatsapp, facebook, labels, assistant }: { phone: string; whatsapp: string; facebook?: string; labels: { call: string; messenger: string; whatsapp: string; online: string }; assistant?: Assistant | null }) {
   const fbSlug = facebook?.match(/facebook\.com\/(?!profile\.php)([A-Za-z0-9.\-]+)\/?$/)?.[1];
   const pill = 'group flex items-center gap-0 rounded-full bg-white p-1.5 lg:hover:gap-3 lg:hover:pl-4 text-sm font-semibold text-forest-950 shadow-[0_10px_30px_-10px_rgb(7_31_23/0.5)] ring-1 ring-black/5 transition-transform hover:-translate-x-0.5';
   const label = 'hidden max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 lg:inline-block lg:group-hover:max-w-60 lg:group-hover:opacity-100 lg:group-focus-visible:max-w-60 lg:group-focus-visible:opacity-100';
   return (
     <div className="fixed bottom-5 right-4 z-40 flex flex-col items-end gap-2.5 max-lg:bottom-20">
+      {assistant ? <AssistantChat {...assistant} whatsapp={whatsapp} pillClass={pill} labelClass={label} /> : null}
       {phone ? (
         <a href={`tel:+88${phone}`} className={`${pill} max-sm:hidden`} aria-label={`${labels.call}: ${phone}`}>
           <span className={label}>{labels.call}: {phone}</span>

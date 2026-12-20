@@ -496,6 +496,15 @@ const bn = {
   payAdvanceLabel: 'অগ্রিম ({pct}%)',
   payRestLater: 'বাকি {amount} পরে দেবেন',
   payEdit: 'তথ্য বদলাতে চাইলে কল করুন',
+  aiOpen: 'AI সহায়ক',
+  aiSubtitle: 'ভার্চুয়াল অ্যাসিস্ট্যান্ট · অনলাইন',
+  aiPlaceholder: 'আপনার প্রশ্ন লিখুন…',
+  aiSend: 'পাঠান',
+  aiDisclaimer: 'AI-এর উত্তর ভুল হতে পারে; বুকিংয়ের আগে নিশ্চিত হয়ে নিন',
+  aiTyping: 'লিখছে…',
+  aiError: 'উত্তর আনা যায়নি। আবার চেষ্টা করুন বা WhatsApp করুন।',
+  aiTooMany: 'অনেক বেশি প্রশ্ন হয়ে গেছে। কিছুক্ষণ পর চেষ্টা করুন বা WhatsApp করুন।',
+  aiRestart: 'নতুন করে শুরু',
 };
 
 export type Dict = typeof bn;
@@ -993,6 +1002,15 @@ const en: Dict = {
   payAdvanceLabel: 'Advance ({pct}%)',
   payRestLater: 'Pay the remaining {amount} later',
   payEdit: 'Need to change something? Call us',
+  aiOpen: 'AI assistant',
+  aiSubtitle: 'Virtual assistant · online',
+  aiPlaceholder: 'Type your question…',
+  aiSend: 'Send',
+  aiDisclaimer: 'AI answers can be wrong; please confirm before booking',
+  aiTyping: 'Typing…',
+  aiError: 'Could not get an answer. Please try again or WhatsApp us.',
+  aiTooMany: 'Too many questions for now. Please try again later or WhatsApp us.',
+  aiRestart: 'Start over',
 };
 
 export function getDict(locale: Locale, overrides?: Partial<Record<string, string>> | null): Dict {

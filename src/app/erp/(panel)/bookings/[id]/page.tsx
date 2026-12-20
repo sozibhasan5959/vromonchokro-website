@@ -7,7 +7,7 @@ import { can, requireUser } from '@/lib/server/auth';
 import { bookingItem, bookingPayments, getBooking, invoiceTotals, bookingRoomLines, staffList } from '@/lib/server/bookings';
 import { publicOrigin } from '@/lib/server/request';
 import { lp } from '@/lib/i18n';
-import { BookingNoteForm, BookingWorkflow, DetailsForm, InternalNote, PaymentActions, PaymentForm, PricingForm, ShareLink, TripPlanForm } from '@/components/admin/BookingAdmin';
+import { BookingNoteForm, BookingWorkflow, DetailsForm, InternalNote, PaymentActions, PaymentForm, PricingForm, ShareLink, TripPlanForm, DeleteBooking } from '@/components/admin/BookingAdmin';
 import { Badge, Card, btn, fmtDate } from '@/components/admin/ui';
 import { fmtDay, nights } from '@/components/invoice/Invoice';
 import { LinkedTasks } from '@/components/admin/LinkedTasks';
@@ -18,9 +18,10 @@ import { checklistFor, listDocs, parseDocItems } from '@/lib/server/documents';
 export const metadata = { title: 'Booking' };
 const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
-export default async function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
+export default async function BookingDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string }> }) {
   const me = await requireUser(can.manageBookings);
   const id = Number((await params).id);
+  const startEdit = (await searchParams).edit === '1';
   if (!Number.isInteger(id) || id <= 0) notFound();
   const b = await getBooking(id);
   if (!b) notFound();
@@ -60,6 +61,8 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
     ['Source', `${b.source} · ${b.locale === 'bn' ? 'বাংলা' : 'English'}`],
     ['Created', fmtDate(b.created_at, true)],
   ];
+  const aiChat = b.source === 'ai_assistant' ? await queryOne<{ id: number }>('SELECT id FROM ai_chats WHERE booking_id = ? LIMIT 1', [id]).catch(() => null) : null;
+  if (aiChat) rows.push(['Taken by', <Link key="ai" className="text-forest-800 underline" href={`/erp/assistant/chats/${aiChat.id}`} data-testid="booking-ai-chat">AI assistant · chat #{aiChat.id}</Link>]);
   if (enquiry) rows.push(['From enquiry', <Link key="e" className="text-forest-800 underline" href={`/erp/enquiries/${enquiry.id}`}>{enquiry.reference}</Link>]);
 
   return (
@@ -89,7 +92,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
             </dl>
             {b.customer_note ? <div className="mt-4 whitespace-pre-wrap rounded-lg bg-sand-100 p-4 text-sm"><b>Guest note:</b> {b.customer_note}</div> : null}
             {b.cancelled_reason ? <p className="mt-3 text-sm text-ember-700">Cancelled: {b.cancelled_reason}</p> : null}
-            <DetailsForm id={id} b={b} canEdit={canEdit} />
+            <DetailsForm id={id} b={b} canEdit={canEdit} startOpen={startEdit} />
           </Card>
           <div id="payments" className="scroll-mt-24" />
           {Number(b.awaiting_payment) ? <p className="rounded-xl border border-ember-600/30 bg-ember-50 px-4 py-3 text-sm text-ember-800" data-testid="draft-note"><b>Not paid yet.</b> The guest filled the booking form on the website but has not paid or reported a payment. Call them to follow up. Recording a payment or confirming moves it into the normal list.</p> : null}
@@ -155,6 +158,12 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
           <Card title="Trip plan for the guest"><TripPlanForm id={id} value={b.trip_plan || ''} /><Link href={`/erp/bookings/${id}/invoice?copies=customer&trip=1`} className="mt-3 inline-block text-sm font-semibold text-forest-800 underline">Preview / download trip PDF</Link></Card>
           <Card title="Office note"><InternalNote id={id} value={b.internal_note || ''} canEdit={canEdit} /></Card>
           <Card title="Technical"><p className="break-all text-xs text-ink-500">IP {b.ip || '–'}<br />{b.user_agent || ''}</p></Card>
+          {can.deleteBookings(me.role) ? (
+            <Card title="Delete">
+              <p className="mb-3 text-sm text-ink-700">For wrong or test bookings. Only the master admin can delete, with their password. To keep the record, set the status to Cancelled instead.</p>
+              <DeleteBooking id={id} invoiceNo={b.invoice_no} name={b.name} paid={Number(b.paid_amount || 0)} after="list" />
+            </Card>
+          ) : null}
         </aside>
       </div>
     </>

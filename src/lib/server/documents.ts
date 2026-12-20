@@ -20,7 +20,10 @@ const DOC_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 /** Private folder, next to the public upload folder (so it is outside the app folder too). Override with PRIVATE_DIR. */
 export function privateRoot() {
-  return path.resolve(process.cwd(), process.env.PRIVATE_DIR || path.join(uploadRoot(), '..', 'private-documents'));
+  const set = process.env.PRIVATE_DIR ? path.resolve(process.cwd(), process.env.PRIVATE_DIR) : '';
+  // A PRIVATE_DIR inside the app folder would be wiped by a redeploy, like uploads were: keep it next to the uploads then.
+  if (set && !(set + path.sep).startsWith(process.cwd() + path.sep)) return set;
+  return path.resolve(uploadRoot(), '..', 'private-documents');
 }
 function privatePath(rel: string) {
   const root = privateRoot();
@@ -106,4 +109,10 @@ export async function deleteDoc(bookingId: number, docId: number, opts: { custom
   await execute('INSERT INTO booking_notes (booking_id, user_id, note) VALUES (?, ?, ?)',
     [bookingId, opts.staff || null, `${opts.staff ? 'Staff' : 'Customer'} removed a document: ${d.label} (${d.original_name})`]).catch(() => {});
   return true;
+}
+
+/** Remove every stored file of a booking (before the booking itself is deleted). */
+export async function deleteAllDocs(bookingId: number) {
+  const rows = await query<{ file_path: string }>('SELECT file_path FROM booking_documents WHERE booking_id = ?', [bookingId]);
+  for (const r of rows) { const full = privatePath(r.file_path); if (full) await unlink(full).catch(() => {}); }
 }

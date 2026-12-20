@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn';
 type Cat = 'domestic' | 'international' | 'offbeat' | undefined;
 
 /** Shared listing for /tours and the three category pages. Filters are plain links (crawlable, no JS needed). */
-export async function ToursListing({ locale, t, category, sort, title, intro, basePath }: { locale: Locale; t: Dict; category: Cat; sort?: string; title: string; intro?: string | null; basePath: string }) {
+export async function ToursListing({ locale, t, category, sort, title, intro, image, basePath }: { locale: Locale; t: Dict; category: Cat; sort?: string; title: string; intro?: string | null; image?: string | null; basePath: string }) {
   const tours = await listTours({ category, sort });
   const tabs: { label: string; href: string; active: boolean }[] = [
     { label: t.allTours, href: '/tours', active: !category },
@@ -24,7 +24,7 @@ export async function ToursListing({ locale, t, category, sort, title, intro, ba
   ];
   return (
     <>
-      <PageHero locale={locale} title={title} intro={intro} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} intro={intro} image={image} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x py-10 md:py-14">
         <div className="flex flex-col gap-4 border-b border-sand-200 pb-5 md:flex-row md:items-center md:justify-between">
           <nav aria-label={t.tours} className="scroll-rail -mx-1 auto-cols-max gap-2 px-1">

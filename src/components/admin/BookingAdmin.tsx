@@ -115,15 +115,15 @@ export function PricingForm({ id, unit, qty, discount, extras, currency, priceCo
   );
 }
 
-export function DetailsForm({ id, b, canEdit }: { id: number; b: Record<string, any>; canEdit: boolean }) {
+export function DetailsForm({ id, b, canEdit, startOpen = false }: { id: number; b: Record<string, any>; canEdit: boolean; startOpen?: boolean }) {
   const { busy, run } = useAct();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   if (!canEdit) return null;
-  if (!open) return <button type="button" className={btn.secondary} onClick={() => setOpen(true)}>Edit guest & trip details</button>;
+  if (!open) return <button type="button" className={btn.secondary} data-testid="edit-details" onClick={() => setOpen(true)}>Edit guest & trip details</button>;
   const fields: [string, string, string?][] = [['name', 'Name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address'], ['item_title', 'Package / item name'], ['destination', 'Destination / location'],
     ['check_in', 'Check-in / travel date', 'date'], ['check_out', 'Check-out / return', 'date'], ['adults', 'Adults', 'number'], ['children', 'Children', 'number'], ['rooms', 'Rooms', 'number']];
   return (
-    <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={async (e) => {
+    <form id="edit" data-testid="details-form" className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={async (e) => {
       e.preventDefault();
       const body = Object.fromEntries(new FormData(e.currentTarget).entries());
       if (await run(`/api/erp/bookings/${id}`, { method: 'PATCH', body }, 'Details saved')) setOpen(false);
@@ -286,5 +286,63 @@ export function ConvertEnquiry({ id }: { id: number }) {
       try { const r = await api(`/api/erp/enquiries/${id}/convert`, { body: {} }); router.push(`/erp/bookings/${r.id}`); }
       catch (e) { toast((e as ApiError).message, 'error'); setBusy(false); }
     }}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}Create booking & invoice</button>
+  );
+}
+
+/** Delete a booking for good. Shown to the master admin only; the server checks the role and the password again. */
+export function DeleteBooking({ id, invoiceNo, name, paid, compact = false, after = 'refresh' }: {
+  id: number; invoiceNo: string; name: string; paid: number; compact?: boolean; after?: 'refresh' | 'list';
+}) {
+  const { api, toast } = useAdmin();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const close = () => { setOpen(false); setPw(''); setErr(''); };
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} data-testid={`delete-booking-${id}`}
+        className={compact ? cn(btn.ghost, 'text-ember-700 hover:bg-ember-50') : cn(btn.secondary, 'border-ember-500/40 text-ember-700 hover:bg-ember-50')}
+        title="Delete booking" aria-label={`Delete booking ${invoiceNo}`}>
+        <Trash2 className="size-4" />{compact ? null : 'Delete booking'}
+      </button>
+      {open ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-ink-900/50 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) close(); }}>
+          <form role="dialog" aria-modal="true" aria-labelledby={`del-${id}`} data-testid="delete-dialog"
+            className="w-full max-w-md rounded-2xl bg-white p-6 text-left shadow-xl"
+            onKeyDown={(e) => { if (e.key === 'Escape' && !busy) close(); }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!pw) { setErr('Enter your password.'); return; }
+              setBusy(true); setErr('');
+              try {
+                await api(`/api/erp/bookings/${id}`, { method: 'DELETE', body: { password: pw } });
+                toast(`Booking ${invoiceNo} deleted`);
+                close();
+                if (after === 'list') router.push('/erp/bookings'); else router.refresh();
+              } catch (x) { setErr((x as Error).message); }
+              finally { setBusy(false); }
+            }}>
+            <h2 id={`del-${id}`} className="text-lg font-bold text-ink-900">Delete booking {invoiceNo}?</h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-700">
+              {name}&apos;s booking, its payments, notes and documents are deleted for good. This cannot be undone.
+              {paid > 0 ? <b className="mt-2 block text-ember-700">This booking has ৳{paid.toLocaleString('en-IN')} paid. Refund or record it elsewhere first if needed.</b> : null}
+            </p>
+            <p className="mt-2 text-xs text-ink-500">To cancel a booking but keep its record, change its status to Cancelled instead.</p>
+            <label className="mt-4 grid gap-1 text-sm font-medium">Your password
+              <input type="password" autoComplete="current-password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} data-testid="delete-password" className={inputCls} />
+            </label>
+            {err ? <p role="alert" className="mt-2 text-sm font-medium text-ember-700">{err}</p> : null}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" className={btn.secondary} onClick={close} disabled={busy}>Keep it</button>
+              <button className={cn(btn.primary, 'bg-ember-700 hover:bg-ember-600')} disabled={busy} data-testid="delete-confirm">
+                {busy ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}Delete for good
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+    </>
   );
 }

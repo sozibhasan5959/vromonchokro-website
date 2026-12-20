@@ -25,7 +25,7 @@ export default async function BackupPage() {
           </div>
         </Card>
         <Card title="Uploaded images" className="lg:col-span-2">
-          <p className="text-sm leading-relaxed text-ink-700">Uploaded files are stored on the server in the folder set by <code className="rounded bg-sand-200 px-1">UPLOAD_DIR</code>, not in the database. Back that folder up as well, for example with hPanel &gt; Files &gt; Backups, or by downloading it as a zip from File Manager. Hostinger&apos;s automatic daily/weekly backups also cover both, depending on your plan.</p>
+          <p className="text-sm leading-relaxed text-ink-700">Uploaded files are stored on the server in the folder shown under SEO &gt; Go-live checklist (outside the app folder, so deploys keep them), not in the database. Back that folder up as well, for example with hPanel &gt; Files &gt; Backups, or by downloading it as a zip from File Manager. Hostinger&apos;s automatic daily/weekly backups also cover both, depending on your plan.</p>
         </Card>
       </div>
     </>

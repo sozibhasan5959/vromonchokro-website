@@ -1,3 +1,4 @@
+import os from 'node:os';
 import fs from 'node:fs';
 import type { RowDataPacket } from 'mysql2';
 import path from 'node:path';
@@ -26,7 +27,9 @@ export default async function globalTeardown() {
   await conn.execute("DELETE FROM tasks WHERE title LIKE 'E2E %'").catch(() => {});
   await conn.execute('DELETE st FROM staff_status st JOIN users u ON u.id = st.user_id WHERE u.email IN (?, ?)', [E2E_EMAIL, E2E_EDITOR]).catch(() => {});
   const [av] = await conn.query<RowDataPacket[]>('SELECT avatar FROM users WHERE email IN (?, ?) AND avatar LIKE ?', [E2E_EMAIL, E2E_EDITOR, '/uploads/avatars/%']).catch(() => [[] as RowDataPacket[]] as const);
-  for (const r of av || []) { try { fs.unlinkSync(path.join(path.resolve(process.cwd(), process.env.UPLOAD_DIR || './storage/uploads'), String(r.avatar).slice('/uploads/'.length))); } catch { /* already gone */ } }
+  // Same folders the app may use: the configured one, or ~/vromonchokro-data/uploads when that is inside the app.
+  const dirs = [path.resolve(process.cwd(), process.env.UPLOAD_DIR || './storage/uploads'), path.join(os.homedir(), 'vromonchokro-data', 'uploads')];
+  for (const r of av || []) for (const d of dirs) { try { fs.unlinkSync(path.join(d, String(r.avatar).slice('/uploads/'.length))); } catch { /* already gone */ } }
   await conn.execute('UPDATE users SET avatar = NULL, job_title = NULL WHERE email IN (?, ?)', [E2E_EMAIL, E2E_EDITOR]).catch(() => {});
   // Round 5 (migration 010): test rooms (their blocks go with them) and mock sheet sources.
   await conn.execute("DELETE FROM property_rooms WHERE name_en LIKE 'E2E %'").catch(() => {});

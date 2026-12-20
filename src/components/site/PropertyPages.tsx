@@ -22,7 +22,7 @@ export async function PropertyListing({ type, locale, t }: { type: Type; locale:
   const title = pick(seo, 'title', locale) || (type === 'houseboat' ? t.houseboats : t.resorts);
   return (
     <>
-      <PageHero locale={locale} title={title} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} intro={pick(seo, 'description', locale)} image={seo?.og_image} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x py-12 md:py-16">
         <div className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">{items.map((p) => <PropertyCard key={p.id} p={p} locale={locale} t={t} />)}</div>
       </div>

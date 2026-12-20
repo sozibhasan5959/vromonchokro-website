@@ -45,6 +45,8 @@ export const can = {
   managePaymentSettings: (r: Role) => r === 'super_admin' || r === 'admin',
   manageSettings: (r: Role) => r === 'super_admin' || r === 'admin',
   manageUsers: (r: Role) => r === 'super_admin',
+  /** Delete a booking for good: the master admin only, after re-entering the password. */
+  deleteBookings: (r: Role) => r === 'super_admin',
   backup: (r: Role) => r === 'super_admin' || r === 'admin',
   viewLogs: (r: Role) => r === 'super_admin' || r === 'admin',
   /** Head team: give tasks to anyone, see everyone's tasks and GPS location. */
@@ -52,6 +54,22 @@ export const can = {
   /** Every signed-in staff member: own tasks, own status, the team board. */
   team: (_r: Role) => true,
 };
+
+const recheckFails = new Map<number, number[]>();
+/**
+ * Re-enter your own password before a dangerous action (for example deleting a booking).
+ * Five wrong tries in 15 minutes blocks it for that account.
+ */
+export async function confirmPassword(userId: number, password: string): Promise<'ok' | 'wrong' | 'blocked'> {
+  const now = Date.now();
+  const recent = (recheckFails.get(userId) || []).filter((t) => now - t < 15 * 60_000);
+  if (recent.length >= MAX_FAILED) return 'blocked';
+  const row = await queryOne<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = ? AND is_active = 1', [userId]);
+  const valid = await bcrypt.compare(String(password || ''), row?.password_hash || DUMMY_HASH);
+  if (valid) { recheckFails.delete(userId); return 'ok'; }
+  recheckFails.set(userId, [...recent, now]);
+  return 'wrong';
+}
 
 export async function login(emailRaw: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const email = emailRaw.trim().toLowerCase();

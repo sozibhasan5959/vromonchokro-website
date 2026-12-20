@@ -10,7 +10,7 @@ export const metadata = { title: 'Contact messages' };
 export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ page?: string; unread?: string }> }) {
   const me = await requireUser(can.manageEnquiries);
   const sp = await searchParams;
-  const page = Math.max(1, Number(sp.page) || 1);
+  const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const where = sp.unread ? 'WHERE is_read = 0' : '';
   const [{ n }] = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM contact_messages ${where}`);
   const rows = await query<Record<string, any>>(`SELECT * FROM contact_messages ${where} ORDER BY id DESC LIMIT 20 OFFSET ${(page - 1) * 20}`);

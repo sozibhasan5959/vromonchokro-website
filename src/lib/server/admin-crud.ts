@@ -32,7 +32,7 @@ export async function listRows(r: Resource, opts: { q?: string; page?: number; f
     if (v && f.options.some((o) => o.value === v)) { where.push(`${id(f.col)} = ?`); params.push(v); }
   }
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
-  const page = Math.max(1, opts.page || 1);
+  const page = Math.max(1, Math.floor(Number(opts.page)) || 1);
   const [{ n }] = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM ${id(r.table)} ${w}`, params);
   const rows = await query<Row>(`SELECT * FROM ${id(r.table)} ${w} ORDER BY ${r.orderBy} LIMIT ${PAGE} OFFSET ${(page - 1) * PAGE}`, params);
   return { rows, total: Number(n), page, pages: Math.max(1, Math.ceil(Number(n) / PAGE)) };

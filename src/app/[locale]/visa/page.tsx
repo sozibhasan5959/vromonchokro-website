@@ -19,7 +19,7 @@ export default async function VisaPage({ params }: Props) {
   const b = settings.business || {};
   return (
     <>
-      <PageHero locale={locale} title={title} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} image={seo?.og_image} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x grid gap-12 py-12 md:py-16 lg:grid-cols-[1fr_20rem]">
         <ul className="grid gap-x-10 md:grid-cols-2">{visas.map((v) => <VisaRow key={v.id} v={v} locale={locale} t={t} />)}</ul>
         <aside className="h-fit rounded-[var(--radius-card)] bg-forest-50 p-6">

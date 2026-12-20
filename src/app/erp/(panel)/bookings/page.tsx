@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { Download, Eye, Plus, Printer } from 'lucide-react';
+import { Download, Eye, Pencil, Plus, Printer } from 'lucide-react';
+import { DeleteBooking } from '@/components/admin/BookingAdmin';
 import { query } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
 import { BOOKING_STATUSES, PAYMENT_STATUSES, listBookings, staffList } from '@/lib/server/bookings';
@@ -74,16 +75,18 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
             <tbody>
               {data.rows.map((b) => (
                 <tr key={b.id} className={`border-t border-ink-100 hover:bg-sand-100/40 ${b.status === 'pending' ? 'font-medium' : ''}`}>
-                  <td className="px-4 py-3"><Link href={`/erp/bookings/${b.id}`} className="font-mono font-semibold text-forest-800 hover:underline">{b.invoice_no}</Link><div className="text-xs text-ink-500">{fmtDate(b.created_at, true)} · {b.source}</div></td>
+                  <td className="px-4 py-3"><Link href={`/erp/bookings/${b.id}`} className="font-mono font-semibold text-forest-800 hover:underline">{b.invoice_no}</Link><div className="text-xs text-ink-500">{fmtDate(b.created_at, true)} · {b.source === 'ai_assistant' ? 'AI chat' : b.source}</div></td>
                   <td className="px-3 py-3">{b.name}<div className="text-xs text-ink-500">{b.phone}</div></td>
                   <td className="max-w-[240px] px-3 py-3"><span className="line-clamp-2">{b.item_title || b.destination}</span><div className="text-xs capitalize text-ink-500">{b.item_type} · {b.adults}+{b.children}</div></td>
                   <td className="whitespace-nowrap px-3 py-3">{b.check_in || '–'}{b.check_out ? <div className="text-xs text-ink-500">→ {b.check_out}</div> : null}</td>
                   <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{Number(b.total) ? tk(b.total) : '–'}<div className="text-xs text-ember-700">{Number(b.total) - Number(b.paid_amount) > 0 ? `due ${tk(Number(b.total) - Number(b.paid_amount))}` : ''}</div></td>
-                  <td className="px-3 py-3 text-xs text-ink-700">{b.assignee || b.receiver || '–'}</td>
+                  <td className="px-3 py-3 text-xs text-ink-700">{b.assignee || b.receiver || (b.source === 'ai_assistant' ? <span className="rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-800">AI assistant</span> : '–')}</td>
                   <td className="px-4 py-3"><div className="flex flex-wrap gap-1">{Number(b.awaiting_payment) ? <Badge value="not paid yet" /> : <Badge value={b.status} />}<PayStatusButton bookingId={Number(b.id)} invoiceNo={b.invoice_no} status={b.payment_status} total={Number(b.total)} paid={Number(b.paid_amount)} payments={paysOf(Number(b.id))} />{Number(b.pending_payments) ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{b.pending_payments} to verify</span> : null}{b.sheet_status === 'conflict' ? <span className="rounded-full bg-ember-600 px-2 py-0.5 text-xs font-semibold text-white">Room conflict</span> : b.sheet_status === 'failed' ? <span className="rounded-full bg-ember-50 px-2 py-0.5 text-xs font-semibold text-ember-700">Sheet write failed</span> : null}</div></td>
                   <td className="whitespace-nowrap px-3 py-3"><div className="flex gap-1">
-                    <Link href={`/erp/bookings/${b.id}`} className={btn.ghost} title="View and edit" aria-label={`View and edit ${b.invoice_no}`}><Eye className="size-4" /></Link>
+                    <Link href={`/erp/bookings/${b.id}`} className={btn.ghost} title="View" aria-label={`View ${b.invoice_no}`}><Eye className="size-4" /></Link>
+                    {can.editBookings(me.role) ? <Link href={`/erp/bookings/${b.id}?edit=1#edit`} className={btn.ghost} title="Edit" aria-label={`Edit ${b.invoice_no}`} data-testid={`edit-booking-${b.id}`}><Pencil className="size-4" /></Link> : null}
                     <Link href={`/erp/bookings/${b.id}/invoice`} className={btn.ghost} title="Invoice (print / PDF)" aria-label={`Invoice ${b.invoice_no}`}><Printer className="size-4" /></Link>
+                    {can.deleteBookings(me.role) ? <DeleteBooking id={Number(b.id)} invoiceNo={b.invoice_no} name={b.name} paid={Number(b.paid_amount || 0)} compact /> : null}
                   </div></td>
                 </tr>
               ))}

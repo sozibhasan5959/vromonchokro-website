@@ -27,7 +27,7 @@ export default async function ContactPage({ params }: Props) {
   ];
   return (
     <>
-      <PageHero locale={locale} title={title} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} image={seo?.og_image} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x grid gap-12 py-12 md:py-16 lg:grid-cols-[0.9fr_1.1fr]">
         <div>
           <ul className="divide-y divide-sand-200 border-y border-sand-200">

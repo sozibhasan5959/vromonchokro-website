@@ -20,7 +20,7 @@ const BASE = `
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<SP> }) {
   await requireUser(can.manageBookings);
   const sp = await searchParams;
-  const page = Math.max(1, Number(sp.page) || 1);
+  const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const q = (sp.q || '').trim().slice(0, 80);
   const sort = sp.sort === 'spent' ? 'spent DESC' : sp.sort === 'bookings' ? 'bookings DESC, last_at DESC' : 'last_at DESC';
   const where = q ? 'HAVING name LIKE ? OR phone LIKE ? OR email LIKE ? OR k LIKE ?' : '';

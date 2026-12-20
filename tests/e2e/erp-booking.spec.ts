@@ -104,7 +104,7 @@ test.describe.serial('ERP: booking taken by phone or at the office', () => {
     const ctx = await browser.newContext({ storageState: STATE });
     const page = await ctx.newPage();
     await page.goto('/erp/bookings?q=E2E Walkin');
-    await expect(page.getByRole('link', { name: /View and edit VC-/ }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /^View VC-/ }).first()).toBeVisible();
     await page.getByRole('link', { name: /Invoice VC-/ }).first().click();
     await expect(page.locator('.inv-sheet').first()).toBeVisible();
     await ctx.close();

@@ -23,7 +23,7 @@ export default async function BlogPage({ params, searchParams }: Props) {
   const title = pick(seo, 'title', locale) || t.blog;
   return (
     <>
-      <PageHero locale={locale} title={title} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} image={seo?.og_image} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x py-10 md:py-14">
         <nav className="scroll-rail auto-cols-max gap-2" aria-label={t.blog}>
           {[{ slug: undefined, name_bn: t.filterAll, name_en: t.filterAll }, ...cats].map((c) => (

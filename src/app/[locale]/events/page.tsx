@@ -29,7 +29,7 @@ export default async function EventsPage({ params, searchParams }: Props) {
   ];
   return (
     <>
-      <PageHero locale={locale} title={title} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} image={seo?.og_image} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x py-10 md:py-14">
         <nav className="flex gap-2" aria-label={t.events}>
           {tabs.map((tab) => (

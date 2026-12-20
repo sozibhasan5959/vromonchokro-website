@@ -1,4 +1,4 @@
-import path from 'node:path';
+import { uploadRoot, uploadsPersistent } from '@/lib/server/uploads';
 import Link from 'next/link';
 import { query, queryOne } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
@@ -41,8 +41,8 @@ export default async function SeoPage() {
     ).catch(() => null);
     return { ...c, en: Number(r?.en || 0), desc: Number(r?.desc || 0) };
   }));
-  const uploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR || './storage/uploads');
-  const uploadInside = uploadDir.startsWith(process.cwd() + path.sep);
+  const uploadDir = uploadRoot();
+  const uploadInside = !uploadsPersistent();
 
   const items: Item[] = [
     { label: 'Site address (SITE_URL)', status: envSite.startsWith('https://') ? 'ok' : 'todo', detail: envSite ? `SITE_URL = ${envSite}. Canonical links, sitemap and social previews use ${origin}.` : `SITE_URL environment variable is not set; using ${origin}. Set it in Hostinger to the final https address when the domain is connected.` },
@@ -56,7 +56,7 @@ export default async function SeoPage() {
     { label: 'Payment encryption key', status: encryptionReady() ? 'ok' : 'warn', detail: encryptionReady() ? 'PAYMENT_ENCRYPTION_KEY is set.' : 'Needed only for SSLCommerz or EPS. Add PAYMENT_ENCRYPTION_KEY (32+ random characters) in Hostinger.' },
     { label: 'Owner PIN', status: 'ok', detail: process.env.ERP_OWNER_PIN ? 'The owner signs in with the PIN in the ERP_OWNER_PIN environment variable. Change that variable on Hostinger to change it.' : 'No owner PIN in the environment (ERP_OWNER_PIN). PINs saved in the ERP still work.' },
     { label: 'Setup token removed', status: process.env.ADMIN_SETUP_TOKEN ? 'warn' : 'ok', detail: process.env.ADMIN_SETUP_TOKEN ? 'ADMIN_SETUP_TOKEN is still set. Delete it from Hostinger environment variables (first-run setup is already done).' : 'First-run setup is closed.' },
-    { label: 'Uploads stored safely', status: uploadInside ? 'warn' : 'ok', detail: uploadInside ? `Uploads are in ${uploadDir}, inside the app folder. A redeploy can delete them. Set UPLOAD_DIR to a folder outside the app (for example /home/<user>/vc-uploads).` : `Uploads are in ${uploadDir}.` },
+    { label: 'Uploads stored safely', status: uploadInside ? 'warn' : 'ok', detail: uploadInside ? `Uploads are in ${uploadDir}, inside the app folder. A redeploy can delete them. Set UPLOAD_DIR to a folder outside the app (for example /home/<user>/vc-uploads).` : `Uploads are in ${uploadDir}, outside the app folder, so a redeploy keeps them.` },
     { label: 'Staff can sign in with PIN', status: Number(pins?.n || 0) > 0 ? 'ok' : 'warn', detail: `${pins?.n ?? 0} active staff member(s) have a PIN.`, href: '/erp/users' },
   ];
   const done = items.filter((i) => i.status === 'ok').length;

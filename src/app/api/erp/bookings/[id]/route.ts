@@ -1,7 +1,7 @@
 import { cleanExtras, parseExtras, type Extra } from '@/lib/server/bookings';
 import { execute } from '@/lib/db';
 import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
-import { can, logActivity } from '@/lib/server/auth';
+import { can, confirmPassword, logActivity } from '@/lib/server/auth';
 import { parseId, readJson } from '@/lib/server/admin-resource';
 import { BOOKING_STATUSES, addBookingNote, getBooking, recalcBooking } from '@/lib/server/bookings';
 import { dateOrNull, money, staffId } from '@/lib/server/booking-admin';
@@ -83,6 +83,35 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
     }
     for (const n of notes) await addBookingNote(id, user.id, n);
     await logActivity(user.id, 'update', 'booking', String(id), Object.keys(b));
+    return json({ ok: true });
+  });
+}
+
+/**
+ * Delete a booking for good, with its payments, notes, documents and room holds.
+ * Only the master admin (super admin) can, and only after re-entering their password.
+ */
+export function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return handle(async () => {
+    const user = await adminGuard(req, can.deleteBookings);
+    const id = parseId((await params).id);
+    const b = await readJson(req).catch(() => ({} as Record<string, unknown>));
+    const check = await confirmPassword(user.id, String(b.password || ''));
+    if (check === 'blocked') throw new HttpError(429, 'Too many wrong passwords. Try again in 15 minutes.');
+    if (check === 'wrong') throw new HttpError(403, 'Wrong password. The booking was not deleted.');
+    const old = await getBooking(id);
+    if (!old) throw new HttpError(404, 'Not found');
+    if (old.room_id) {
+      // Frees the room and clears its marks in the Google Sheet, as a cancellation would.
+      const { releaseStay } = await import('@/lib/server/availability');
+      await releaseStay(id).catch((e) => console.error('[booking delete] release', e));
+    }
+    const { deleteAllDocs } = await import('@/lib/server/documents');
+    await deleteAllDocs(id);
+    await execute('DELETE FROM bookings WHERE id = ?', [id]);
+    await logActivity(user.id, 'delete', 'booking', String(id), {
+      invoice_no: old.invoice_no, name: old.name, phone: old.phone, item: old.item_title, total: old.total, paid: old.paid_amount, status: old.status,
+    });
     return json({ ok: true });
   });
 }

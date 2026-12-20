@@ -351,13 +351,13 @@ export const RESOURCES: Resource[] = [
     ],
   },
   {
-    key: 'page-seo', table: 'page_seo', label: 'Page SEO', singular: 'Page SEO', orderBy: 'page_key', perm: 'manageSettings', canCreate: true,
-    list: [{ col: 'page_key', label: 'Page' }, { col: 'title_bn', label: 'Title' }, { col: 'updated_at', label: 'Updated', kind: 'date' }],
+    key: 'page-seo', table: 'page_seo', label: 'Page banners & SEO', singular: 'Page banner & SEO', orderBy: 'page_key', perm: 'manageSettings', canCreate: true,
+    list: [{ col: 'og_image', label: '', kind: 'image' }, { col: 'page_key', label: 'Page' }, { col: 'title_bn', label: 'Title' }, { col: 'updated_at', label: 'Updated', kind: 'date' }],
     fields: [
       { name: 'page_key', label: 'Page key', type: 'slug', required: true, help: 'home, tours, events, visa, resorts, houseboats, blog, about, contact, faq ...' },
       { name: 'title', label: 'SEO title', type: 'text', i18n: true, max: 255 },
       { name: 'description', label: 'Meta description', type: 'textarea', i18n: true, max: 500 },
-      { name: 'og_image', label: 'Social share image', type: 'image' },
+      { name: 'og_image', label: 'Banner image (top of the page) and social share image', type: 'image', help: 'Shown behind the page title on listing pages (tours, resorts, houseboats, visa, events, blog, offers, gallery, contact, FAQ ...) and when the page is shared.' },
     ],
   },
   {

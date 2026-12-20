@@ -3,8 +3,10 @@ import { query } from '@/lib/db';
 import { getSettings } from '@/lib/repos/content';
 import { assistantSettings } from '@/lib/server/assistant';
 import { encryptionReady } from '@/lib/server/secret-box';
+import Link from 'next/link';
 import { AssistantSettingsForm, KnowledgeManager, ProviderManager, type KnowledgeRow, type ProviderRow } from '@/components/admin/AssistantAdmin';
-import { Card, PageTitle, fmtDate } from '@/components/admin/ui';
+import { ExampleManager, Playground, type ExampleRow } from '@/components/admin/AssistantChatsAdmin';
+import { Card, PageTitle, btn } from '@/components/admin/ui';
 
 export const metadata = { title: 'AI assistant' };
 export const dynamic = 'force-dynamic';
@@ -12,18 +14,18 @@ export const dynamic = 'force-dynamic';
 export default async function AssistantPage() {
   await requireUser(can.manageSettings);
   const today = new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
-  const [settings, providers, knowledge, chats] = await Promise.all([
+  const [settings, providers, knowledge, examples, [stats]] = await Promise.all([
     getSettings(),
     query<ProviderRow & { used_day: string | null }>(
       `SELECT id, label, base_url, model, priority, daily_limit, is_enabled, used_today, DATE_FORMAT(used_day, '%Y-%m-%d') AS used_day, ok_count, fail_count,
               IF(cooldown_until > NOW(), DATE_FORMAT(cooldown_until, '%Y-%m-%d %H:%i'), NULL) AS resting, last_error,
               DATE_FORMAT(last_error_at, '%Y-%m-%d %H:%i') AS last_error_at, DATE_FORMAT(last_ok_at, '%Y-%m-%d %H:%i') AS last_ok_at
          FROM ai_providers ORDER BY priority, id`),
-    query<KnowledgeRow>('SELECT id, title, content, is_active, sort_order FROM ai_knowledge ORDER BY sort_order, id'),
-    query<{ id: number; locale: string; page: string | null; messages: number; updated_at: string }>('SELECT id, locale, page, messages, updated_at FROM ai_chats ORDER BY updated_at DESC LIMIT 30'),
+    query<KnowledgeRow>('SELECT id, title, content, is_active, sort_order, category FROM ai_knowledge ORDER BY sort_order, id'),
+    query<ExampleRow>('SELECT id, question, answer, is_active FROM ai_examples ORDER BY id DESC'),
+    query<{ chats: number; human: number; bookings: number }>(`SELECT (SELECT COUNT(*) FROM ai_chats WHERE created_at > NOW() - INTERVAL 7 DAY) AS chats,
+      (SELECT COUNT(*) FROM ai_chats WHERE needs_human = 1) AS human, (SELECT COUNT(*) FROM ai_chats WHERE booking_id IS NOT NULL AND created_at > NOW() - INTERVAL 30 DAY) AS bookings`),
   ]);
-  const msgs = chats.length ? await query<{ chat_id: number; role: string; content: string; provider: string | null }>(
-    `SELECT chat_id, role, content, provider FROM ai_messages WHERE chat_id IN (${chats.map(() => '?').join(',')}) ORDER BY id`, chats.map((c) => c.id)) : [];
   const cfg = assistantSettings((settings as Record<string, unknown> as { assistant?: Record<string, unknown> }).assistant);
   const ready = providers.some((p) => p.is_enabled);
 
@@ -37,26 +39,22 @@ export default async function AssistantPage() {
           <p className="mb-4 text-sm text-ink-700">Add 4-5 API keys from free providers. Each question goes to the first provider in the order that is ready. If it hits its limit, the key is wrong or it does not answer, it rests and the next one answers, so guests are not left waiting. If every provider fails, the guest is asked to call or WhatsApp.</p>
           <ProviderManager rows={providers.map((p) => ({ ...p, used_today: p.used_day === today ? p.used_today : 0 }))} />
         </Card>
-        <Card title="What the assistant knows (training notes)">
-          <p className="mb-4 text-sm text-ink-700">Published packages, resorts, houseboats, rooms, events, visas, destinations, offers, FAQ and contact details are read from the website automatically. Add anything else here: payment and cancellation rules, pickup points, what is included, how to reach you.</p>
+        <Card title="Test the assistant">
+          <p className="mb-4 text-sm text-ink-700">Chat with it here as a guest would, using the training below. Nothing is saved and no booking is made; the commands it would run (booking, payment, hand-over) are shown under each answer.</p>
+          <Playground providers={providers.filter((p) => p.is_enabled).map((p) => ({ id: p.id, label: p.label }))} />
+        </Card>
+        <Card title="Training notes (what it knows and how it works)">
+          <p className="mb-4 text-sm text-ink-700">Published packages, resorts, houseboats, rooms, events, visas, destinations, offers, FAQ, payment numbers and contact details are read from the website automatically. Add anything else here. <b>Rules</b> are always followed, <b>How to talk</b> sets the tone, <b>Taking bookings</b> sets the booking steps, <b>Facts</b> are policies and information (cancellation, pickup points, what is included).</p>
           <KnowledgeManager rows={knowledge} />
         </Card>
-        <Card title="Settings"><AssistantSettingsForm cfg={cfg} /></Card>
-        <Card title="Recent conversations">
-          {chats.length ? (
-            <div className="space-y-2" data-testid="ai-chats">
-              {chats.map((c) => (
-                <details key={c.id} className="rounded-lg border border-ink-100 px-3 py-2">
-                  <summary className="cursor-pointer text-sm"><b>#{c.id}</b> · {fmtDate(c.updated_at, true)} · {c.locale} · {c.messages} messages{c.page ? <span className="text-ink-500"> · {c.page}</span> : null}</summary>
-                  <div className="mt-2 space-y-1.5 text-sm">
-                    {msgs.filter((m) => m.chat_id === c.id).map((m, i) => (
-                      <p key={i} className={m.role === 'user' ? 'font-semibold text-ink-900' : 'whitespace-pre-line text-ink-700'}>{m.role === 'user' ? 'Guest: ' : `AI${m.provider ? ` (${m.provider})` : ''}: `}{m.content}</p>
-                    ))}
-                  </div>
-                </details>
-              ))}
-            </div>
-          ) : <p className="text-sm text-ink-500">No conversations yet.</p>}
+        <Card title="Model answers">
+          <p className="mb-4 text-sm text-ink-700">Write how a question should be answered. The assistant follows the closest model answers. Fastest way: open a chat under AI chats and press “Teach a better answer” under a weak answer.</p>
+          <ExampleManager rows={examples} />
+        </Card>
+        <Card title="Settings, bookings and abuse protection"><AssistantSettingsForm cfg={cfg} /></Card>
+        <Card title="Conversations">
+          <p className="text-sm text-ink-700">Last 7 days: <b>{stats.chats}</b> chats · last 30 days: <b>{stats.bookings}</b> bookings taken by the assistant · <b>{stats.human}</b> waiting for a person.</p>
+          <Link href="/erp/assistant/chats" className={`${btn.secondary} mt-3`}>Open AI chats</Link>
         </Card>
       </div>
     </>

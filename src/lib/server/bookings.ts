@@ -234,6 +234,7 @@ export function bookingWhere(f: BookingFilter) {
 }
 
 export async function listBookings(f: BookingFilter, page: number) {
+  page = Math.max(1, Math.floor(page) || 1);
   const w = bookingWhere(f);
   const [{ n }] = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM bookings b ${w.sql}`, w.params);
   const rows = await query<Booking>(

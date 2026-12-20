@@ -33,7 +33,7 @@ Set these in hPanel > Node.js app > Environment variables (or in a `.env` file o
 | `DB_POOL_SIZE` | `8` | Keep at or below your plan's connection limit. |
 | `SITE_URL` | `https://vromonchokro.com` | No trailing slash. Used for canonical URLs, sitemap and the CSRF origin check. Use the staging URL while staging. |
 | `ADMIN_SETUP_TOKEN` | *(48 random hex chars)* | Only for the first admin account. Remove after setup. |
-| `UPLOAD_DIR` | `/home/<user>/vromonchokro-uploads` | Absolute path outside the app folder so redeploys never delete uploads. |
+| `UPLOAD_DIR` | `/home/<user>/vromonchokro-uploads` | Optional. Absolute path outside the app folder so redeploys never delete uploads. When unset (or set inside the app folder), the app uses `~/vromonchokro-data/uploads` automatically. |
 | `PRIVATE_DIR` | `/home/<user>/vromonchokro-private` | Optional. Customer documents (passport copies etc.) are stored here, never under `/uploads`, and only logged-in staff can open them. Default: a `private-documents` folder next to `UPLOAD_DIR`. Keep it outside the app folder and outside `public_html`. |
 | `UPLOAD_MAX_MB` | `25` | Largest photo upload in MB (photos are converted to WebP). Videos use Settings > Media. |
 | `NODE_ENV` | `production` | Usually set by Hostinger. Enables secure cookies and HSTS. |
@@ -113,5 +113,5 @@ Push to the deployment branch (or upload the new build), then restart the app. M
 | 500 on every page | DB variables wrong or database not migrated. Check the app log in hPanel. |
 | Admin login loops back to login | `NODE_ENV=production` requires HTTPS for the session cookie. Enable SSL for the domain. |
 | "Security check failed" on admin saves | `SITE_URL` does not match the domain in the browser. |
-| Uploads vanish after redeploy | `UPLOAD_DIR` points inside the app folder. Move it outside. |
+| Uploads vanish after redeploy | Older versions kept uploads inside the app folder. Since this version they go to `~/vromonchokro-data/uploads` (see SEO & go-live → Uploads stored safely). Re-upload anything uploaded before. |
 | "Too many connections" | Lower `DB_POOL_SIZE`. |

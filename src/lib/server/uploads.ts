@@ -1,9 +1,40 @@
 import 'server-only';
+import { accessSync, constants, mkdirSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
-/** Upload root on disk. Must be outside the build output so files survive redeploys. */
-export function uploadRoot() {
+function inside(dir: string, parent: string) {
+  return dir === parent || dir.startsWith(parent + path.sep);
+}
+function writable(dir: string) {
+  try { mkdirSync(dir, { recursive: true }); accessSync(dir, constants.W_OK); return true; } catch { return false; }
+}
+
+/** Where uploads were kept before: inside the app folder (./storage/uploads) unless UPLOAD_DIR says otherwise. */
+export function configuredUploadDir() {
   return path.resolve(process.cwd(), process.env.UPLOAD_DIR || './storage/uploads');
+}
+
+let root: string | null = null;
+/**
+ * Upload root on disk. It must be outside the app folder: Hostinger replaces the app folder on every
+ * deploy, which deleted everything uploaded since the last one. When UPLOAD_DIR is unset (or points
+ * inside the app), files go to ~/vromonchokro-data/uploads instead, which deploys never touch.
+ */
+export function uploadRoot() {
+  if (root) return root;
+  const app = process.cwd();
+  const wanted = configuredUploadDir();
+  if (!inside(wanted, app)) return (root = wanted);
+  const home = os.homedir();
+  const alt = home ? path.join(home, 'vromonchokro-data', 'uploads') : '';
+  if (alt && !inside(alt, app) && writable(alt)) return (root = alt);
+  return (root = wanted);
+}
+
+/** True when uploads live outside the app folder, so a redeploy keeps them. */
+export function uploadsPersistent() {
+  return !inside(uploadRoot(), process.cwd());
 }
 
 /** Resolve a relative upload path, refusing anything that escapes the upload root. */

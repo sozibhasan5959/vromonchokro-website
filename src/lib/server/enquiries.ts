@@ -20,6 +20,7 @@ export function enquiryWhere(f: EnqFilter) {
 }
 
 export async function listEnquiries(f: EnqFilter, page: number) {
+  page = Math.max(1, Math.floor(page) || 1);
   const w = enquiryWhere(f);
   const [{ n }] = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM enquiries e ${w.sql}`, w.params);
   const rows = await query<Record<string, any>>(

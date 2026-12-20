@@ -163,7 +163,7 @@ test.describe.serial('AI assistant with automatic provider switching', () => {
     await erpPage.getByRole('button', { name: 'Save note' }).click();
     await expect(erpPage.getByTestId('ai-knowledge')).toContainText('E2E Pickup point');
     await expect(erpPage.getByTestId('ai-resting').first()).toContainText('Resting until');
-    await expect(erpPage.getByTestId('ai-chats')).toContainText('messages');
+    await expect(erpPage.getByRole('link', { name: 'Open AI chats' })).toBeVisible();
 
     await page.goto('/bn');
     await page.getByTestId('ai-open').click();

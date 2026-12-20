@@ -84,7 +84,7 @@ export async function applyRoomsTab(propertyId: number, tabs: SheetTab[]): Promi
     const name = get(r, 'name');
     if (!name) continue;
     const nameEn = get(r, 'name_en');
-    let room = existing.find((x) => [x.name_bn, x.name_en || '', ...(x.sheet_label || '').split(',')].some((n) => n && (key(n) === key(name) || (nameEn && key(n) === key(nameEn)))));
+    const room = existing.find((x) => [x.name_bn, x.name_en || '', ...(x.sheet_label || '').split(',')].some((n) => n && (key(n) === key(name) || (nameEn && key(n) === key(nameEn)))));
     const set: Record<string, string | number> = {};
     const units = num(get(r, 'units')); if (units) set.units = Math.min(500, Math.round(units));
     const price = num(get(r, 'price')); if (price) set.price_per_night = price;

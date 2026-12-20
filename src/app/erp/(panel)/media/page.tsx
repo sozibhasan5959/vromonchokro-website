@@ -8,7 +8,7 @@ export const metadata = { title: 'Media library' };
 export default async function MediaPage({ searchParams }: { searchParams: Promise<{ page?: string; q?: string }> }) {
   await requireUser(can.manageContent);
   const sp = await searchParams;
-  const page = Math.max(1, Number(sp.page) || 1);
+  const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const q = (sp.q || '').slice(0, 100);
   const where = q ? 'WHERE original_name LIKE ? OR alt_bn LIKE ? OR alt_en LIKE ? OR folder LIKE ?' : '';
   const params = q ? Array(4).fill(`%${q}%`) : [];

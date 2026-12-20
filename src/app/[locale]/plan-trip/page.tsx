@@ -25,7 +25,7 @@ export default async function PlanTripPage({ params, searchParams }: Props) {
   const airMsg = air ? (locale === 'bn' ? `এয়ার টিকেটের দাম জানতে চাই${route ? `: ${route}` : ''}।` : `Air ticket fare request${route ? `: ${route}` : ''}.`) : undefined;
   return (
     <>
-      <PageHero locale={locale} title={title} intro={t.customTripText} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} image={seo?.og_image} intro={t.customTripText} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x max-w-3xl py-12 md:py-16">
         <div className="rounded-[var(--radius-card)] bg-white p-6 shadow-[var(--shadow-lift)] md:p-10">
           <EnquiryForm idPrefix="plan" locale={locale} t={t} kind="custom" whatsapp={settings.business?.whatsapp} showDestination

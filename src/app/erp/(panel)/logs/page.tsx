@@ -7,7 +7,7 @@ export const metadata = { title: 'Activity log' };
 export default async function LogsPage({ searchParams }: { searchParams: Promise<{ page?: string; user?: string; entity?: string }> }) {
   await requireUser(can.viewLogs);
   const sp = await searchParams;
-  const page = Math.max(1, Number(sp.page) || 1);
+  const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const where: string[] = []; const params: (string | number)[] = [];
   if (/^\d+$/.test(sp.user || '')) { where.push('l.user_id = ?'); params.push(Number(sp.user)); }
   if (sp.entity) { where.push('l.entity = ?'); params.push(sp.entity.slice(0, 50)); }

@@ -16,5 +16,5 @@ export default async function Page({ params, searchParams }: Props) {
   const { locale, t } = await ctx(params);
   const sp = await searchParams;
   const seo = await getPageSeo('offbeat-tours');
-  return <ToursListing locale={locale} t={t} category={'offbeat'} sort={firstParam(sp.sort)} title={pick(seo, 'title', locale) || t.tours} intro={pick(seo, 'description', locale)} basePath="/offbeat-tours" />;
+  return <ToursListing locale={locale} t={t} category={'offbeat'} sort={firstParam(sp.sort)} title={pick(seo, 'title', locale) || t.tours} intro={pick(seo, 'description', locale)} image={seo?.og_image} basePath="/offbeat-tours" />;
 }

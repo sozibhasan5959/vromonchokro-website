@@ -202,7 +202,9 @@ export function ProfileForm({ value }: { value: { job_title: string | null; phon
 export function Avatar({ src, name, size = 'md' }: { src?: string | null; name: string; size?: 'sm' | 'md' | 'lg' }) {
   const cls = size === 'lg' ? 'size-24 text-2xl' : size === 'sm' ? 'size-8 text-xs' : 'size-12 text-base';
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  return src
-    ? <img src={src} alt="" className={cn('shrink-0 rounded-full object-cover ring-2 ring-white', cls)} />
+  const [broken, setBroken] = useState<string | null>(null);
+  // A photo whose file is missing (for example lost in an old redeploy) falls back to the initials.
+  return src && broken !== src
+    ? <img src={src} alt="" onError={() => setBroken(src)} className={cn('shrink-0 rounded-full object-cover ring-2 ring-white', cls)} />
     : <span aria-hidden className={cn('grid shrink-0 place-items-center rounded-full bg-forest-100 font-bold text-forest-800 ring-2 ring-white', cls)}>{initials || '?'}</span>;
 }

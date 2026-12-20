@@ -10,7 +10,7 @@ export type AssistantLabels = { open: string; subtitle: string; placeholder: str
 type Props = { name: string; greeting: string; suggestions: string[]; locale: 'bn' | 'en'; whatsapp?: string; labels: AssistantLabels; pillClass: string; labelClass: string };
 
 const STORE = 'vc-ai-chat';
-const LINK = /(https?:\/\/[^\s)]+|\/(?:bn\/)?(?:tours|events|visa|resorts|houseboats|destinations|offers|book|booking\/track|plan-trip|contact|faq|domestic-tours|international-tours|offbeat-tours)(?:\/[\w\-./%]*)?)/g;
+const LINK = /(https?:\/\/[^\s)]+|\/(?:bn\/)?(?:booking\/(?:track|[a-f0-9]{32}(?:\/pay)?)|tours|events|visa|resorts|houseboats|destinations|offers|plan-trip|contact|faq|domestic-tours|international-tours|offbeat-tours|book)(?![\w-])(?:\/[\w\-.%]*[\w\-%])*)/g;
 
 /** Plain text with links and **bold**; no HTML from the model is ever rendered. */
 function Rich({ text }: { text: string }) {

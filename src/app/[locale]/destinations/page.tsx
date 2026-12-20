@@ -17,7 +17,7 @@ export default async function DestinationsPage({ params }: Props) {
   const title = pick(seo, 'title', locale) || t.destinations;
   return (
     <>
-      <PageHero locale={locale} title={title} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} image={seo?.og_image} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x space-y-16 py-12 md:py-16">
         {[{ label: t.domestic, items: dom }, { label: t.international, items: intl }].map((g) => g.items.length ? (
           <section key={g.label}>

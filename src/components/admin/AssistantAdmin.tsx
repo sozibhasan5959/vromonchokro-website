@@ -11,8 +11,11 @@ export type ProviderRow = {
   id: number; label: string; base_url: string; model: string; priority: number; daily_limit: number | null; is_enabled: number;
   used_today: number; ok_count: number; fail_count: number; resting: string | null; last_error: string | null; last_error_at: string | null; last_ok_at: string | null;
 };
-export type KnowledgeRow = { id: number; title: string; content: string; is_active: number; sort_order: number };
-export type AssistantCfg = { enabled: boolean; name: string; greeting_bn: string; greeting_en: string; instructions: string; suggestions_bn: string; suggestions_en: string };
+export type KnowledgeRow = { id: number; title: string; content: string; is_active: number; sort_order: number; category: string };
+export type AssistantCfg = {
+  enabled: boolean; name: string; greeting_bn: string; greeting_en: string; instructions: string; suggestions_bn: string; suggestions_en: string;
+  booking: boolean; max_per_chat: number; max_per_ip_day: number; bookings_per_ip_day: number; strikes_to_block: number; block_hours: number;
+};
 
 /** Ready-made addresses of OpenAI-compatible APIs. Model names change over time: the Test button tells if one works. */
 const PRESETS: { name: string; base: string; model: string; note: string }[] = [
@@ -40,7 +43,11 @@ function useAct() {
 export function AssistantSettingsForm({ cfg }: { cfg: AssistantCfg }) {
   const { busy, run } = useAct();
   const [v, setV] = useState(cfg);
-  const set = (k: keyof AssistantCfg) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV({ ...v, [k]: k === 'enabled' ? (e.target as HTMLInputElement).checked : e.target.value });
+  const set = (k: keyof AssistantCfg) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV({ ...v, [k]: k === 'enabled' || k === 'booking' ? (e.target as HTMLInputElement).checked : e.target.value });
+  const num = (k: keyof AssistantCfg, label: string, hint: string) => (
+    <label className="text-sm font-semibold text-ink-700">{label} <span className="block text-xs font-normal text-ink-500">{hint}</span>
+      <input inputMode="numeric" value={String(v[k])} onChange={(e) => setV({ ...v, [k]: e.target.value.replace(/\D/g, '') })} className={`${inputCls} mt-1`} /></label>
+  );
   return (
     <form className="grid gap-4" data-testid="ai-settings" onSubmit={(e) => { e.preventDefault(); void run({ action: 'settings', ...v }, 'Assistant settings saved'); }}>
       <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={v.enabled} onChange={set('enabled')} className="size-4 accent-forest-700" />Show the assistant button on the website</label>
@@ -56,6 +63,19 @@ export function AssistantSettingsForm({ cfg }: { cfg: AssistantCfg }) {
       <label className="text-sm font-semibold text-ink-700">Extra rules for the assistant <span className="font-normal text-ink-500">(tone, what to promote, what never to say)</span>
         <textarea rows={4} value={v.instructions} onChange={set('instructions')} maxLength={3000} placeholder="e.g. Always mention that children under 5 travel free. Never promise a discount." className={`${inputCls} mt-1`} />
       </label>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={v.booking} onChange={set('booking')} className="mt-0.5 size-4 accent-forest-700" data-testid="ai-booking-toggle" />
+        <span><b>Take bookings in the chat.</b> The assistant collects the details, creates the booking (source “AI assistant”), shares your payment numbers and passes the transaction ID to staff. Staff verify the payment and confirm as usual; nothing is confirmed automatically.</span></label>
+      <fieldset className="rounded-lg border border-ink-100 p-4">
+        <legend className="px-1 text-sm font-semibold">Abuse protection</legend>
+        <p className="mb-3 text-xs text-ink-500">Stops pranksters and bots from using up your free API limits. Repeated messages are answered without calling the AI. Guests who keep repeating themselves, get flagged by the assistant or reuse a transaction ID collect strikes and are blocked for a while. Blocked guests and flagged chats are under AI chats.</p>
+        <div className="grid gap-4 md:grid-cols-3">
+          {num('max_per_chat', 'Messages per chat', 'then the chat stops')}
+          {num('max_per_ip_day', 'Messages per connection per day', 'all chats from one internet connection')}
+          {num('bookings_per_ip_day', 'Chat bookings per connection per day', 'more is treated as fake')}
+          {num('strikes_to_block', 'Strikes before a block', 'repeat, abuse, reused TrxID')}
+          {num('block_hours', 'Automatic block (hours)', 'staff can unblock any time')}
+        </div>
+      </fieldset>
       <div><button className={btn.primary} disabled={!!busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}Save settings</button></div>
     </form>
   );
@@ -167,17 +187,19 @@ export function ProviderManager({ rows }: { rows: ProviderRow[] }) {
   );
 }
 
+const CATS: Record<string, string> = { fact: 'Fact / policy', rule: 'Rule', style: 'How to talk', booking: 'Taking bookings' };
+
 export function KnowledgeManager({ rows }: { rows: KnowledgeRow[] }) {
   const { busy, run } = useAct();
-  const [d, setD] = useState<{ id?: number; title: string; content: string; is_active: boolean } | null>(null);
+  const [d, setD] = useState<{ id?: number; title: string; content: string; is_active: boolean; category: string } | null>(null);
   return (
     <div className="space-y-3" data-testid="ai-knowledge">
       {rows.map((k) => (
         <div key={k.id} className={cn('rounded-lg border border-ink-100 p-3', !k.is_active && 'opacity-60')}>
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0"><p className="font-semibold">{k.title}{!k.is_active ? ' (off)' : ''}</p><p className="mt-0.5 line-clamp-3 whitespace-pre-line text-sm text-ink-700">{k.content}</p></div>
+            <div className="min-w-0"><p className="font-semibold"><span className="mr-2 rounded bg-sand-200 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink-700">{CATS[k.category] || 'Fact'}</span>{k.title}{!k.is_active ? ' (off)' : ''}</p><p className="mt-0.5 line-clamp-3 whitespace-pre-line text-sm text-ink-700">{k.content}</p></div>
             <div className="flex shrink-0 gap-1">
-              <button type="button" onClick={() => setD({ id: k.id, title: k.title, content: k.content, is_active: !!k.is_active })} className={btn.ghost} aria-label={`Edit ${k.title}`}><Pencil className="size-4" /></button>
+              <button type="button" onClick={() => setD({ id: k.id, title: k.title, content: k.content, is_active: !!k.is_active, category: k.category || 'fact' })} className={btn.ghost} aria-label={`Edit ${k.title}`}><Pencil className="size-4" /></button>
               <button type="button" onClick={() => { if (confirm('Delete this note?')) void run({ action: 'knowledge.delete', id: k.id }, 'Deleted'); }} className={btn.ghost} aria-label={`Delete ${k.title}`}><Trash2 className="size-4" /></button>
             </div>
           </div>
@@ -185,12 +207,16 @@ export function KnowledgeManager({ rows }: { rows: KnowledgeRow[] }) {
       ))}
       {d ? (
         <form className="grid gap-3 rounded-xl border border-forest-600/40 bg-forest-50/40 p-4" onSubmit={async (e) => { e.preventDefault(); if (await run({ action: 'knowledge.save', ...d }, 'Saved')) setD(null); }}>
+          <label className="text-sm font-semibold text-ink-700">Kind
+            <select value={d.category} onChange={(e) => setD({ ...d, category: e.target.value })} className={`${inputCls} mt-1`} data-testid="note-category">
+              {Object.entries(CATS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select></label>
           <label className="text-sm font-semibold text-ink-700">Title<input value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} maxLength={200} placeholder="e.g. Cancellation policy" className={`${inputCls} mt-1`} /></label>
           <label className="text-sm font-semibold text-ink-700">What the assistant should know<textarea rows={5} value={d.content} onChange={(e) => setD({ ...d, content: e.target.value })} maxLength={5000} placeholder="Write the facts plainly, in Bengali or English." className={`${inputCls} mt-1`} /></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.is_active} onChange={(e) => setD({ ...d, is_active: e.target.checked })} className="accent-forest-700" />Use this note</label>
           <div className="flex gap-2"><button className={btn.primary} disabled={!!busy}>Save note</button><button type="button" onClick={() => setD(null)} className={btn.ghost}>Cancel</button></div>
         </form>
-      ) : <button type="button" onClick={() => setD({ title: '', content: '', is_active: true })} className={btn.secondary} data-testid="ai-add-note"><Plus className="size-4" />Add a note</button>}
+      ) : <button type="button" onClick={() => setD({ title: '', content: '', is_active: true, category: 'fact' })} className={btn.secondary} data-testid="ai-add-note"><Plus className="size-4" />Add a note</button>}
     </div>
   );
 }

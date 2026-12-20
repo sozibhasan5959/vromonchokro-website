@@ -10,7 +10,7 @@ export const metadata = { title: 'Newsletter' };
 export default async function SubscribersPage({ searchParams }: { searchParams: Promise<{ page?: string; status?: string; q?: string }> }) {
   const me = await requireUser(can.manageEnquiries);
   const sp = await searchParams;
-  const page = Math.max(1, Number(sp.page) || 1);
+  const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const where: string[] = []; const params: string[] = [];
   if (sp.status === 'active' || sp.status === 'unsubscribed') { where.push('status = ?'); params.push(sp.status); }
   if (sp.q) { where.push('email LIKE ?'); params.push(`%${sp.q.slice(0, 100)}%`); }

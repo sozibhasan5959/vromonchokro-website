@@ -10,12 +10,15 @@ import { cn } from '@/lib/cn';
 import { digits, type Locale } from '@/lib/i18n';
 import { parseVideo } from '@/lib/video';
 import type { Dict } from '@/lib/dictionary';
+import { PersonRates, lowestOf, type RoomPricingInfo } from './PersonRates';
 
 export type RoomMedia = { type: 'image' | 'video'; url: string };
 export type StayRoom = {
   id: number; name_bn: string; name_en: string; note_bn: string | null; note_en: string | null; units: number; max_guests: number | null; price: number; free: number[];
   bed_bn?: string | null; bed_en?: string | null; description_bn?: string | null; description_en?: string | null;
   amenities_bn?: string[]; amenities_en?: string[]; media?: RoomMedia[];
+  /** Set when the room is priced per person by group size (houseboats). */
+  pricing?: RoomPricingInfo | null;
 };
 
 type Props = {
@@ -124,6 +127,7 @@ export function RoomDialog({ room, onClose, locale, t, nights, free, qty, onQty,
                 {room.max_guests ? <li className="inline-flex items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1 text-ink-800"><Users className="size-4 text-forest-700" />{t.stayMaxGuests.replace('{n}', n(room.max_guests))}</li> : null}
                 {room.units > 1 ? <li className="inline-flex items-center gap-1.5 rounded-full bg-sand-100 px-3 py-1 text-ink-800"><DoorOpen className="size-4 text-forest-700" />{t.stayUnits.replace('{n}', n(room.units))}</li> : null}
               </ul>
+              {room.pricing ? <PersonRates p={room.pricing} t={t} locale={locale} money={money} maxGuests={room.max_guests} /> : null}
               {desc ? (
                 <section>
                   <h3 className="mb-1.5 text-sm font-bold uppercase tracking-wide text-ink-500">{t.stayAbout}</h3>
@@ -141,9 +145,10 @@ export function RoomDialog({ room, onClose, locale, t, nights, free, qty, onQty,
             <div className="sticky bottom-0 border-t border-sand-200 bg-sand-50 p-4 sm:px-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p><b className="text-2xl text-ember-700">{money(room.price)}</b> <span className="text-sm text-ink-500">{t.perNight}</span></p>
+                  {room.pricing ? <p><b className="text-2xl text-ember-700">{money(lowestOf(room.pricing))}</b> <span className="text-sm text-ink-500">{t.ppPerPerson} · {t.ppPerNight}</span></p>
+                    : <p><b className="text-2xl text-ember-700">{money(room.price)}</b> <span className="text-sm text-ink-500">{t.perNight}</span></p>}
                   <p className={cn('text-xs font-semibold', soldOut ? 'text-ember-700' : 'text-forest-700')}>
-                    {nights ? (soldOut ? t.stayNotFree : `${room.units > 1 ? t.stayLeft.replace('{n}', n(free)) : t.stayFree} · ${t.stayNights.replace('{n}', n(nights))}: ${money(room.price * Math.max(1, qty) * nights)}`) : t.stayDatesFirst}
+                    {nights ? (soldOut ? t.stayNotFree : `${room.units > 1 ? t.stayLeft.replace('{n}', n(free)) : t.stayFree} · ${t.stayNights.replace('{n}', n(nights))}${room.pricing ? '' : `: ${money(room.price * Math.max(1, qty) * nights)}`}`) : t.stayDatesFirst}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

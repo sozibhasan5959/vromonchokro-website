@@ -1,4 +1,5 @@
 import 'server-only';
+import { discounted, pricingOf, sharePrice } from '../room-pricing';
 import { execute, query, queryOne, PUBLISHED } from '../db';
 import { lp, type Locale } from '../i18n';
 import { getSettings } from '../repos/content';
@@ -57,13 +58,23 @@ const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w)
 
 type Item = { kind: string; line: string; text: string; detail: string };
 
+/** Room price for the assistant: per night, or per person by group size with child prices and the shared-room seat price. */
+function roomPriceText(x: any) {
+  const pr = pricingOf(x);
+  if (pr.mode !== 'person') return tk(x.price_per_night) ? ` ${tk(x.price_per_night)}/night` : '';
+  const tiers = [...pr.rates].reverse().map((r) => `${r.g} people ${tk(discounted(r.p, pr.discount))} each`).join(', ');
+  const kids = pr.childReduced !== null && pr.childPrice !== null ? `; children up to ${pr.childFree ?? 0} free, up to ${pr.childReduced} ${tk(pr.childPrice)}, older pay as adults` : '';
+  const share = pr.share ? `; shared room seat ${tk(sharePrice(pr))} per person (${pr.shareKinds.join('/')} groups) for single guests` : '';
+  return ` price per person per night by how many share the room: ${tiers}${pr.rates[0].g > 1 ? ` (fewer than ${pr.rates[0].g} pay for ${pr.rates[0].g})` : ''}${kids}${share}`;
+}
+
 async function catalog(locale: Locale): Promise<Item[]> {
   const items: Item[] = [];
   const [tours, events, props, rooms, visas, dests] = await Promise.all([
     query<any>(`SELECT * FROM tours WHERE ${PUBLISHED} ORDER BY sort_order, id LIMIT 80`).catch(() => []),
     query<any>(`SELECT * FROM events WHERE ${PUBLISHED} AND (end_at IS NULL OR end_at >= NOW() OR start_at >= NOW()) ORDER BY start_at LIMIT 30`).catch(() => []),
     query<any>(`SELECT * FROM properties WHERE ${PUBLISHED} ORDER BY sort_order, id LIMIT 60`).catch(() => []),
-    query<any>('SELECT property_id, name_bn, name_en, price_per_night, max_guests, units FROM property_rooms WHERE is_active = 1 ORDER BY sort_order, id').catch(() => []),
+    query<any>('SELECT * FROM property_rooms WHERE is_active = 1 ORDER BY sort_order, id').catch(() => []),
     query<any>(`SELECT * FROM visas WHERE ${PUBLISHED} ORDER BY sort_order, id LIMIT 60`).catch(() => []),
     query<any>(`SELECT * FROM destinations WHERE ${PUBLISHED} ORDER BY sort_order, id LIMIT 60`).catch(() => []),
   ]);
@@ -84,7 +95,7 @@ async function catalog(locale: Locale): Promise<Item[]> {
   for (const r of props) {
     const title = pick(r, 'name', locale);
     const rs = rooms.filter((x: any) => x.property_id === r.id)
-      .map((x: any) => `${(locale === 'en' ? x.name_en : x.name_bn) || x.name_bn || x.name_en}${tk(x.price_per_night) ? ` ${tk(x.price_per_night)}/night` : ''}${x.max_guests ? ` (up to ${x.max_guests} guests)` : ''}`);
+      .map((x: any) => `${(locale === 'en' ? x.name_en : x.name_bn) || x.name_bn || x.name_en}${roomPriceText(x)}${x.max_guests ? ` (up to ${x.max_guests} guests)` : ''}`);
     const path = r.type === 'houseboat' ? `/houseboats/${r.slug}` : `/resorts/${r.slug}`;
     items.push({ kind: r.type, text: `${title} ${r.name_bn} ${r.name_en} ${pick(r, 'location', locale)} ${r.type}`,
       line: `${r.type === 'houseboat' ? 'Houseboat' : 'Resort'}: ${title} | ${pick(r, 'location', locale)} | ${tk(r.price_from) ? `from ${tk(r.price_from)}` : 'price on request'}${rs.length ? ` | rooms: ${rs.join('; ')}` : ''} | ${lp(locale, path)}`,

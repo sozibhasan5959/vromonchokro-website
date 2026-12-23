@@ -1,3 +1,4 @@
+import { shareOf } from '@/lib/server/availability';
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { notFound } from 'next/navigation';
@@ -31,6 +32,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
   const roomLines = b.room_id ? await query<{ name: string; qty: number; price: string }>(
     `SELECT COALESCE(r.name_en, r.name_bn) AS name, br.qty, br.price_per_night AS price FROM booking_rooms br JOIN property_rooms r ON r.id = br.room_id
       WHERE br.booking_id = ? ORDER BY br.id`, [id]).catch(() => []) : [];
+  const share = b.share_kind ? await shareOf(b).catch(() => null) : null;
   const [item, payments, staff, notes, enquiry, origin] = await Promise.all([
     bookingItem(b, 'en'), bookingPayments(id), staffList(),
     query<Record<string, any>>('SELECT n.*, u.name AS author FROM booking_notes n LEFT JOIN users u ON u.id = n.user_id WHERE n.booking_id = ? ORDER BY n.id DESC', [id]),
@@ -144,6 +146,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
             <Card title="Room & partner sheet">
               <div data-testid="room-sheet">
                 <p className="text-sm text-ink-700">Instant room booking{room ? <>: <b>{roomLines.length ? roomLines.map((l) => `${l.name}${l.qty > 1 ? ` ×${l.qty}` : ''}`).join(', ') : room.name}</b> at <Link className="underline" href={`/erp/availability/${room.property_id}`}>{room.property}</Link></> : null}.</p>
+                {share ? <p className="mt-2 rounded-md bg-forest-50 px-3 py-2 text-sm text-forest-900" data-testid="share-info">Shared room: <b>{({ male: 'men only', female: 'women only', mixed: 'family / mixed' } as Record<string, string>)[share.kind] || share.kind}</b> group, {share.seats} bed{share.seats === 1 ? '' : 's'}{share.slot ? <>, group #{share.slot}</> : null}{Number(b.infants) ? `, ${b.infants} small child free` : ''}. Other guests in the same group share this room.</p> : null}
                 {b.hold_expires_at && b.status === 'pending' ? <p className="mt-1 text-xs text-ink-500">Held for online payment until {fmtDate(b.hold_expires_at, true)}.</p> : null}
                 <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">Partner sheet: <SheetBadge s={b.sheet_status || 'none'} note={b.sheet_error} /></p>
                 {b.sheet_error ? <p className={`mt-2 rounded-md px-3 py-2 text-sm ${b.sheet_status === 'conflict' ? 'bg-ember-50 font-semibold text-ember-800' : 'bg-sand-100 text-ink-700'}`}>{b.sheet_error}</p> : null}

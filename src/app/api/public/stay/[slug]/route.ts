@@ -2,7 +2,8 @@ import { handle, HttpError, json } from '@/lib/server/api';
 import { queryOne } from '@/lib/db';
 import { dhakaToday } from '@/lib/dates';
 import { addDays } from '@/lib/stay-parse';
-import { availability, maybeSync, roomPrice } from '@/lib/server/availability';
+import { availability, maybeSync, roomPrice, shareFree } from '@/lib/server/availability';
+import { pricingOf, sharePrice } from '@/lib/room-pricing';
 import { rateLimit } from '@/lib/server/rate-limit';
 import { clientIp } from '@/lib/server/request';
 
@@ -36,6 +37,7 @@ export function GET(req: Request, { params }: { params: Promise<{ slug: string }
     await maybeSync(p.id).catch(() => {});
     const { rooms, counts } = await availability(p.id, from, to, { activeOnly: true });
     const list = Array.from({ length: days }, (_, i) => addDays(from, i));
+    const seats = await shareFree(rooms, from, to, list, counts);
     return json({
       from, to, today, updated: p.last_ok_at, connected: !!Number(p.connected),
       rooms: rooms.map((r) => ({
@@ -45,6 +47,13 @@ export function GET(req: Request, { params }: { params: Promise<{ slug: string }
         description_bn: r.description_bn || null, description_en: r.description_en || r.description_bn || null,
         amenities_bn: lines(r.amenities_bn), amenities_en: lines(r.amenities_en || r.amenities_bn),
         media: media(r.media_json), price: roomPrice({ price_per_night: r.price_per_night, p_price: p.price_from }),
+        pricing: (() => {
+          const pr = pricingOf(r);
+          return pr.mode === 'person' ? {
+            rates: pr.rates, discount: pr.discount, child_free: pr.childFree, child_reduced: pr.childReduced, child_price: pr.childPrice,
+            share: pr.share ? { price: sharePrice(pr), kinds: pr.shareKinds, seats: Object.fromEntries(Object.entries(seats[r.id] || {}).map(([k, v]) => [k, v.map((n, i) => (list[i] < today ? 0 : n))])) } : null,
+          } : null;
+        })(),
         free: list.map((d) => {
           if (d < today) return 0;
           const c = counts[r.id]?.[d];

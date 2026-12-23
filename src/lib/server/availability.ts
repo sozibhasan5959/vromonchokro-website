@@ -7,6 +7,7 @@ import { a1, appendRow, connectionInfo, ensureTab, readAllTabs, readCells, readT
 import { applyRoomsTab, findRoomsTab, isSpecialTab, WRITE_TAB } from './room-sheet';
 import { addBookingNote, createBooking, getBooking, resolveBookable, type Booking } from './bookings';
 import { HttpError } from './api';
+import { pricingOf, quotePerson, quoteShare, type Pricing, type ShareKind } from '../room-pricing';
 
 /**
  * Room availability for resorts and houseboats.
@@ -255,10 +256,21 @@ async function takenCounts(roomIds: number[], from: string, to: string, excludeB
     const day = ((out[r.room_id] ||= {})[r.d] ||= { sheet: 0, manual: 0, booking: 0 });
     day[r.source as 'sheet'] += Number(r.n);
   }
+  // A shared room (seats sold to separate guests) takes one unit per group, however many seats are sold in it.
+  const shareSql = `SELECT s.room_id, DATE_FORMAT(s.day, '%Y-%m-%d') AS d, COUNT(DISTINCT s.slot) AS n
+       FROM room_share_seats s JOIN bookings b ON b.id = s.booking_id
+      WHERE s.room_id IN (${roomIds.map(() => '?').join(',')}) AND s.day BETWEEN ? AND ? AND ${ACTIVE}${excludeBooking ? ' AND s.booking_id <> ?' : ''}
+      GROUP BY s.room_id, s.day`;
+  const shared = conn ? ((await conn.query(shareSql, params))[0] as any[]) : await query<any>(shareSql, params);
+  for (const r of shared) {
+    const day = ((out[r.room_id] ||= {})[r.d] ||= { sheet: 0, manual: 0, booking: 0 });
+    day.booking += Number(r.n);
+  }
   return out;
 }
 
 /** Free units per room per day between `from` and `to` (inclusive). */
+export type { Counts };
 export async function availability(propertyId: number, from: string, to: string, opts: { activeOnly?: boolean } = {}) {
   const rooms = await listRooms(propertyId, opts.activeOnly);
   const counts = await takenCounts(rooms.map((r) => r.id), from, to);
@@ -306,6 +318,10 @@ async function insertBlocks(conn: PoolConnection, bookingId: number, lines: { ro
 export type StayRequest = {
   /** One or more room types and how many of each. */
   rooms: { roomId: number; qty: number }[]; checkIn: string; checkOut: string; adults: number; children: number; name: string; phone: string; email?: string;
+  /** Children young enough to stay free (counted in `children` of the booking, not in the price or the beds). */
+  infants?: number;
+  /** Seats in a shared room instead of whole rooms. */
+  share?: { roomId: number; kind: ShareKind } | null;
   note?: string; locale: string; ip?: string; userAgent?: string;
 };
 
@@ -329,39 +345,160 @@ export async function publicRoom(roomId: number) {
 }
 export const roomPrice = (r: { price_per_night: string | null; p_price?: string | null }) => Number(r.price_per_night || r.p_price || 0);
 
+/* ───────────────────────── Shared rooms ───────────────────────── */
+
+/** Seats already sold per night and slot (one slot = one unit that a group shares). */
+async function shareSlots(roomId: number, from: string, to: string, excludeBooking: number | undefined, conn: PoolConnection) {
+  const [rows] = await conn.query(
+    `SELECT DATE_FORMAT(s.day, '%Y-%m-%d') AS d, s.slot, s.kind, SUM(s.seats) AS seats FROM room_share_seats s JOIN bookings b ON b.id = s.booking_id
+      WHERE s.room_id = ? AND s.day BETWEEN ? AND ? AND ${ACTIVE}${excludeBooking ? ' AND s.booking_id <> ?' : ''} GROUP BY s.day, s.slot, s.kind`,
+    [roomId, from, to, ...(excludeBooking ? [excludeBooking] : [])]);
+  const out: Record<string, Map<number, { kind: string; seats: number }>> = {};
+  for (const r of rows as any[]) (out[r.d] ||= new Map()).set(Number(r.slot), { kind: String(r.kind), seats: Number(r.seats) });
+  return out;
+}
+
+/**
+ * Put a booking's guests into a shared room of their group type for every night of the stay: an existing group
+ * of that type with enough free beds first, otherwise a new group in a free unit. The same group for the whole stay.
+ * Call inside a transaction that has locked the room row.
+ */
+async function assignShare(conn: PoolConnection, bookingId: number, room: Pick<Room, 'id' | 'units' | 'max_guests'>, kind: string, seats: number, ci: string, co: string) {
+  const nights = nightsOf(ci, co);
+  const cap = Number(room.max_guests) || 0;
+  if (!nights.length) throw new HttpError(422, 'formError', { check_out: 'afterCheckIn' });
+  if (!cap || seats < 1 || seats > cap) throw new HttpError(422, 'formError', { adults: 'tooManyGuests' });
+  const first = nights[0], last = nights[nights.length - 1];
+  const counts = (await takenCounts([room.id], first, last, bookingId, conn))[room.id] || {};
+  const slots = await shareSlots(room.id, first, last, bookingId, conn);
+  const units = Math.max(1, room.units);
+  const fits = (slot: number) => nights.every((d) => {
+    const x = slots[d]?.get(slot);
+    if (x) return x.kind === kind && x.seats + seats <= cap;
+    const c = counts[d];
+    return (c ? c.sheet + c.manual + c.booking : 0) < units;
+  });
+  const sameKind = [...new Set(nights.flatMap((d) => [...(slots[d] || new Map()).entries()].filter(([, v]) => v.kind === kind).map(([k]) => k)))].sort((a, b) => a - b);
+  let fresh = 1;
+  while (nights.some((d) => slots[d]?.has(fresh))) fresh++;
+  const slot = [...sameKind, fresh].find(fits);
+  if (!slot) {
+    const full = nights.filter((d) => { const c = counts[d]; return (c ? c.sheet + c.manual + c.booking : 0) >= units; });
+    throw new HttpError(409, 'roomTaken', { nights: full.length ? full : nights });
+  }
+  await conn.query('DELETE FROM room_share_seats WHERE booking_id = ?', [bookingId]);
+  await conn.query(`INSERT INTO room_share_seats (booking_id, room_id, day, slot, seats, kind) VALUES ${nights.map(() => '(?, ?, ?, ?, ?, ?)').join(',')}`,
+    nights.flatMap((d) => [bookingId, room.id, d, slot, seats, kind]));
+  return { slot, joined: sameKind.includes(slot) };
+}
+
+/** Public view of shared rooms: per room, per day, per group type, the most seats one booking can still get. */
+export async function shareFree(rooms: Room[], from: string, to: string, days: string[], counts: Counts) {
+  const ids = rooms.filter((r) => pricingOf(r).share).map((r) => r.id);
+  const out: Record<number, Record<string, number[]>> = {};
+  if (!ids.length) return out;
+  const rows = await query<{ room_id: number; d: string; slot: number; kind: string; seats: number }>(
+    `SELECT s.room_id, DATE_FORMAT(s.day, '%Y-%m-%d') AS d, s.slot, s.kind, SUM(s.seats) AS seats FROM room_share_seats s JOIN bookings b ON b.id = s.booking_id
+      WHERE s.room_id IN (${ids.map(() => '?').join(',')}) AND s.day BETWEEN ? AND ? AND ${ACTIVE} GROUP BY s.room_id, s.day, s.slot, s.kind`, [...ids, from, to]);
+  for (const r of rooms) {
+    if (!ids.includes(r.id)) continue;
+    const pr = pricingOf(r), cap = pr.maxGuests || 0;
+    const res: Record<string, number[]> = {};
+    for (const k of pr.shareKinds) {
+      res[k] = days.map((d) => {
+        const c = counts[r.id]?.[d];
+        const freeUnit = Math.max(1, r.units) - (c ? c.sheet + c.manual + c.booking : 0) > 0;
+        const best = rows.filter((x) => x.room_id === r.id && x.d === d && x.kind === k).reduce((m, x) => Math.max(m, cap - Number(x.seats)), 0);
+        return Math.max(best, freeUnit ? cap : 0);
+      });
+    }
+    out[r.id] = res;
+  }
+  return out;
+}
+
+/** Seats and group type of a shared-room booking, or null for a normal booking. */
+export async function shareOf(b: Booking) {
+  if (!b.share_kind) return null;
+  const row = await queryOne<{ room_id: number; seats: number; slot: number }>('SELECT room_id, seats, slot FROM room_share_seats WHERE booking_id = ? ORDER BY day LIMIT 1', [b.id]);
+  return { kind: b.share_kind as ShareKind, seats: Number(row?.seats || 0), slot: row?.slot ?? null };
+}
+
+/** Re-check (and, if needed, re-seat) a shared-room booking. Throws 409 roomTaken when no group has room any more. */
+async function reseatShare(b: Booking) {
+  const room = b.room_id ? await queryOne<Room>('SELECT * FROM property_rooms WHERE id = ?', [b.room_id]) : null;
+  if (!room || !b.check_in || !b.check_out) return;
+  const seats = Number((await queryOne<{ seats: number }>('SELECT MAX(seats) AS seats FROM room_share_seats WHERE booking_id = ?', [b.id]))?.seats)
+    || Number(b.adults || 0) + Number(b.children || 0) - Number((b as Booking & { infants?: number }).infants || 0);
+  await transaction(async (conn) => {
+    await conn.query('SELECT id FROM property_rooms WHERE id = ? FOR UPDATE', [room.id]);
+    await assignShare(conn, b.id, room, String(b.share_kind), Math.max(1, seats), String(b.check_in).slice(0, 10), String(b.check_out).slice(0, 10));
+  });
+}
+
+/* ───────────────────────── Instant booking ───────────────────────── */
+
+const nameIn = (r: Room, locale: string) => (locale === 'en' ? r.name_en : r.name_bn) || r.name_bn || r.name_en || '';
+const kindLabel = (k: string, locale: string) => (locale === 'en' ? { male: 'men only', female: 'women only', mixed: 'family / mixed' } : { male: 'শুধু পুরুষ', female: 'শুধু নারী', mixed: 'ফ্যামিলি / মিক্সড' })[k as ShareKind] || k;
+
+/** Children's fee as an invoice line, so the room lines still add up to the room price. */
+function childExtra(kids: number, price: number, nights: number, locale: string) {
+  if (!kids || !price) return null;
+  return { kind: 'other', label: locale === 'en' ? `Children (${kids})` : `শিশু (${kids} জন)`, qty: kids * nights, rate: price, amount: kids * price * nights, unit: locale === 'en' ? 'child × night' : 'শিশু × রাত' };
+}
+
 /**
  * Create a booking that holds the chosen rooms for HOLD_MINUTES while the guest pays.
  * The room rows are locked so two guests can never hold the last unit at the same time.
  */
 export async function holdStay(d: StayRequest): Promise<{ id: number; invoice_no: string; token: string; total: number; nights: number }> {
+  if (d.share) return holdShare(d, d.share);
   const nights = validateStay(d.checkIn, d.checkOut);
   const wanted = new Map<number, number>();
   for (const l of d.rooms) wanted.set(l.roomId, (wanted.get(l.roomId) || 0) + Math.max(1, Math.floor(l.qty)));
   if (!wanted.size) throw new HttpError(422, 'formError', { rooms: 'required' });
-  const lines: (RoomLine & { price: number; room: Awaited<ReturnType<typeof publicRoom>> & Room })[] = [];
+  const lines: (RoomLine & { price: number; pr: Pricing; room: Awaited<ReturnType<typeof publicRoom>> & Room })[] = [];
   for (const [roomId, qty] of wanted) {
     const room = await publicRoom(roomId);
     if (!room) throw new HttpError(404, 'Not found');
     if (lines.length && room.property_id !== lines[0].room.property_id) throw new HttpError(422, 'formError', { rooms: 'required' });
     if (qty > Math.max(1, room.units)) throw new HttpError(409, 'roomTaken', { nights: nightsOf(d.checkIn, d.checkOut) });
-    const price = roomPrice(room);
+    const pr = pricingOf(room);
+    const price = pr.mode === 'person' ? 1 : roomPrice(room);
     if (price <= 0) throw new HttpError(409, 'noPrice');
-    lines.push({ room, qty, price });
+    lines.push({ room, qty, price, pr });
   }
-  // Guests must fit: only checked when every chosen room says how many it sleeps.
+  const perPerson = lines[0].pr.mode === 'person';
+  // Rooms priced per person and rooms priced per night cannot be split between guests in one booking.
+  if (lines.some((l) => (l.pr.mode === 'person') !== perPerson)) throw new HttpError(422, 'formError', { rooms: 'mixedPricing' });
+  const infants = perPerson ? Math.max(0, Math.floor(d.infants || 0)) : 0;
+  // Guests must fit: only checked when every chosen room says how many it sleeps. Free-age children do not take a bed.
   if (lines.every((l) => l.room.max_guests)) {
     const beds = lines.reduce((n, l) => n + Number(l.room.max_guests) * l.qty, 0);
     if (d.adults + d.children > beds) throw new HttpError(422, 'formError', { adults: 'tooManyGuests' });
+  }
+  let childFee: ReturnType<typeof childExtra> = null;
+  let detail = '';
+  if (perPerson) {
+    const units = lines.flatMap((l) => Array.from({ length: l.qty }, () => ({ roomId: l.room.id, pr: l.pr })));
+    const q = quotePerson(units, d.adults, d.children);
+    for (const l of lines) {
+      const mine = q.units.filter((u) => u.roomId === l.room.id);
+      l.price = Math.round(mine.reduce((s, u) => s + u.amount, 0) / Math.max(1, mine.length));
+    }
+    childFee = childExtra(q.kids, lines[0].pr.childPrice || 0, nights, d.locale);
+    detail = q.units.map((u) => `${u.people} ${u.people === 1 ? 'person' : 'people'} × ${u.rate}${u.billed > u.people ? ` (charged for ${u.billed})` : ''}`).join('; ')
+      + (q.kids ? `; ${q.kids} child × ${lines[0].pr.childPrice}` : '') + (infants ? `; ${infants} small child free` : '') + ' per night';
   }
   const first = lines[0].room;
   // Fresh look at the partner sheet first (best effort: a Google outage must not stop bookings that the last sync allows).
   if (first.has_source) await syncProperty(first.property_id).catch(() => null);
   const item = await resolveBookable(`${first.p_type}:${first.p_slug}`, d.locale);
   if (!item) throw new HttpError(404, 'Not found');
-  const nameOf = (r: Room) => (d.locale === 'en' ? r.name_en : r.name_bn) || r.name_bn || r.name_en || '';
-  const roomNames = lines.map((l) => `${nameOf(l.room)}${l.qty > 1 ? ` ×${l.qty}` : ''}`).join(', ');
+  const roomNames = lines.map((l) => `${nameIn(l.room, d.locale)}${l.qty > 1 ? ` ×${l.qty}` : ''}`).join(', ');
   const perNight = lines.reduce((n, l) => n + l.price * l.qty, 0);
   const units = lines.reduce((n, l) => n + l.qty, 0);
+  const total = perNight * nights + (childFee?.amount || 0);
   let created: { id: number; invoice_no: string; token: string } | null = null;
   try {
     await transaction(async (conn) => {
@@ -371,11 +508,12 @@ export async function holdStay(d: StayRequest): Promise<{ id: number; invoice_no
       if (taken.length) throw new HttpError(409, 'roomTaken', { nights: taken });
       created = await createBooking({
         item: { ...item, title: `${item.title} · ${roomNames}` }, name: d.name, phone: d.phone, email: d.email,
-        check_in: d.checkIn, check_out: d.checkOut, adults: d.adults, children: d.children, rooms: units,
+        check_in: d.checkIn, check_out: d.checkOut, adults: d.adults, children: d.children + Math.max(0, Math.floor(d.infants || 0)), rooms: units,
         customer_note: d.note, locale: d.locale, ip: d.ip, user_agent: d.userAgent, source: 'website',
-        unit_price: perNight, quantity: nights, total: perNight * nights, price_confirmed: true,
+        unit_price: perNight, quantity: nights, total, price_confirmed: true,
       });
-      await conn.query(`UPDATE bookings SET room_id = ?, hold_expires_at = NOW() + INTERVAL ${HOLD_MINUTES} MINUTE WHERE id = ?`, [first.id, created.id]);
+      await conn.query(`UPDATE bookings SET room_id = ?, infants = ?, extras_json = ?, hold_expires_at = NOW() + INTERVAL ${HOLD_MINUTES} MINUTE WHERE id = ?`,
+        [first.id, infants, childFee ? JSON.stringify([childFee]) : null, created.id]);
       await conn.query(`INSERT INTO booking_rooms (booking_id, room_id, qty, price_per_night) VALUES ${lines.map(() => '(?, ?, ?, ?)').join(',')}`,
         lines.flatMap((l) => [created!.id, l.room.id, l.qty, l.price]));
       await insertBlocks(conn, created.id, lines.map((l) => ({ roomId: l.room.id, qty: l.qty })), nightsOf(d.checkIn, d.checkOut));
@@ -386,8 +524,52 @@ export async function holdStay(d: StayRequest): Promise<{ id: number; invoice_no
     throw e;
   }
   const c = created as unknown as { id: number; invoice_no: string; token: string };
-  await addBookingNote(c.id, null, `Website instant booking: ${roomNames}, ${nights} night(s). Room${units > 1 ? 's' : ''} held for ${HOLD_MINUTES} minutes for online payment.`).catch(() => {});
-  return { ...c, total: perNight * nights, nights };
+  await addBookingNote(c.id, null, `Website instant booking: ${roomNames}, ${nights} night(s).${detail ? ` Price per person: ${detail}.` : ''} Room${units > 1 ? 's' : ''} held for ${HOLD_MINUTES} minutes for online payment.`).catch(() => {});
+  return { ...c, total, nights };
+}
+
+/** Seats in a shared room: the guest (or a small party) joins a group of the type they picked. */
+async function holdShare(d: StayRequest, share: { roomId: number; kind: ShareKind }) {
+  const nights = validateStay(d.checkIn, d.checkOut);
+  const room = await publicRoom(share.roomId);
+  if (!room) throw new HttpError(404, 'Not found');
+  const pr = pricingOf(room);
+  if (!pr.share || !pr.shareKinds.includes(share.kind)) throw new HttpError(422, 'formError', { rooms: 'required' });
+  const q = quoteShare(pr, d.adults, d.children);
+  if (!pr.maxGuests || q.seats > pr.maxGuests) throw new HttpError(422, 'formError', { adults: 'tooManyGuests' });
+  if (q.rate <= 0) throw new HttpError(409, 'noPrice');
+  const infants = Math.max(0, Math.floor(d.infants || 0));
+  if (room.has_source) await syncProperty(room.property_id).catch(() => null);
+  const item = await resolveBookable(`${room.p_type}:${room.p_slug}`, d.locale);
+  if (!item) throw new HttpError(404, 'Not found');
+  const childFee = childExtra(q.kids, pr.childPrice || 0, nights, d.locale);
+  const label = d.locale === 'en' ? `${nameIn(room, d.locale)} (shared, ${kindLabel(share.kind, 'en')}, ${q.seats} seat${q.seats > 1 ? 's' : ''})`
+    : `${nameIn(room, d.locale)} (শেয়ার্ড, ${kindLabel(share.kind, 'bn')}, ${q.seats} সিট)`;
+  const total = q.roomsPerNight * nights + (childFee?.amount || 0);
+  let created: { id: number; invoice_no: string; token: string } | null = null;
+  let seat: { slot: number; joined: boolean } | null = null;
+  try {
+    await transaction(async (conn) => {
+      await conn.query('SELECT id FROM property_rooms WHERE id = ? FOR UPDATE', [room.id]);
+      created = await createBooking({
+        item: { ...item, title: `${item.title} · ${label}` }, name: d.name, phone: d.phone, email: d.email,
+        check_in: d.checkIn, check_out: d.checkOut, adults: d.adults, children: d.children + infants, rooms: 1,
+        customer_note: d.note, locale: d.locale, ip: d.ip, user_agent: d.userAgent, source: 'website',
+        unit_price: q.roomsPerNight, quantity: nights, total, price_confirmed: true,
+      });
+      await conn.query(`UPDATE bookings SET room_id = ?, infants = ?, share_kind = ?, extras_json = ?, hold_expires_at = NOW() + INTERVAL ${HOLD_MINUTES} MINUTE WHERE id = ?`,
+        [room.id, infants, share.kind, childFee ? JSON.stringify([childFee]) : null, created.id]);
+      seat = await assignShare(conn, created.id, room, share.kind, q.seats, d.checkIn, d.checkOut);
+    });
+  } catch (e) {
+    const c = created as { id: number } | null;
+    if (c) await execute("UPDATE bookings SET status = 'cancelled', cancelled_reason = 'Room hold failed' WHERE id = ?", [c.id]).catch(() => {});
+    throw e;
+  }
+  const c = created as unknown as { id: number; invoice_no: string; token: string };
+  const s = seat as unknown as { slot: number; joined: boolean };
+  await addBookingNote(c.id, null, `Website shared-room booking: ${nameIn(room, 'en')}, ${q.seats} seat(s) in a ${kindLabel(share.kind, 'en')} group (${s.joined ? 'joined' : 'opened'} group #${s.slot}), ${q.rate} per person per night${q.kids ? `, ${q.kids} child × ${pr.childPrice}` : ''}${infants ? `, ${infants} small child free` : ''}, ${nights} night(s). Held for ${HOLD_MINUTES} minutes for online payment.`).catch(() => {});
+  return { ...c, total, nights };
 }
 
 /**
@@ -419,6 +601,8 @@ export async function reserveRoomsForBooking(bookingId: number, propertyId: numb
     if (taken.length) throw new HttpError(409, `Not enough free rooms on ${taken.join(', ')}. Check Room availability.`);
     await conn.query('DELETE FROM booking_rooms WHERE booking_id = ?', [bookingId]);
     await conn.query("DELETE FROM room_blocks WHERE booking_id = ? AND source = 'booking'", [bookingId]);
+    await conn.query('DELETE FROM room_share_seats WHERE booking_id = ?', [bookingId]);
+    await conn.query('UPDATE bookings SET share_kind = NULL WHERE id = ?', [bookingId]);
     await conn.query(`INSERT INTO booking_rooms (booking_id, room_id, qty, price_per_night) VALUES ${lines.map(() => '(?, ?, ?, ?)').join(',')}`,
       lines.flatMap((l) => [bookingId, l.room.id, l.qty, l.price]));
     await conn.query('UPDATE bookings SET room_id = ?, rooms = ? WHERE id = ?', [lines[0].room.id, lines.reduce((n, l) => n + l.qty, 0), bookingId]);
@@ -433,6 +617,13 @@ export async function reserveRoomsForBooking(bookingId: number, propertyId: numb
  */
 export async function recheckStay(b: Booking) {
   if (!b.room_id || !b.check_in || !b.check_out) return;
+  if (b.share_kind) {
+    const room = await queryOne<Room>('SELECT * FROM property_rooms WHERE id = ?', [b.room_id]);
+    if (room && (await loadSource(room.property_id))?.enabled) await syncProperty(room.property_id).catch(() => null);
+    if (b.status === 'pending' && !Number(b.paid_amount)) await execute(`UPDATE bookings SET hold_expires_at = GREATEST(COALESCE(hold_expires_at, NOW()), NOW() + INTERVAL ${HOLD_MINUTES} MINUTE) WHERE id = ?`, [b.id]);
+    await reseatShare((await getBooking(b.id))!);
+    return;
+  }
   const lines = await linesOf(b);
   if (!lines.length) return;
   const src = await loadSource(lines[0].room.property_id);
@@ -449,6 +640,7 @@ export async function recheckStay(b: Booking) {
 export async function ensureBlocks(bookingId: number) {
   const b = await getBooking(bookingId);
   if (!b?.room_id || !b.check_in || !b.check_out) return;
+  if (b.share_kind) return reseatShare(b);
   const ns = nightsOf(String(b.check_in).slice(0, 10), String(b.check_out).slice(0, 10));
   const lines = await linesOf(b);
   await transaction(async (conn) => {
@@ -477,6 +669,24 @@ export async function settleStay(bookingId: number, reason: 'paid' | 'confirmed'
     const src = await loadSource(pid);
     if (src?.enabled) await syncProperty(pid).catch(() => null);
     const ci = String(b.check_in).slice(0, 10), co = String(b.check_out).slice(0, 10);
+    if (b.share_kind) {
+      // Shared room: the guest needs a group of their type with free beds; the partner sheet only knows whole rooms.
+      try { await reseatShare(b); } catch {
+        await execute("UPDATE bookings SET sheet_status = 'conflict', sheet_error = ? WHERE id = ?", ['No shared room with free beds any more', b.id]);
+        await addBookingNote(b.id, null, `ROOM CONFLICT: no ${lines[0].room.name_en || lines[0].room.name_bn} group of this type has free beds now. Call the resort, then move the guest or refund.`);
+        return;
+      }
+      if (b.status === 'pending') {
+        await execute("UPDATE bookings SET status = 'confirmed', confirmed_at = NOW(), hold_expires_at = NULL WHERE id = ? AND status = 'pending'", [b.id]);
+        await addBookingNote(b.id, null, 'Auto-confirmed after payment: the shared room still had free beds.');
+      } else await execute('UPDATE bookings SET hold_expires_at = NULL WHERE id = ?', [b.id]);
+      if (src?.enabled && src.write_mode === 'append_row' && (await connectionInfo()).canWrite) {
+        const sh = await shareOf(b);
+        await appendBooking(b, { room: { ...lines[0].room, sheet_label: `${roomLabel(lines[0].room)} (shared ${sh?.kind || ''}, ${sh?.seats || 0} seats, group ${sh?.slot ?? '?'})` }, qty: 1 }, src, 'Booked');
+        await execute("UPDATE bookings SET sheet_status = 'done', sheet_error = NULL WHERE id = ?", [b.id]);
+      } else await execute("UPDATE bookings SET sheet_status = 'done', sheet_error = ? WHERE id = ?", ['Shared-room seats are not marked in the sheet. Tell the resort which group the guest joins.', b.id]);
+      return;
+    }
     for (const l of lines) {
       const taken = await takenNights(l.room, ci, co, b.id, undefined, l.qty);
       if (!taken.length) continue;
@@ -585,8 +795,9 @@ async function appendBooking(b: Booking, { room, qty }: RoomLine, src: Source, s
 /** Booking cancelled: free the room here and, if it was written to the sheet, undo it there. */
 export async function releaseStay(bookingId: number) {
   await execute("DELETE FROM room_blocks WHERE booking_id = ? AND source = 'booking'", [bookingId]);
+  await execute('DELETE FROM room_share_seats WHERE booking_id = ?', [bookingId]);
   const b = await getBooking(bookingId);
-  if (!b?.room_id || b.sheet_status !== 'done') return;
+  if (!b?.room_id || b.sheet_status !== 'done' || b.share_kind) return;
   const lines = await linesOf(b);
   const src = lines.length ? await loadSource(lines[0].room.property_id) : null;
   if (!lines.length || !src?.enabled || src.write_mode === 'none' || !(await connectionInfo()).canWrite) return;

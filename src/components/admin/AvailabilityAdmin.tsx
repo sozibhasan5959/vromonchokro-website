@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, Copy, FileUp, Film, ImagePlus, Link2, Loader2, Lock, Plus, RefreshCw, Save, TestTube2, Trash2, Unlock, X } from 'lucide-react';
 import { MediaPicker } from './MediaPicker';
+import { RoomPricingEditor, type PricingRow } from './RoomPricingEditor';
+import { lowestPerPerson, pricingOf } from '@/lib/room-pricing';
 import { parseVideo } from '@/lib/video';
 import { useAdmin } from './AdminProvider';
 import { btn, inputCls } from './ui';
@@ -104,7 +106,7 @@ export type RoomRow = {
   price_per_night: string | null; note_bn: string | null; note_en: string | null; is_active: number; sort_order: number;
   media_json?: string | null; description_bn?: string | null; description_en?: string | null; amenities_bn?: string | null; amenities_en?: string | null;
   bed_bn?: string | null; bed_en?: string | null;
-};
+} & PricingRow;
 type RoomMediaItem = { type: 'image' | 'video'; url: string };
 const parseMedia = (raw?: string | null): RoomMediaItem[] => { try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 export type SourceRow = {
@@ -256,6 +258,8 @@ function RoomForm({ r, url, canEdit, onDone }: { r?: RoomRow; url: string; canEd
   const { busy, run } = useRun();
   const [media, setMedia] = useState<RoomMediaItem[]>(() => parseMedia(r?.media_json));
   const [open, setOpen] = useState(!r);
+  const [mode, setMode] = useState<'room' | 'person'>(r?.pricing_mode === 'person' ? 'person' : 'room');
+  const [maxG, setMaxG] = useState(Number(r?.max_guests) || 0);
   useEffect(() => { if (r && location.hash === `#room-${r.id}`) { setOpen(true); document.getElementById(`room-${r.id}`)?.scrollIntoView({ block: 'start' }); } }, [r]);
   const cover = media.find((m) => m.type === 'image')?.url;
   return (
@@ -270,7 +274,7 @@ function RoomForm({ r, url, canEdit, onDone }: { r?: RoomRow; url: string; canEd
           {cover ? <img src={cover} alt="" className="size-12 shrink-0 rounded-md object-cover" /> : <span className="grid size-12 shrink-0 place-items-center rounded-md bg-sand-100 text-ink-400"><ImagePlus className="size-5" /></span>}
           <span className="min-w-0 flex-1">
             <b className="block truncate text-ink-900">{r.name_en || r.name_bn}</b>
-            <span className="text-xs text-ink-500">{r.units} unit{r.units === 1 ? '' : 's'} · {r.max_guests ? `${r.max_guests} guests · ` : ''}{r.price_per_night ? `BDT ${Number(r.price_per_night).toLocaleString()}` : 'property price'} · {media.length} photo/video{r.is_active ? '' : ' · hidden'}</span>
+            <span className="text-xs text-ink-500">{r.units} unit{r.units === 1 ? '' : 's'} · {r.max_guests ? `${r.max_guests} guests · ` : ''}{r.pricing_mode === 'person' ? `per person from BDT ${lowestPerPerson(pricingOf(r)).toLocaleString()}${r.allow_share ? ' · shared' : ''}` : r.price_per_night ? `BDT ${Number(r.price_per_night).toLocaleString()}` : 'property price'} · {media.length} photo/video{r.is_active ? '' : ' · hidden'}</span>
           </span>
           <ChevronDown className={cn('size-5 text-ink-400 transition', open && 'rotate-180')} />
         </button>
@@ -280,8 +284,9 @@ function RoomForm({ r, url, canEdit, onDone }: { r?: RoomRow; url: string; canEd
         <label className="sm:col-span-3"><Label>Name (English)</Label><input name="name_en" className={inputCls} defaultValue={r?.name_en || ''} maxLength={160} /></label>
         <label className="sm:col-span-3"><Label>Name in sheet</Label><input name="sheet_label" className={inputCls} defaultValue={r?.sheet_label || ''} maxLength={160} placeholder="Same as English name" /></label>
         <label className="sm:col-span-1"><Label>Units</Label><input name="units" type="number" min={1} max={500} className={inputCls} defaultValue={r?.units ?? 1} /></label>
-        <label className="sm:col-span-2"><Label>Max guests</Label><input name="max_guests" type="number" min={1} max={100} className={inputCls} defaultValue={r?.max_guests ?? ''} /></label>
-        <label className="sm:col-span-3"><Label>Price per night (BDT)</Label><input name="price_per_night" type="number" min={0} step="0.01" className={inputCls} defaultValue={r?.price_per_night ? Number(r.price_per_night) : ''} placeholder="Property price if empty" /></label>
+        <label className="sm:col-span-2"><Label>Max guests</Label><input name="max_guests" type="number" min={1} max={100} className={inputCls} defaultValue={r?.max_guests ?? ''} onChange={(e) => setMaxG(Number(e.target.value) || 0)} /></label>
+        <label className="sm:col-span-3"><Label hint={mode === 'person' ? 'for staff bookings' : undefined}>{mode === 'person' ? 'Whole room price / night' : 'Price per night (BDT)'}</Label><input name="price_per_night" type="number" min={0} step="0.01" className={inputCls} defaultValue={r?.price_per_night ? Number(r.price_per_night) : ''} placeholder="Property price if empty" /></label>
+        <RoomPricingEditor r={r} mode={mode} onMode={setMode} maxGuests={maxG} />
         <label className="sm:col-span-3"><Label>Bed (Bangla)</Label><input name="bed_bn" className={inputCls} defaultValue={r?.bed_bn || ''} maxLength={120} placeholder="১টি কিং বেড" /></label>
         <label className="sm:col-span-3"><Label>Bed (English)</Label><input name="bed_en" className={inputCls} defaultValue={r?.bed_en || ''} maxLength={120} placeholder="1 king bed" /></label>
         <label className="sm:col-span-1"><Label>Order</Label><input name="sort_order" type="number" className={inputCls} defaultValue={r?.sort_order ?? 0} /></label>

@@ -18,7 +18,8 @@ export async function POST(req: Request) {
     if (looksLikeBot(d)) return json({ ok: true, url: lp(d.locale, '/') });
     try {
       const b = await holdStay({
-        rooms: d.rooms?.length ? d.rooms.map((r) => ({ roomId: r.room_id, qty: r.qty })) : [{ roomId: d.room_id!, qty: 1 }], checkIn: d.check_in, checkOut: d.check_out, adults: d.adults, children: d.children,
+        rooms: d.share ? [] : d.rooms?.length ? d.rooms.map((r) => ({ roomId: r.room_id, qty: r.qty })) : [{ roomId: d.room_id!, qty: 1 }], checkIn: d.check_in, checkOut: d.check_out, adults: d.adults, children: d.children,
+        infants: d.infants, share: d.share ? { roomId: d.share.room_id, kind: d.share.kind } : null,
         name: d.name, phone: d.phone, email: d.email, note: d.message, locale: d.locale, ip, userAgent: await userAgent(),
       });
       // The room is held while the guest pays; the booking reaches staff as "pending" once a payment comes in.

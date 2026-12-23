@@ -122,10 +122,14 @@ export const stayBookingSchema = z.object({
   check_out: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'required'),
   adults: z.coerce.number().int().min(1).max(50).default(1),
   children: z.coerce.number().int().min(0).max(50).default(0),
+  /** Children young enough to stay free (rooms priced per person). */
+  infants: z.coerce.number().int().min(0).max(20).default(0),
+  /** Seats in a shared room instead of whole rooms. */
+  share: z.object({ room_id: z.coerce.number().int().positive(), kind: z.enum(['male', 'female', 'mixed']) }).optional().nullable(),
   name: z.string().trim().min(2, 'required').max(120),
   phone,
   email: optionalEmail,
   message: z.string().trim().max(1000).optional(),
   locale: z.enum(['bn', 'en']).default('en'),
   ...antiSpam,
-}).refine((d) => d.rooms?.length || d.room_id, { message: 'required', path: ['rooms'] });
+}).refine((d) => d.rooms?.length || d.room_id || d.share, { message: 'required', path: ['rooms'] });

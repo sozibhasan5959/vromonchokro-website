@@ -1,3 +1,4 @@
+import { parseRates, SHARE_KINDS } from '@/lib/room-pricing';
 import { execute, queryOne } from '@/lib/db';
 import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
@@ -61,6 +62,28 @@ function roomFrom(b: Record<string, any>) {
     media_json: roomMedia(b.media), description_bn: longText(b.description_bn), description_en: longText(b.description_en),
     amenities_bn: longText(b.amenities_bn, 2000), amenities_en: longText(b.amenities_en, 2000),
     bed_bn: cleanText(b.bed_bn, 120) || null, bed_en: cleanText(b.bed_en, 120) || null,
+    ...pricingFrom(b),
+  };
+}
+
+/** Price per person by group size, child prices and the shared-room option. */
+function pricingFrom(b: Record<string, any>) {
+  const rates = parseRates(b.person_rates);
+  const mode = b.pricing_mode === 'person' ? 'person' : 'room';
+  if (mode === 'person' && !rates.length) throw new HttpError(422, 'Add at least one price per person (guests in the room and price each).');
+  const max = Number(b.max_guests) || 0;
+  if (mode === 'person' && max && rates.some((r) => r.g > max)) throw new HttpError(422, `A price is set for more people than the room sleeps (max guests ${max}).`);
+  const free = num(b.child_free_age, 0, 17, 'Free up to age', true);
+  const reduced = num(b.child_reduced_age, 0, 17, 'Child price up to age', true);
+  if (free !== null && reduced !== null && reduced <= free) throw new HttpError(422, '"Child price up to age" must be higher than "Free up to age".');
+  const kinds = (Array.isArray(b.share_kinds) ? b.share_kinds : String(b.share_kinds || '').split(',')).map((k: unknown) => String(k).trim()).filter((k: string) => (SHARE_KINDS as string[]).includes(k));
+  const share = mode === 'person' && (b.allow_share === true || b.allow_share === '1' || b.allow_share === 1);
+  if (share && !max) throw new HttpError(422, 'Set "Max guests" so the website knows how many seats a shared room has.');
+  if (share && !kinds.length) throw new HttpError(422, 'Pick at least one group type for the shared room.');
+  return {
+    pricing_mode: mode, person_rates: rates.length ? JSON.stringify(rates) : null, discount_pct: num(b.discount_pct || 0, 0, 90, 'Discount %')!,
+    child_free_age: free, child_reduced_age: reduced, child_price: reduced !== null ? num(b.child_price, 0, 10_000_000, 'Child price', true) : null,
+    allow_share: share ? 1 : 0, share_price: num(b.share_price, 0, 10_000_000, 'Shared seat price', true) || null, share_kinds: kinds.length ? kinds.join(',') : null,
   };
 }
 

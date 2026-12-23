@@ -11,7 +11,8 @@ import { digits, formatMoney, isFallback, lines, lp, parseJson, pick, type Local
 import type { Dict } from '@/lib/dictionary';
 import { siteUrl, absUrl, excerpt } from '@/lib/seo';
 import type { Row } from '@/lib/repos/content';
-import { queryOne } from '@/lib/db';
+import { query } from '@/lib/db';
+import { lowestPerPerson, pricingOf } from '@/lib/room-pricing';
 import { StayBooker } from './StayBooker';
 
 type Type = 'resort' | 'houseboat';
@@ -41,9 +42,11 @@ export async function PropertyDetail({ type, slug, locale, t, settings }: { type
   const gallery = parseJson<string[]>(p.gallery, []);
   const others = (await listProperties(type)).filter((o) => o.id !== p.id).slice(0, 3);
   // Rooms set up in ERP > Rooms & photos turn the page into a room-by-room booking page.
-  const stats = await queryOne<{ n: number; minp: string | null }>(
-    'SELECT COUNT(*) AS n, MIN(COALESCE(price_per_night, ?)) AS minp FROM property_rooms WHERE property_id = ? AND is_active = 1', [p.price_from ?? null, p.id]).catch(() => null);
-  const hasRooms = Number(stats?.n || 0) > 0;
+  const roomRows = await query<Record<string, string | number | null>>('SELECT * FROM property_rooms WHERE property_id = ? AND is_active = 1', [p.id]).catch(() => []);
+  // Lowest price on the page: per-person rooms count with their lowest price per person, the rest per night.
+  const prices = roomRows.map((r) => { const pr = pricingOf(r); return pr.mode === 'person' ? lowestPerPerson(pr) : Number(r.price_per_night || p.price_from || 0); }).filter((x) => x > 0);
+  const stats = { n: roomRows.length, minp: prices.length ? Math.min(...prices) : null };
+  const hasRooms = stats.n > 0;
   const base = siteUrl(settings.seo);
   const content = pick(p, 'content', locale);
   const images = [p.cover_image, ...gallery].filter((x, n, a): x is string => !!x && a.indexOf(x) === n);

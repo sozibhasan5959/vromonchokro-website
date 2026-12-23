@@ -12,6 +12,15 @@ import { digits, formatMoney, type Locale } from '@/lib/i18n';
 import { parseVideo } from '@/lib/video';
 import { readTrip } from '@/lib/trip-prefill';
 import type { Dict } from '@/lib/dictionary';
+import { PersonRates, lowestOf } from './PersonRates';
+import { quotePerson, type Pricing, type ShareKind } from '@/lib/room-pricing';
+
+/** The server's pricing for a room, in the shape the shared price maths expects (the server works it out the same way). */
+const prOf = (r: Room): Pricing | null => r.pricing ? {
+  mode: 'person', rates: r.pricing.rates, discount: r.pricing.discount, maxGuests: r.max_guests, childFree: r.pricing.child_free,
+  childReduced: r.pricing.child_reduced, childPrice: r.pricing.child_price, share: !!r.pricing.share, sharePrice: null, shareKinds: r.pricing.share?.kinds || [],
+} : null;
+const KIND_KEY: Record<ShareKind, 'shareKindMale' | 'shareKindFemale' | 'shareKindMixed'> = { male: 'shareKindMale', female: 'shareKindFemale', mixed: 'shareKindMixed' };
 
 type Payload = { from: string; today: string; updated: string | null; connected: boolean; rooms: Room[] };
 
@@ -39,6 +48,11 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
   const [co, setCo] = useState<string | null>(null);
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
+  const [infants, setInfants] = useState(0);
+  /** Seats in a shared room instead of whole rooms. */
+  const [share, setShare] = useState<{ roomId: number; kind: ShareKind } | null>(null);
+  /** Free beds per shared room, group type and day. */
+  const [seatFree, setSeatFree] = useState<Record<number, Record<string, Record<string, number>>>>({});
   const [calOpen, setCalOpen] = useState(true);
   const [guestsOpen, setGuestsOpen] = useState(false);
   const [view, setView] = useState<number | null>(null);
@@ -57,6 +71,17 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
       setFree((prev) => {
         const next = { ...prev };
         for (const r of d.rooms) { const row = { ...(next[r.id] || {}) }; r.free.forEach((n, i) => { row[addDays(d.from, i)] = n; }); next[r.id] = row; }
+        return next;
+      });
+      setSeatFree((prev) => {
+        const next = { ...prev };
+        for (const r of d.rooms) {
+          const seats = r.pricing?.share?.seats;
+          if (!seats) continue;
+          const byKind = { ...(next[r.id] || {}) };
+          for (const [k, list] of Object.entries(seats)) { const row = { ...(byKind[k] || {}) }; list.forEach((n, i) => { row[addDays(d.from, i)] = n; }); byKind[k] = row; }
+          next[r.id] = byKind;
+        }
         return next;
       });
       setMonth((cur) => cur || d.from.slice(0, 7));
@@ -87,10 +112,19 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
   const freeOn = (id: number, d: string) => free[id]?.[d];
   /** Units of a room free on every night of the stay (all units when no dates yet). */
   const freeFor = (r: Room) => (nights.length ? Math.min(...nights.map((d) => freeOn(r.id, d) ?? r.units)) : r.units);
-  const lines = rooms.filter((r) => (qty[r.id] || 0) > 0).map((r) => ({ room: r, n: qty[r.id] }));
-  const unitsChosen = lines.reduce((s, l) => s + l.n, 0);
+  const lines = share ? [] : rooms.filter((r) => (qty[r.id] || 0) > 0).map((r) => ({ room: r, n: qty[r.id] }));
+  const shareRoom = share ? rooms.find((r) => r.id === share.roomId) || null : null;
+  const unitsChosen = share ? 1 : lines.reduce((s, l) => s + l.n, 0);
+  // Child age bands come from the property's rooms priced per person (houseboats); other places just count children.
+  const policy = rooms.map((r) => r.pricing).find((p) => p && p.child_reduced !== null && p.child_price !== null) || null;
+  const perPersonPicked = lines.length ? !!lines[0].room.pricing : null;
+  const seatsNeeded = adults + children;
+  /** Free beds for the guest's party in a shared room's group on a day (undefined = not loaded). */
+  const seatsOn = (roomId: number, kind: string, d: string) => seatFree[roomId]?.[kind]?.[d];
+  const seatsFor = (roomId: number, kind: string) => (nights.length ? Math.min(...nights.map((d) => seatsOn(roomId, kind, d) ?? 0)) : undefined);
   /** Calendar number: how many stays of the current choice fit that day (or all free units when nothing is chosen). */
   const dayFree = (d: string) => {
+    if (share) { const n = seatsOn(share.roomId, share.kind, d); return n === undefined ? undefined : n >= seatsNeeded ? 1 : 0; }
     if (lines.length) {
       let m: number | undefined;
       for (const l of lines) { const n = freeOn(l.room.id, d); if (n === undefined) return undefined; const k = Math.floor(n / l.n); m = m === undefined ? k : Math.min(m, k); }
@@ -98,11 +132,22 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
     }
     return rooms.reduce<number | undefined>((s, r) => { const n = freeOn(r.id, d); return n === undefined ? s : (s || 0) + n; }, undefined);
   };
-  const allFit = nights.length > 0 && lines.length > 0 && lines.every((l) => freeFor(l.room) >= l.n);
-  const capacity = lines.length && lines.every((l) => l.room.max_guests) ? lines.reduce((s, l) => s + (l.room.max_guests || 0) * l.n, 0) : null;
+  const shareFits = !!share && nights.length > 0 && (seatsFor(share.roomId, share.kind) ?? 0) >= seatsNeeded;
+  const allFit = share ? shareFits : nights.length > 0 && lines.length > 0 && lines.every((l) => freeFor(l.room) >= l.n);
+  const capacity = share ? shareRoom?.max_guests ?? null : lines.length && lines.every((l) => l.room.max_guests) ? lines.reduce((s, l) => s + (l.room.max_guests || 0) * l.n, 0) : null;
   const guestsOk = !capacity || adults + children <= capacity;
-  const perNight = lines.reduce((s, l) => s + l.room.price * l.n, 0);
+  // Price per night: rooms priced per person spread the guests evenly over the rooms (same maths as the server).
+  const personQuote = perPersonPicked ? quotePerson(lines.flatMap((l) => Array.from({ length: l.n }, () => ({ roomId: l.room.id, pr: prOf(l.room)! }))), adults, children) : null;
+  const shareQuote = share && shareRoom?.pricing?.share ? (() => {
+    const cp = shareRoom.pricing!.child_price;
+    const payAdults = adults + (cp === null ? children : 0), kids = cp === null ? 0 : children;
+    return { rate: shareRoom.pricing!.share!.price, payAdults, kids, childPrice: cp || 0, perNight: shareRoom.pricing!.share!.price * payAdults + kids * (cp || 0) };
+  })() : null;
+  const childPrice = personQuote ? lines[0].room.pricing?.child_price || 0 : 0;
+  const perNight = shareQuote ? shareQuote.perNight : personQuote ? personQuote.perNight : lines.reduce((s, l) => s + l.room.price * l.n, 0);
   const total = perNight * nights.length;
+  /** Whole-room price of one line for the summary (per-person rooms: what the guests in its rooms pay). */
+  const lineNight = (roomId: number, n: number, price: number) => (personQuote ? personQuote.units.filter((u) => u.roomId === roomId).reduce((s, u) => s + u.amount, 0) : price * n);
   const money = (n: number) => formatMoney(n, 'BDT', locale);
   const name = (r: { name_bn: string; name_en: string }) => (en ? r.name_en : r.name_bn) || r.name_bn;
 
@@ -119,7 +164,12 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
   }, [ci, co, free]);
 
   function setRoom(r: Room, n: number) {
+    if (n > 0 && share) setShare(null);
     setQty((q) => ({ ...q, [r.id]: Math.max(0, Math.min(n, freeFor(r))) }));
+  }
+  function pickShare(r: Room, kind: ShareKind) {
+    setQty({});
+    setShare(share?.roomId === r.id && share.kind === kind ? null : { roomId: r.id, kind });
   }
 
   function pickDay(d: string) {
@@ -146,7 +196,9 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
   const fe = (k: string) => (state.fields?.[k] ? (t as Record<string, string>)[state.fields[k]] || t.required : undefined);
   const n = (x: number) => digits(x, locale);
   const viewing = rooms.find((r) => r.id === view) || null;
-  const guestText = `${n(adults)} ${t.adults}${children ? ` · ${n(children)} ${t.children}` : ''}`;
+  const kidsLabel = policy ? t.ppKids.replace('{a}', n((policy.child_free ?? 0) + 1)).replace('{b}', n(policy.child_reduced!)) : t.children;
+  const infantsLabel = policy ? t.ppInfants.replace('{b}', n(policy.child_free ?? 0)) : '';
+  const guestText = `${n(adults)} ${t.adults}${children ? ` · ${n(children)} ${t.children}` : ''}${policy && infants ? ` · ${n(infants)} ${infantsLabel.split(' (')[0]}` : ''}`;
 
   if (!loading && !failed && !rooms.length) return null;
 
@@ -186,7 +238,8 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
             {guestsOpen ? (
               <div className="absolute left-0 right-0 top-full z-30 mt-2 rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-black/5 sm:left-auto sm:w-72">
                 {stepper(t.adults, adults, setAdults, 1, 40)}
-                {stepper(t.children, children, setChildren, 0, 20)}
+                {stepper(kidsLabel, children, setChildren, 0, 20)}
+                {policy ? stepper(infantsLabel, infants, setInfants, 0, 10) : null}
                 <button type="button" onClick={() => setGuestsOpen(false)} className="mt-2 w-full rounded-full bg-forest-800 py-2 text-sm font-bold text-white">{t.stayDone}</button>
               </div>
             ) : null}
@@ -283,9 +336,11 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
                             {r.max_guests ? <span className="inline-flex items-center gap-1"><Users aria-hidden className="size-3.5 text-forest-700" />{t.stayMaxGuests.replace('{n}', n(r.max_guests))}</span> : null}
                           </p>
                         </div>
-                        <p className="whitespace-nowrap text-right"><b className="text-xl text-ember-700">{money(r.price)}</b><span className="block text-[11px] text-ink-500">{t.perNight}</span></p>
+                        {r.pricing ? <p className="text-right"><span className="block text-[11px] text-ink-500">{t.stayFrom}</span><b className="whitespace-nowrap text-xl text-ember-700" data-testid="room-from">{money(lowestOf(r.pricing))}</b><span className="block text-[11px] text-ink-500">{t.ppPerPerson} · {t.ppPerNight}</span></p>
+                          : <p className="whitespace-nowrap text-right"><b className="text-xl text-ember-700">{money(r.price)}</b><span className="block text-[11px] text-ink-500">{t.perNight}</span></p>}
                       </div>
                       {note ? <p className="text-sm text-ink-700">{note}</p> : null}
+                      {r.pricing ? <PersonRates p={r.pricing} t={t} locale={locale} money={money} maxGuests={r.max_guests} compact /> : null}
                       {ams.length ? (
                         <ul className="flex flex-wrap gap-1.5">
                           {ams.slice(0, 4).map((a) => { const I = amenityIcon(a); return <li key={a} className="inline-flex items-center gap-1 rounded-full bg-forest-50 px-2.5 py-1 text-xs text-forest-800"><I aria-hidden className="size-3.5" />{a}</li>; })}
@@ -304,12 +359,31 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
                             <button type="button" onClick={() => setRoom(r, q + 1)} disabled={q >= max} className="grid size-9 place-items-center rounded-full hover:bg-forest-700 disabled:opacity-40" aria-label={`+ ${name(r)}`}><Plus className="size-4" /></button>
                           </div>
                         ) : (
-                          <button type="button" onClick={() => setRoom(r, 1)} disabled={soldOut} aria-label={`${t.stayAdd} ${name(r)}`}
+                          <button type="button" onClick={() => setRoom(r, 1)} disabled={soldOut || (perPersonPicked !== null && perPersonPicked !== !!r.pricing)} title={perPersonPicked !== null && perPersonPicked !== !!r.pricing ? t.mixedPricing : undefined} aria-label={`${t.stayAdd} ${name(r)}`}
                             className="inline-flex items-center gap-1.5 rounded-full border-2 border-forest-700 px-4 py-1.5 text-sm font-bold text-forest-800 hover:bg-forest-700 hover:text-white disabled:border-sand-300 disabled:text-ink-400 disabled:hover:bg-transparent">
                             <Plus className="size-4" />{t.stayAdd}
                           </button>
                         )}
                       </div>
+                      {r.pricing?.share ? (
+                        <div className={cn('mt-1 rounded-xl border-2 border-dashed p-3', share?.roomId === r.id ? 'border-forest-600 bg-forest-50' : 'border-sand-200')} data-testid="share-box">
+                          <p className="text-sm font-bold text-forest-950">{t.shareTitle}</p>
+                          <p className="text-xs text-ink-600">{t.shareIntro.replace('{price}', money(r.pricing.share.price))}</p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {r.pricing.share.kinds.map((k) => {
+                              const left = seatsFor(r.id, k);
+                              const on = share?.roomId === r.id && share.kind === k;
+                              const short = left !== undefined && left < seatsNeeded;
+                              return (
+                                <button key={k} type="button" onClick={() => pickShare(r, k)} aria-pressed={on} data-testid={`share-${k}`}
+                                  className={cn('rounded-full px-3.5 py-1.5 text-left text-xs font-bold ring-1 transition', on ? 'bg-forest-800 text-white ring-forest-800' : short ? 'bg-white text-ink-400 ring-sand-200' : 'bg-white text-forest-900 ring-forest-200 hover:ring-forest-500')}>
+                                  {t[KIND_KEY[k]]}{left !== undefined ? <span className="ml-1 font-medium opacity-80">· {t.shareSeatsLeft.replace('{n}', n(left))}</span> : null}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 </li>
@@ -325,21 +399,42 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
               <p className="text-lg font-bold text-forest-950">{t.stayYourStay}</p>
               <p className="mt-1 text-sm text-ink-600">{ci && co ? `${fmtDay(ci)} → ${fmtDay(co)} · ${t.stayNights.replace('{n}', n(nights.length))}` : <button type="button" className="font-semibold text-forest-800 underline" onClick={() => { setCalOpen(true); document.getElementById('availability')?.scrollIntoView({ behavior: 'smooth' }); }}>{t.stayEditDates}</button>}</p>
               <p className="text-sm text-ink-600">{guestText}</p>
-              {lines.length ? (
+              {share && shareRoom && shareQuote ? (
+                <div data-testid="share-summary">
+                  <p className="mt-3 text-sm font-semibold text-forest-800">{t.shareChosen.replace('{kind}', t[KIND_KEY[share.kind]])}</p>
+                  <div className="mt-2 flex items-center justify-between gap-2 py-2 text-sm">
+                    <span className="min-w-0"><b className="text-forest-950">{name(shareRoom)}</b> <span className="text-ink-500">· {t.shareSeats.replace('{n}', n(seatsNeeded))}</span>
+                      <span className="block text-xs text-ink-500">{t.ppEach.replace('{price}', money(shareQuote.rate)).replace('{n}', n(shareQuote.payAdults))}{shareQuote.kids ? ` + ${t.ppChildLine.replace('{n}', n(shareQuote.kids)).replace('{price}', money(shareQuote.childPrice))}` : ''}{nights.length ? ` × ${t.stayNights.replace('{n}', n(nights.length))}` : ''}</span>
+                      {infants ? <span className="block text-xs text-ink-500">{t.ppInfantLine.replace('{n}', n(infants))}</span> : null}</span>
+                    <button type="button" onClick={() => setShare(null)} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-400 hover:bg-ember-50 hover:text-ember-700" aria-label={t.shareLeave}><Trash2 className="size-4" /></button>
+                  </div>
+                  {nights.length ? (
+                    <div className="mt-2 flex items-center justify-between border-t border-sand-200 pt-3">
+                      <span className="font-semibold text-forest-950">{t.total}</span>
+                      <b className="text-2xl text-ember-700" data-testid="stay-total">{money(total)}</b>
+                    </div>
+                  ) : null}
+                  {nights.length && !shareFits ? <p role="alert" className="mt-2 text-xs font-semibold text-ember-700">{t.shareNoSeats}</p> : null}
+                </div>
+              ) : lines.length ? (
                 <>
                   <p className="mt-3 text-sm font-semibold text-forest-800">{t.staySelected.replace('{n}', n(unitsChosen))}</p>
                   <ul className="mt-2 divide-y divide-sand-100">
                     {lines.map((l) => (
                       <li key={l.room.id} className="flex items-center justify-between gap-2 py-2 text-sm">
                         <span className="min-w-0"><b className="text-forest-950">{name(l.room)}</b> <span className="text-ink-500">× {n(l.n)}</span>
-                          <span className="block text-xs text-ink-500">{money(l.room.price)} × {n(l.n)}{nights.length ? ` × ${t.stayNights.replace('{n}', n(nights.length))}` : ''}</span></span>
+                          <span className="block text-xs text-ink-500">{personQuote
+                            ? personQuote.units.filter((u) => u.roomId === l.room.id).map((u) => t.ppEach.replace('{price}', money(u.rate)).replace('{n}', n(u.billed))).join(' + ')
+                            : `${money(l.room.price)} × ${n(l.n)}`}{nights.length ? ` × ${t.stayNights.replace('{n}', n(nights.length))}` : ''}</span></span>
                         <span className="flex items-center gap-1">
-                          {nights.length ? <span className="whitespace-nowrap font-semibold text-ink-800">{money(l.room.price * l.n * nights.length)}</span> : null}
+                          {nights.length ? <span className="whitespace-nowrap font-semibold text-ink-800">{money(lineNight(l.room.id, l.n, l.room.price) * nights.length)}</span> : null}
                           <button type="button" onClick={() => setRoom(l.room, 0)} className="grid size-8 place-items-center rounded-full text-ink-400 hover:bg-ember-50 hover:text-ember-700" aria-label={`${t.stayRemove} ${name(l.room)}`}><Trash2 className="size-4" /></button>
                         </span>
                       </li>
                     ))}
                   </ul>
+                  {personQuote?.kids ? <p className="flex justify-between gap-2 py-1 text-xs text-ink-600"><span>{t.ppChildLine.replace('{n}', n(personQuote.kids)).replace('{price}', money(childPrice))}{nights.length ? ` × ${t.stayNights.replace('{n}', n(nights.length))}` : ''}</span>{nights.length ? <b className="text-ink-800">{money(personQuote.childPerNight * nights.length)}</b> : null}</p> : null}
+                  {personQuote && infants ? <p className="py-1 text-xs text-ink-600">{t.ppInfantLine.replace('{n}', n(infants))}</p> : null}
                   {nights.length ? (
                     <div className="mt-2 flex items-center justify-between border-t border-sand-200 pt-3">
                       <span className="font-semibold text-forest-950">{t.total}</span>
@@ -357,7 +452,7 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
                 <form data-testid="stay-form" noValidate
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    const d = await submit(e.currentTarget, { rooms: lines.map((l) => ({ room_id: l.room.id, qty: l.n })), check_in: ci, check_out: co, adults, children, locale });
+                    const d = await submit(e.currentTarget, { ...(share ? { share: { room_id: share.roomId, kind: share.kind } } : { rooms: lines.map((l) => ({ room_id: l.room.id, qty: l.n })) }), check_in: ci, check_out: co, adults, children, infants: policy ? infants : 0, locale });
                     if (d?.url) window.location.assign(d.url as string);
                   }}>
                   <Honeypot />
@@ -375,10 +470,10 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
                   <p className="mt-3 flex gap-2 text-xs text-ink-600"><Lock aria-hidden className="mt-0.5 size-3.5 shrink-0 text-forest-700" />{t.stayHoldNote.replace('{min}', n(holdMinutes))}</p>
                 </form>
               ) : (
-                <button type="button" disabled={!lines.length}
+                <button type="button" disabled={!lines.length && !share}
                   onClick={() => { setCalOpen(true); document.getElementById('availability')?.scrollIntoView({ behavior: 'smooth' }); }}
-                  className={cn('w-full rounded-full px-6 py-3 text-sm font-bold', lines.length && !nights.length ? 'bg-forest-800 text-white hover:bg-forest-700' : 'bg-sand-100 text-ink-400')}>
-                  {lines.length && !nights.length ? t.stayEditDates : t.stayBook}
+                  className={cn('w-full rounded-full px-6 py-3 text-sm font-bold', (lines.length || share) && !nights.length ? 'bg-forest-800 text-white hover:bg-forest-700' : 'bg-sand-100 text-ink-400')}>
+                  {(lines.length || share) && !nights.length ? t.stayEditDates : t.stayBook}
                 </button>
               )}
               <p className="mt-3 flex gap-2 text-xs text-ink-500"><ShieldCheck aria-hidden className="mt-0.5 size-3.5 shrink-0 text-forest-700" />{t.stayPayNote}</p>
@@ -388,7 +483,7 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
       </div>
 
       {/* Mobile: total + jump to the booking card */}
-      {lines.length ? (
+      {lines.length || share ? (
         <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-sand-200 bg-white/95 px-4 py-3 shadow-[0_-8px_30px_-12px_rgba(0,0,0,.25)] backdrop-blur lg:hidden">
           <p className="min-w-0 flex-1 text-sm leading-tight"><b className="block text-forest-950">{t.staySelected.replace('{n}', n(unitsChosen))}</b>
             <span className="text-ember-700">{nights.length ? <b className="text-base">{money(total)}</b> : t.stayPickIn}</span></p>

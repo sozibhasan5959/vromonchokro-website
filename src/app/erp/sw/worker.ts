@@ -1,9 +1,13 @@
-/* VromonChokro ERP app: offline pages + booking notifications. Scope /erp (served with Service-Worker-Allowed). */
+/**
+ * The ERP app's service worker, served by ./route.ts at /erp/sw. It goes through Next.js (not a static file) because
+ * Hostinger's CDN serves static .js itself, caches it for a week and drops the Service-Worker-Allowed header.
+ */
+export const WORKER = String.raw`/* VromonChokro ERP app: offline pages + booking notifications. Scope /erp. */
 const VERSION = 'vc-erp-v1';
 const SHELL = 'vc-erp-shell-' + VERSION;
 const PAGES = 'vc-erp-pages';
 const OFFLINE = '/app/offline.html';
-const PRECACHE = [OFFLINE, '/app/icon-192.png', '/app/badge-96.png', '/app/manifest.webmanifest'];
+const PRECACHE = [OFFLINE, '/app/icon-192.png', '/app/badge-96.png', '/erp/manifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -91,3 +95,4 @@ self.addEventListener('notificationclick', (e) => {
     await self.clients.openWindow(target);
   })());
 });
+`;

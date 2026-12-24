@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   icons: { icon: '/icon.png', apple: '/apple-icon.png' },
   // Installable app: Add to Home Screen on Android (Chrome) and iPhone (Safari), opens full screen at /erp.
-  manifest: '/app/manifest.webmanifest',
+  manifest: '/erp/manifest',
   appleWebApp: { capable: true, title: 'ভ্রমণচক্র ERP', statusBarStyle: 'default' },
   other: { 'mobile-web-app-capable': 'yes' },
 };

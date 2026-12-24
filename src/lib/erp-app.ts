@@ -85,7 +85,7 @@ export const isIos = () => typeof navigator !== 'undefined' && (/iPhone|iPad|iPo
 
 export async function registerSW(): Promise<ServiceWorkerRegistration | null> {
   if (!swSupported()) return null;
-  try { return await navigator.serviceWorker.register('/erp/sw.js', { scope: '/erp' }); } catch { return null; }
+  try { return await navigator.serviceWorker.register('/erp/sw', { scope: '/erp', updateViaCache: 'none' }); } catch { return null; }
 }
 async function reg() {
   if (!swSupported()) return null;

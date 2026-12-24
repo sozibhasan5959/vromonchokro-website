@@ -301,18 +301,19 @@ test.describe.serial('booking alerts', () => {
   });
 
   test('installable app: manifest, service worker, works offline', async ({ page, context }) => {
-    const man = await page.request.get('/app/manifest.webmanifest');
+    const man = await page.request.get('/erp/manifest');
     expect(man.headers()['content-type']).toContain('manifest+json');
     const mj = await man.json();
     expect(mj).toMatchObject({ scope: '/erp', display: 'standalone', start_url: '/erp?source=app' });
     expect(mj.icons.some((i: { purpose: string }) => i.purpose === 'maskable')).toBeTruthy();
     for (const i of mj.icons) expect((await page.request.get(i.src)).ok()).toBeTruthy();
-    const sw = await page.request.get('/erp/sw.js');
+    const sw = await page.request.get('/erp/sw');
+    expect(sw.headers()['content-type']).toContain('javascript');
     expect(sw.headers()['service-worker-allowed']).toBe('/erp');
     expect(sw.headers()['cache-control']).toContain('no-cache');
 
     await page.goto('/erp/bookings');
-    expect(await page.locator('link[rel="manifest"]').getAttribute('href')).toBe('/app/manifest.webmanifest');
+    expect(await page.locator('link[rel="manifest"]').getAttribute('href')).toBe('/erp/manifest');
     await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'ভ্রমণচক্র ERP');
     const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
     expect(scope).toMatch(/\/erp$/);

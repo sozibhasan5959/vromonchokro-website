@@ -17,7 +17,7 @@ The page shows the last delivery time and the last error (for example "chat not 
 
 ## Install the app
 
-The ERP is a Progressive Web App on the same domain: manifest `/app/manifest.webmanifest` (scope `/erp`), service worker `/erp/sw.js`.
+The ERP is a Progressive Web App on the same domain: manifest `/erp/manifest` (scope `/erp`), service worker `/erp/sw` (both served by Next.js routes in `src/app/erp/`, not static files: Hostinger's CDN caches static `.js` for a week and drops the `Service-Worker-Allowed` header).
 
 - **Android (Chrome)**: ⋮ › Install app / Add to Home screen.
 - **iPhone (Safari, iOS 16.4+)**: Share › Add to Home Screen. Notifications work only when the app is opened from the Home Screen (Apple's rule).

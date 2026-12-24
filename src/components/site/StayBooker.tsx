@@ -14,6 +14,8 @@ import { readTrip } from '@/lib/trip-prefill';
 import type { Dict } from '@/lib/dictionary';
 import { PersonRates, lowestOf } from './PersonRates';
 import { quotePerson, type Pricing, type ShareKind } from '@/lib/room-pricing';
+import { BoatLayout } from './BoatLayout';
+import type { Deck } from '@/lib/boat-layout';
 
 /** The server's pricing for a room, in the shape the shared price maths expects (the server works it out the same way). */
 const prOf = (r: Room): Pricing | null => r.pricing ? {
@@ -34,7 +36,7 @@ const nightsBetween = (a: string, b: string) => { const out: string[] = []; for 
  * and a sticky "Your stay" card with the price breakdown and the booking form.
  * The server re-checks everything (dates, prices, the partner sheet) when the guest books and again before payment.
  */
-export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; locale: Locale; t: Dict; holdMinutes: number }) {
+export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: string; locale: Locale; t: Dict; holdMinutes: number; boat?: { decks: Deck[] } }) {
   const en = locale === 'en';
   const [month, setMonth] = useState<string | null>(null);
   const [today, setToday] = useState('');
@@ -149,6 +151,13 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
   /** Whole-room price of one line for the summary (per-person rooms: what the guests in its rooms pay). */
   const lineNight = (roomId: number, n: number, price: number) => (personQuote ? personQuote.units.filter((u) => u.roomId === roomId).reduce((s, u) => s + u.amount, 0) : price * n);
   const money = (n: number) => formatMoney(n, 'BDT', locale);
+  // Rooms with the very same per-person prices (a houseboat's cabins): show the price table once above the list, not on every card.
+  const rateKey = (r: Room) => (r.pricing ? JSON.stringify([r.pricing.rates, r.pricing.discount, r.pricing.child_free, r.pricing.child_reduced, r.pricing.child_price]) : null);
+  const perPersonRooms = rooms.filter((r) => r.pricing);
+  const keyCount = perPersonRooms.reduce<Record<string, number>>((m, r) => { const k = rateKey(r)!; m[k] = (m[k] || 0) + 1; return m; }, {});
+  const topKey = Object.entries(keyCount).sort((a, b) => b[1] - a[1])[0];
+  const commonKey = topKey && topKey[1] > 1 ? topKey[0] : null;
+  const common = commonKey ? perPersonRooms.find((r) => rateKey(r) === commonKey) || null : null;
   const name = (r: { name_bn: string; name_en: string }) => (en ? r.name_en : r.name_bn) || r.name_bn;
 
   // Dates changed: never keep more rooms than are free.
@@ -303,8 +312,15 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
         {/* Rooms */}
         <div className="min-w-0">
-          <h3 className="text-xl font-bold text-forest-950">{t.stayRoomsTitle}</h3>
+          {boat ? (
+            <div className="mb-10">
+              <BoatLayout decks={boat.decks} rooms={rooms} locale={locale} t={t} hasDates={nights.length > 0} freeFor={freeFor} qty={qty}
+                onPick={setRoom} onView={setView} lockedKind={perPersonPicked} shareRoomId={share?.roomId ?? null} money={money} />
+            </div>
+          ) : null}
+          <h3 id="cabins" className="scroll-mt-40 text-xl font-bold text-forest-950">{boat ? t.hbCabinDetails : t.stayRoomsTitle}</h3>
           <p className="text-sm text-ink-600">{nights.length ? t.stayRoomsHint : t.stayDatesFirst}</p>
+          {common?.pricing ? <div className="mt-4 rounded-2xl border border-sand-200 bg-white p-4" data-testid="common-rates"><PersonRates p={common.pricing} t={t} locale={locale} money={money} maxGuests={common.max_guests} compact /></div> : null}
           <ul className="mt-4 space-y-4">
             {rooms.map((r) => {
               const imgs = (r.media || []).filter((m) => m.type === 'image');
@@ -340,7 +356,7 @@ export function StayBooker({ slug, locale, t, holdMinutes }: { slug: string; loc
                           : <p className="whitespace-nowrap text-right"><b className="text-xl text-ember-700">{money(r.price)}</b><span className="block text-[11px] text-ink-500">{t.perNight}</span></p>}
                       </div>
                       {note ? <p className="text-sm text-ink-700">{note}</p> : null}
-                      {r.pricing ? <PersonRates p={r.pricing} t={t} locale={locale} money={money} maxGuests={r.max_guests} compact /> : null}
+                      {r.pricing && rateKey(r) !== commonKey ? <PersonRates p={r.pricing} t={t} locale={locale} money={money} maxGuests={r.max_guests} compact /> : null}
                       {ams.length ? (
                         <ul className="flex flex-wrap gap-1.5">
                           {ams.slice(0, 4).map((a) => { const I = amenityIcon(a); return <li key={a} className="inline-flex items-center gap-1 rounded-full bg-forest-50 px-2.5 py-1 text-xs text-forest-800"><I aria-hidden className="size-3.5" />{a}</li>; })}

@@ -1,0 +1,33 @@
+-- 020: houseboat page: decks and cabin positions for the boat layout, onboard details and tags. Safe to re-run.
+SET NAMES utf8mb4;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'properties' AND COLUMN_NAME = 'decks');
+SET @s := IF(@c = 0, 'ALTER TABLE properties ADD COLUMN decks TEXT NULL COMMENT ''Houseboat decks: JSON [{name_bn, name_en, note_bn, note_en, front_bn, front_en}]''', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'properties' AND COLUMN_NAME = 'onboard');
+SET @s := IF(@c = 0, 'ALTER TABLE properties ADD COLUMN onboard TEXT NULL COMMENT ''Onboard details: JSON [{title_bn, title_en, body_bn, body_en}]''', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'properties' AND COLUMN_NAME = 'tags_bn');
+SET @s := IF(@c = 0, 'ALTER TABLE properties ADD COLUMN tags_bn TEXT NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'properties' AND COLUMN_NAME = 'tags_en');
+SET @s := IF(@c = 0, 'ALTER TABLE properties ADD COLUMN tags_en TEXT NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'property_rooms' AND COLUMN_NAME = 'deck');
+SET @s := IF(@c = 0, 'ALTER TABLE property_rooms ADD COLUMN deck VARCHAR(60) NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'property_rooms' AND COLUMN_NAME = 'side');
+SET @s := IF(@c = 0, 'ALTER TABLE property_rooms ADD COLUMN side VARCHAR(10) NULL COMMENT ''left, right or center of the walkway''', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'property_rooms' AND COLUMN_NAME = 'row_no');
+SET @s := IF(@c = 0, 'ALTER TABLE property_rooms ADD COLUMN row_no SMALLINT NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'property_rooms' AND COLUMN_NAME = 'room_no');
+SET @s := IF(@c = 0, 'ALTER TABLE property_rooms ADD COLUMN room_no VARCHAR(20) NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'property_rooms' AND COLUMN_NAME = 'badge_bn');
+SET @s := IF(@c = 0, 'ALTER TABLE property_rooms ADD COLUMN badge_bn VARCHAR(40) NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'property_rooms' AND COLUMN_NAME = 'badge_en');
+SET @s := IF(@c = 0, 'ALTER TABLE property_rooms ADD COLUMN badge_en VARCHAR(40) NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;

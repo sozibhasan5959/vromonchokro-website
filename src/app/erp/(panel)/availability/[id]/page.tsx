@@ -6,6 +6,7 @@ import { dhakaToday } from '@/lib/dates';
 import { addDays } from '@/lib/stay-parse';
 import { ACTIVE, listRooms, loadSource } from '@/lib/server/availability';
 import { connectionInfo } from '@/lib/server/google-sheets';
+import { deckNames } from '@/lib/boat-layout';
 import { AvailabilityAdmin, SheetBadge, type DayCell } from '@/components/admin/AvailabilityAdmin';
 import { Badge, PageTitle, btn } from '@/components/admin/ui';
 
@@ -18,7 +19,7 @@ export default async function PropertyAvailability({ params, searchParams }: { p
   const me = await requireUser(can.manageBookings);
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
-  const p = await queryOne<{ id: number; name_en: string | null; name_bn: string; type: string; slug: string; status: string }>('SELECT id, name_en, name_bn, type, slug, status FROM properties WHERE id = ?', [id]);
+  const p = await queryOne<{ id: number; name_en: string | null; name_bn: string; type: string; slug: string; status: string; decks: string | null }>('SELECT id, name_en, name_bn, type, slug, status, decks FROM properties WHERE id = ?', [id]);
   if (!p) notFound();
   const today = dhakaToday();
   const sp = await searchParams;
@@ -71,7 +72,7 @@ export default async function PropertyAvailability({ params, searchParams }: { p
     <>
       <PageTitle title={p.name_en || p.name_bn} sub={<span><span className="capitalize">{p.type}</span> · room availability{p.status !== 'published' ? ` · ${p.status} (not on the website)` : ''}</span>}
         actions={<><Link className={btn.secondary} href="/erp/availability">All properties</Link><Link className={btn.primary} href={`/erp/rooms/${p.id}`}>Rooms &amp; photos</Link><a className={btn.secondary} href={`/${p.type === 'houseboat' ? 'houseboats' : 'resorts'}/${p.slug}#availability`} target="_blank" rel="noreferrer">View on website</a></>} />
-      <AvailabilityAdmin property={{ id: p.id, name: p.name_en || p.name_bn, type: p.type, slug: p.slug }} rooms={rooms} source={src ? (source as never) : null}
+      <AvailabilityAdmin property={{ id: p.id, name: p.name_en || p.name_bn, type: p.type, slug: p.slug }} rooms={rooms} decks={p.type === 'houseboat' ? deckNames(p.decks) : null} source={src ? (source as never) : null}
         days={days} today={today} cells={cells} month={month} prev={month > shift(today.slice(0, 7), -12) ? shift(month, -1) : null} next={shift(month, 1)}
         canEdit={can.editBookings(me.role)} canSettings={can.manageSettings(me.role)} google={info.mode} />
       {groups.length ? (

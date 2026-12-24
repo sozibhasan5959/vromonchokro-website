@@ -62,6 +62,10 @@ function roomFrom(b: Record<string, any>) {
     media_json: roomMedia(b.media), description_bn: longText(b.description_bn), description_en: longText(b.description_en),
     amenities_bn: longText(b.amenities_bn, 2000), amenities_en: longText(b.amenities_en, 2000),
     bed_bn: cleanText(b.bed_bn, 120) || null, bed_en: cleanText(b.bed_en, 120) || null,
+    // Where the cabin sits on the boat layout (houseboats): deck name, side of the walkway, row and cabin number.
+    deck: cleanText(b.deck, 60) || null, side: ['left', 'right', 'center'].includes(String(b.side)) ? String(b.side) : null,
+    row_no: num(b.row_no, 1, 200, 'Row', true), room_no: cleanText(b.room_no, 20) || null,
+    badge_bn: cleanText(b.badge_bn, 40) || null, badge_en: cleanText(b.badge_en, 40) || null,
     ...pricingFrom(b),
   };
 }

@@ -17,6 +17,8 @@ export type StayRoom = {
   id: number; name_bn: string; name_en: string; note_bn: string | null; note_en: string | null; units: number; max_guests: number | null; price: number; free: number[];
   bed_bn?: string | null; bed_en?: string | null; description_bn?: string | null; description_en?: string | null;
   amenities_bn?: string[]; amenities_en?: string[]; media?: RoomMedia[];
+  /** Place on the boat layout (houseboats). */
+  deck?: string | null; side?: string | null; row_no?: number | null; room_no?: string | null; badge_bn?: string | null; badge_en?: string | null;
   /** Set when the room is priced per person by group size (houseboats). */
   pricing?: RoomPricingInfo | null;
 };

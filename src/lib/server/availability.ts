@@ -23,6 +23,7 @@ export type Room = {
   max_guests: number | null; price_per_night: string | null; note_bn: string | null; note_en: string | null; is_active: number; sort_order: number;
   media_json?: string | null; description_bn?: string | null; description_en?: string | null; amenities_bn?: string | null; amenities_en?: string | null;
   bed_bn?: string | null; bed_en?: string | null;
+  deck?: string | null; side?: string | null; row_no?: number | null; room_no?: string | null; badge_bn?: string | null; badge_en?: string | null;
 };
 /** One room type in a booking: `qty` units of `room`. */
 export type RoomLine = { room: Room; qty: number };

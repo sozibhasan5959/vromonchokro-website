@@ -43,6 +43,8 @@ export function GET(req: Request, { params }: { params: Promise<{ slug: string }
       rooms: rooms.map((r) => ({
         id: r.id, name_bn: r.name_bn, name_en: r.name_en || r.name_bn, note_bn: r.note_bn, note_en: r.note_en || r.note_bn,
         units: r.units, max_guests: r.max_guests,
+        deck: r.deck || null, side: r.side || null, row_no: r.row_no ?? null, room_no: r.room_no || null,
+        badge_bn: r.badge_bn || null, badge_en: r.badge_en || r.badge_bn || null,
         bed_bn: r.bed_bn || null, bed_en: r.bed_en || r.bed_bn || null,
         description_bn: r.description_bn || null, description_en: r.description_en || r.description_bn || null,
         amenities_bn: lines(r.amenities_bn), amenities_en: lines(r.amenities_en || r.amenities_bn),

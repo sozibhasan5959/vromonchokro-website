@@ -226,3 +226,4 @@
 @media (prefers-reduced-motion: reduce) {
   .vc-popup-scrim, .vc-popup-card, .vc-popup-badge, .vc-popup-out .vc-popup-card, .vc-popup-out .vc-popup-scrim { animation: none; }
 }
+@keyframes hbzoom { from { transform: scale(1.08); } to { transform: scale(1); } }

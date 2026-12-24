@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { BedDouble, Clock, Hotel, MapPin, MessageCircle, Phone, Ship, Users } from 'lucide-react';
+import { BedDouble, Clock, Hotel, MapPin, MessageCircle, Phone, Users } from 'lucide-react';
 import { PageHero, Html, JsonLd, breadcrumbLd, Breadcrumbs } from './misc';
 import { PhotoMosaic } from './Gallery';
 import { AmenityItem } from './amenity-icon';
@@ -14,6 +14,7 @@ import type { Row } from '@/lib/repos/content';
 import { query } from '@/lib/db';
 import { lowestPerPerson, pricingOf } from '@/lib/room-pricing';
 import { StayBooker } from './StayBooker';
+import { HouseboatView } from './HouseboatView';
 
 type Type = 'resort' | 'houseboat';
 const pathOf = (type: Type) => (type === 'houseboat' ? '/houseboats' : '/resorts');
@@ -69,6 +70,33 @@ export async function PropertyDetail({ type, slug, locale, t, settings }: { type
     facts.length || p.check_in || p.check_out ? { href: '#good-to-know', label: t.pvGoodToKnow } : null,
   ].filter(Boolean) as { href: string; label: string }[];
 
+  const ld = (
+    <>
+      <JsonLd data={breadcrumbLd(base, locale, crumbs)} />
+      <JsonLd data={{
+        '@context': 'https://schema.org', '@type': type === 'houseboat' ? 'LodgingBusiness' : 'Resort', name, image: absUrl(base, p.cover_image),
+        description: pick(p, 'summary', locale) || excerpt(content, 300), url: `${base}${lp(locale, `${pathOf(type)}/${p.slug}`)}`,
+        address: location, telephone: `+88${b.phone_primary}`,
+        ...(amenities.length ? { amenityFeature: amenities.map((a) => ({ '@type': 'LocationFeatureSpecification', name: a, value: true })) } : {}),
+        ...(p.check_in ? { checkinTime: p.check_in } : {}), ...(p.check_out ? { checkoutTime: p.check_out } : {}),
+        ...(p.price_from ? { priceRange: `${p.currency} ${Number(p.price_from)}+` } : {}),
+      }} />
+    </>
+  );
+  if (type === 'houseboat') {
+    const onboard = parseJson<{ title_bn: string; title_en: string; body_bn: string; body_en: string }[]>(p.onboard, []).filter((x) => x && (x.title_bn || x.title_en || x.body_bn || x.body_en));
+    const cabinShots = roomRows.flatMap((r) => parseJson<{ type: string; url: string }[]>(r.media_json as string, [])
+      .filter((m) => m && m.type === 'image' && m.url).slice(0, 6).map((m) => ({ src: m.url, label: String((locale === 'en' ? r.name_en || r.name_bn : r.name_bn) || '') })));
+    const guests = roomRows.reduce((s, r) => s + (Number(r.max_guests) || 0) * (Number(r.units) || 1), 0) || Number(p.max_guests) || 0;
+    const cabins = roomRows.reduce((s, r) => s + (Number(r.units) || 1), 0) || Number(p.rooms) || 0;
+    const perPersonFrom = roomRows.some((r) => pricingOf(r).mode === 'person');
+    return (
+      <HouseboatView p={p} locale={locale} t={t} b={b} name={name} crumbs={crumbs} images={images} cabinShots={cabinShots} content={content}
+        amenities={amenities} facts={facts} onboard={onboard} location={location} fromPrice={fromPrice} perPersonFrom={perPersonFrom}
+        hasRooms={hasRooms} cabins={cabins} guests={guests} others={others} wa={wa} ld={ld} />
+    );
+  }
+
   const info = (
     <div className="min-w-0 space-y-12">
       {content ? (
@@ -107,7 +135,7 @@ export async function PropertyDetail({ type, slug, locale, t, settings }: { type
           <div className="mt-6 flex flex-wrap items-end justify-between gap-6">
             <div className="min-w-0 max-w-3xl">
               <p className="inline-flex items-center gap-1.5 text-sm font-semibold tracking-wide text-ember-600">
-                {type === 'houseboat' ? <Ship aria-hidden className="size-4" /> : <Hotel aria-hidden className="size-4" />}{listLabel}
+                <Hotel aria-hidden className="size-4" />{listLabel}
                 {location ? <span className="inline-flex items-center gap-1 font-normal text-ink-600"><span aria-hidden>·</span><MapPin aria-hidden className="size-4" />{location}</span> : null}
               </p>
               <h1 className="mt-2 text-[2rem] font-bold leading-tight text-forest-950 md:text-[2.75rem]">{name}</h1>
@@ -175,15 +203,7 @@ export async function PropertyDetail({ type, slug, locale, t, settings }: { type
           </section>
         ) : null}
       </article>
-      <JsonLd data={breadcrumbLd(base, locale, crumbs)} />
-      <JsonLd data={{
-        '@context': 'https://schema.org', '@type': type === 'houseboat' ? 'LodgingBusiness' : 'Resort', name, image: absUrl(base, p.cover_image),
-        description: pick(p, 'summary', locale) || excerpt(content, 300), url: `${base}${lp(locale, `${pathOf(type)}/${p.slug}`)}`,
-        address: location, telephone: `+88${b.phone_primary}`,
-        ...(amenities.length ? { amenityFeature: amenities.map((a) => ({ '@type': 'LocationFeatureSpecification', name: a, value: true })) } : {}),
-        ...(p.check_in ? { checkinTime: p.check_in } : {}), ...(p.check_out ? { checkoutTime: p.check_out } : {}),
-        ...(p.price_from ? { priceRange: `${p.currency} ${Number(p.price_from)}+` } : {}),
-      }} />
+      {ld}
     </>
   );
 }

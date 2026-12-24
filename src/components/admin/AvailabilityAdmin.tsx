@@ -106,6 +106,7 @@ export type RoomRow = {
   price_per_night: string | null; note_bn: string | null; note_en: string | null; is_active: number; sort_order: number;
   media_json?: string | null; description_bn?: string | null; description_en?: string | null; amenities_bn?: string | null; amenities_en?: string | null;
   bed_bn?: string | null; bed_en?: string | null;
+  deck?: string | null; side?: string | null; row_no?: number | null; room_no?: string | null; badge_bn?: string | null; badge_en?: string | null;
 } & PricingRow;
 type RoomMediaItem = { type: 'image' | 'video'; url: string };
 const parseMedia = (raw?: string | null): RoomMediaItem[] => { try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -120,6 +121,8 @@ type Props = {
   property: { id: number; name: string; type: string; slug: string };
   rooms: RoomRow[]; source: SourceRow | null; days: string[]; today: string; cells: Record<number, DayCell[]>;
   month: string; prev: string | null; next: string; canEdit: boolean; canSettings: boolean; google: Connection['mode'];
+  /** Deck names of a houseboat (null for resorts): rooms are placed on the boat layout by deck. */
+  decks?: string[] | null;
 };
 
 export function AvailabilityAdmin(p: Props) {
@@ -223,7 +226,7 @@ export function AvailabilityAdmin(p: Props) {
         ) : null}
       </section>
 
-      <RoomsEditor rooms={p.rooms} url={url} canEdit={p.canEdit} />
+      <RoomsEditor rooms={p.rooms} url={url} canEdit={p.canEdit} decks={p.decks} />
       <details className="rounded-xl border border-ink-100 bg-white">
         <summary className="cursor-pointer px-5 py-3 text-sm font-semibold text-ink-700">Advanced sheet settings (not needed normally)</summary>
         <div className="border-t border-ink-100"><SheetSource source={p.source} url={url} canEdit={p.canSettings} google={p.google} /></div>
@@ -232,7 +235,7 @@ export function AvailabilityAdmin(p: Props) {
   );
 }
 
-export function RoomsEditor({ rooms, url, canEdit }: { rooms: RoomRow[]; url: string; canEdit: boolean }) {
+export function RoomsEditor({ rooms, url, canEdit, decks }: { rooms: RoomRow[]; url: string; canEdit: boolean; decks?: string[] | null }) {
   const [adding, setAdding] = useState(rooms.length === 0);
   return (
     <section className="rounded-xl border border-ink-100 bg-white p-5" data-testid="rooms-editor">
@@ -247,14 +250,30 @@ export function RoomsEditor({ rooms, url, canEdit }: { rooms: RoomRow[]; url: st
       </div>
       <p className="mb-4 text-sm text-ink-700"><b>Units</b> = how many identical rooms of this type. <b>Name in sheet</b> = exactly how the resort writes it (for several, separate with commas: <i>Deluxe 1, Deluxe 2</i>; numbered names like &quot;Deluxe 3&quot; also match &quot;Deluxe&quot;). The price per night is what guests pay online.</p>
       <div className="space-y-3">
-        {rooms.map((r) => <RoomForm key={r.id} r={r} url={url} canEdit={canEdit} />)}
-        {adding ? <RoomForm url={url} canEdit={canEdit} onDone={() => setAdding(false)} /> : null}
+        {decks ? <BoatLayoutHelp rooms={rooms} decks={decks} /> : null}
+        {rooms.map((r) => <RoomForm key={r.id} r={r} url={url} canEdit={canEdit} decks={decks} />)}
+        {adding ? <RoomForm url={url} canEdit={canEdit} decks={decks} onDone={() => setAdding(false)} /> : null}
       </div>
     </section>
   );
 }
 
-function RoomForm({ r, url, canEdit, onDone }: { r?: RoomRow; url: string; canEdit: boolean; onDone?: () => void }) {
+/** Houseboats: how the cabins sit on the boat layout the website draws, and which rooms are on no deck yet. */
+function BoatLayoutHelp({ rooms, decks }: { rooms: RoomRow[]; decks: string[] }) {
+  const norm = (x: string) => x.trim().toLowerCase();
+  const off = rooms.filter((r) => r.is_active && !(r.deck && decks.some((d) => norm(d) === norm(r.deck!))));
+  return (
+    <div className="rounded-lg border border-forest-100 bg-white p-4 text-sm text-ink-700" data-testid="boat-layout-help">
+      <p className="font-semibold text-forest-950">Boat layout on the website</p>
+      {decks.length ? (
+        <p className="mt-1">Decks: {decks.map((d) => <b key={d} className="mr-1 rounded bg-forest-50 px-1.5 py-0.5 text-forest-900">{d}</b>)}. Open a cabin and set <b>Deck</b>, <b>Side</b> (left / right of the walkway, or across the full width) and <b>Row</b> (1 = front of the boat). Left empty, cabins fill rows left, right, left, right in their order.</p>
+      ) : <p className="mt-1">Add the boat&apos;s decks (Main deck, Upper deck …) in <i>Edit houseboat → Decks</i>. With one deck or none, every cabin shows on one deck.</p>}
+      {decks.length > 1 && off.length ? <p className="mt-1 text-ember-700">Not on a deck yet (shown on the first deck): {off.map((r) => r.name_en || r.name_bn).join(', ')}</p> : null}
+    </div>
+  );
+}
+
+function RoomForm({ r, url, canEdit, onDone, decks }: { r?: RoomRow; url: string; canEdit: boolean; onDone?: () => void; decks?: string[] | null }) {
   const { busy, run } = useRun();
   const [media, setMedia] = useState<RoomMediaItem[]>(() => parseMedia(r?.media_json));
   const [open, setOpen] = useState(!r);
@@ -289,6 +308,18 @@ function RoomForm({ r, url, canEdit, onDone }: { r?: RoomRow; url: string; canEd
         <RoomPricingEditor r={r} mode={mode} onMode={setMode} maxGuests={maxG} />
         <label className="sm:col-span-3"><Label>Bed (Bangla)</Label><input name="bed_bn" className={inputCls} defaultValue={r?.bed_bn || ''} maxLength={120} placeholder="১টি কিং বেড" /></label>
         <label className="sm:col-span-3"><Label>Bed (English)</Label><input name="bed_en" className={inputCls} defaultValue={r?.bed_en || ''} maxLength={120} placeholder="1 king bed" /></label>
+        {decks ? (
+          <div className="grid gap-3 rounded-lg bg-forest-50/60 p-3 sm:col-span-12 sm:grid-cols-12" data-testid="room-place">
+            <p className="text-xs font-semibold uppercase tracking-wide text-forest-800 sm:col-span-12">Place on the boat layout</p>
+            <label className="sm:col-span-3"><Label>Deck</Label><input name="deck" list="vc-decks" className={inputCls} defaultValue={r?.deck || decks[0] || ''} maxLength={60} placeholder="Main deck" /></label>
+            <label className="sm:col-span-3"><Label>Side of the walkway</Label><select name="side" className={inputCls} defaultValue={r?.side || ''}><option value="">Automatic</option><option value="left">Left</option><option value="right">Right</option><option value="center">Full width (across)</option></select></label>
+            <label className="sm:col-span-2"><Label hint="1 = front">Row</Label><input name="row_no" type="number" min={1} max={200} className={inputCls} defaultValue={r?.row_no ?? ''} placeholder="Auto" /></label>
+            <label className="sm:col-span-2"><Label>Cabin no.</Label><input name="room_no" className={inputCls} defaultValue={r?.room_no || ''} maxLength={20} placeholder="101" /></label>
+            <label className="sm:col-span-1"><Label>Tag (বাংলা)</Label><input name="badge_bn" className={inputCls} defaultValue={r?.badge_bn || ''} maxLength={40} placeholder="এসি" /></label>
+            <label className="sm:col-span-1"><Label>Tag (Eng)</Label><input name="badge_en" className={inputCls} defaultValue={r?.badge_en || ''} maxLength={40} placeholder="AC" /></label>
+            <datalist id="vc-decks">{decks.map((d) => <option key={d} value={d} />)}</datalist>
+          </div>
+        ) : null}
         <label className="sm:col-span-1"><Label>Order</Label><input name="sort_order" type="number" className={inputCls} defaultValue={r?.sort_order ?? 0} /></label>
         <label className="sm:col-span-2"><Label>Active</Label><select name="is_active" className={inputCls} defaultValue={r && !r.is_active ? '0' : '1'}><option value="1">Yes</option><option value="0">No (hidden)</option></select></label>
         <label className="sm:col-span-6"><Label>Short note (Bangla)</Label><input name="note_bn" className={inputCls} defaultValue={r?.note_bn || ''} maxLength={255} placeholder="লেক ভিউ, এসি" /></label>

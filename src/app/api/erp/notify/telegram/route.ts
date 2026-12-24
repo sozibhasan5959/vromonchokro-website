@@ -2,7 +2,7 @@ import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
 import { readJson } from '@/lib/server/admin-resource';
 import { execute } from '@/lib/db';
-import { botToken, notifySettings, parseChatIds, recentChats, removeToken, saveToken, sendTelegram, TelegramError } from '@/lib/server/telegram';
+import { BOT_ID_AS_CHAT, botIdOf, botToken, notifySettings, parseChatIds, recentChats, removeToken, saveToken, sendTelegram, TelegramError } from '@/lib/server/telegram';
 import { encryptionReady } from '@/lib/server/secret-box';
 
 /**
@@ -14,7 +14,8 @@ export function GET(req: Request) {
   return handle(async () => {
     await adminGuard(req, can.manageSettings);
     const s = await notifySettings();
-    return json({ ...s, has_token: !!(await botToken()), encryption: encryptionReady() });
+    const token = await botToken();
+    return json({ ...s, has_token: !!token, bot_id: botIdOf(token), encryption: encryptionReady() });
   });
 }
 
@@ -40,6 +41,7 @@ export function POST(req: Request) {
           if (enabled && !(await botToken())) throw new HttpError(422, 'Save the bot token first.');
           if (enabled && !ids.length) throw new HttpError(422, 'Add at least one chat id (use "Find chat id").');
           if (String(b.chat_ids || '').trim() && !ids.length) throw new HttpError(422, 'Chat ids are numbers like 123456789 or -1001234567890, or @channelname.');
+          if (ids.includes(botIdOf(await botToken()) || '-')) throw new HttpError(422, BOT_ID_AS_CHAT);
           await execute('UPDATE notify_settings SET telegram_enabled = ?, telegram_chat_ids = ?, telegram_staff_bookings = ?, updated_by = ? WHERE id = 1',
             [enabled ? 1 : 0, ids.join(', ') || null, b.staff_bookings === false ? 0 : 1, user.id]);
           await logActivity(user.id, 'update', 'telegram', 'settings');
@@ -49,6 +51,8 @@ export function POST(req: Request) {
           return json({ chats: await recentChats() });
         case 'test': {
           const ids = b.chat_ids ? parseChatIds(String(b.chat_ids)) : undefined;
+          if (b.chat_ids && !ids?.length) throw new HttpError(422, 'Chat ids are numbers like 123456789 or -1001234567890, or @channelname.');
+          if (ids?.includes(botIdOf(await botToken()) || '-')) throw new HttpError(422, BOT_ID_AS_CHAT);
           const r = await sendTelegram('✅ <b>ভ্রমণচক্র ERP</b>\nটেলিগ্রাম নোটিফিকেশন ঠিকমতো কাজ করছে। নতুন বুকিং এলে এই চ্যাটে সাথে সাথে মেসেজ আসবে।', undefined, ids);
           if (!r.sent) throw new HttpError(422, r.error || 'Not sent');
           return json({ ok: true, sent: r.sent });

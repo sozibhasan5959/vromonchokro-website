@@ -21,6 +21,12 @@ export async function notifySettings(): Promise<NotifySettings> {
   return row || { telegram_enabled: 0, telegram_chat_ids: null, telegram_staff_bookings: 1, telegram_bot_name: null, telegram_last_ok_at: null, telegram_last_error: null };
 }
 
+/** The bot's own id is the number before ':' in its token. Telegram never lets a bot message itself. */
+export const botIdOf = (token: string | null | undefined) => (token ? token.split(':')[0] : null);
+export const BOT_ID_AS_CHAT = 'This chat id is the bot\'s own id (the number before ":" in the token), and a bot cannot message itself. '
+  + 'Use your own id: open the bot in Telegram, press Start, then press "Find chat id". '
+  + '(এটা বটের নিজের আইডি। টেলিগ্রামে বটটা খুলে Start চাপুন, তারপর "Find chat id" চাপুন।)';
+
 export async function botToken(): Promise<string | null> {
   const row = await queryOne<{ sealed: string }>("SELECT sealed FROM app_secrets WHERE name = 'telegram_bot'").catch(() => null);
   return open(row?.sealed)?.token || null;
@@ -45,6 +51,8 @@ async function call<T>(token: string, method: string, body?: Record<string, unkn
   if (!data?.ok) {
     const d = data?.description || `HTTP ${res.status}`;
     if (res.status === 401) throw new TelegramError('Telegram says the bot token is wrong (Unauthorized). Copy it again from @BotFather.');
+    if (/can't send messages to (the )?bots?|bots can't send messages to bots/i.test(d)) throw new TelegramError(BOT_ID_AS_CHAT);
+    if (/webhook is active/i.test(d)) throw new TelegramError('WEBHOOK_ACTIVE');
     if (/chat not found/i.test(d)) throw new TelegramError('Chat not found: open the bot in Telegram and press Start (or add it to the group), then try again.');
     if (/bot was blocked/i.test(d)) throw new TelegramError('This person blocked the bot. Unblock it in Telegram and press Start.');
     if (/not enough rights|have no rights/i.test(d)) throw new TelegramError('The bot may not post in this channel. Make it an admin of the channel.');
@@ -76,11 +84,19 @@ export async function recentChats(): Promise<{ id: string; title: string; type: 
   if (!token) throw new TelegramError('Save the bot token first.');
   type Upd = { message?: { chat: Chat }; channel_post?: { chat: Chat }; my_chat_member?: { chat: Chat }; edited_message?: { chat: Chat } };
   type Chat = { id: number; type: string; title?: string; first_name?: string; last_name?: string; username?: string };
-  const ups = await call<Upd[]>(token, 'getUpdates', { limit: 100, allowed_updates: ['message', 'channel_post', 'my_chat_member'] });
+  const ask = () => call<Upd[]>(token, 'getUpdates', { limit: 100, allowed_updates: ['message', 'channel_post', 'my_chat_member'] });
+  let ups: Upd[];
+  try { ups = await ask(); } catch (e) {
+    // A bot used by another tool before may have a webhook, which blocks getUpdates. We only send, so remove it.
+    if ((e as Error).message !== 'WEBHOOK_ACTIVE') throw e;
+    await call(token, 'deleteWebhook', { drop_pending_updates: false });
+    ups = await ask();
+  }
+  const self = botIdOf(token);
   const out = new Map<string, { id: string; title: string; type: string }>();
   for (const u of ups) {
     const c = u.message?.chat || u.channel_post?.chat || u.my_chat_member?.chat || u.edited_message?.chat;
-    if (!c) continue;
+    if (!c || String(c.id) === self) continue;
     const title = c.title || [c.first_name, c.last_name].filter(Boolean).join(' ') || (c.username ? `@${c.username}` : String(c.id));
     out.set(String(c.id), { id: String(c.id), title, type: c.type });
   }
@@ -99,6 +115,7 @@ export async function sendTelegram(html: string, button?: { text: string; url: s
   let sent = 0;
   let error: string | null = null;
   for (const chat_id of ids) {
+    if (chat_id === botIdOf(token)) { error = BOT_ID_AS_CHAT; continue; }
     const body: Record<string, unknown> = { chat_id, text: html, parse_mode: 'HTML', disable_web_page_preview: true };
     // Telegram only accepts public https links on buttons.
     if (button && /^https:\/\//.test(button.url) && !/localhost|127\.0\.0\.1/.test(button.url)) body.reply_markup = { inline_keyboard: [[{ text: button.text, url: button.url }]] };

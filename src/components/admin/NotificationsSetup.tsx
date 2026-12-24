@@ -123,7 +123,7 @@ export function DeviceNotifications({ devices }: { devices: number }) {
 
 type TgState = {
   telegram_enabled: number; telegram_chat_ids: string | null; telegram_staff_bookings: number; telegram_bot_name: string | null;
-  telegram_last_ok_at: string | null; telegram_last_error: string | null; has_token: boolean; encryption: boolean;
+  telegram_last_ok_at: string | null; telegram_last_error: string | null; has_token: boolean; bot_id: string | null; encryption: boolean;
 };
 
 /** Admins: Telegram bot for booking messages. */
@@ -158,8 +158,21 @@ export function TelegramSetup({ initial }: { initial: TgState }) {
   const findChats = () => run('chats', async () => {
     const r = (await api('/api/erp/notify/telegram', { body: { action: 'chats' } })) as { chats: { id: string; title: string; type: string }[] };
     setChats(r.chats);
+    // Only one person / group has written to the bot: that is the chat. Put it in the box (replacing a wrong bot id).
+    if (r.chats.length === 1) {
+      const only = r.chats[0].id;
+      setIds((v) => {
+        const keep = v.split(/[\s,;]+/).filter((x) => x && x !== s.bot_id && x !== only);
+        return [...keep, only].join(', ');
+      });
+      toast(`Chat found: ${r.chats[0].title}. Now press "Send a test message".`);
+    }
   });
-  const addChat = (id: string) => setIds((v) => (v.split(/[\s,;]+/).includes(id) ? v : [v.trim(), id].filter(Boolean).join(', ')));
+  const addChat = (id: string) => setIds((v) => {
+    const keep = v.split(/[\s,;]+/).filter((x) => x && x !== s.bot_id);
+    return keep.includes(id) ? keep.join(', ') : [...keep, id].join(', ');
+  });
+  const botIdTyped = !!s.bot_id && ids.split(/[\s,;]+/).includes(s.bot_id);
   const save = () => run('save', async () => {
     const r = (await api('/api/erp/notify/telegram', { body: { action: 'save', enabled, chat_ids: ids, staff_bookings: staff } })) as { chat_ids: string[] };
     setIds(r.chat_ids.join(', '));
@@ -197,7 +210,7 @@ export function TelegramSetup({ initial }: { initial: TgState }) {
                 </div>
               ) : null}
               <div className="flex flex-wrap gap-2">
-                <input type="password" autoComplete="off" spellCheck={false} value={token} onChange={(e) => setToken(e.target.value)} placeholder={s.has_token ? 'Paste a new token to replace it' : 'Paste the bot token'} aria-label="Bot token" className={cn(inputCls, 'min-w-0 flex-1 font-mono')} />
+                <input type="text" name="vc-telegram-bot-token" autoComplete="off" autoCorrect="off" autoCapitalize="off" data-1p-ignore data-lpignore="true" spellCheck={false} value={token} onChange={(e) => setToken(e.target.value)} placeholder={s.has_token ? 'Paste a new token to replace it' : 'Paste the bot token'} aria-label="Bot token" className={cn(inputCls, 'min-w-0 flex-1 font-mono')} />
                 <button type="button" className={btn.primary} onClick={saveToken} disabled={!token.trim() || !!busy || !s.encryption} data-testid="tg-save-token">{busy === 'token' ? <Loader2 className="size-4 animate-spin" /> : null}Check & save</button>
               </div>
             </>
@@ -209,6 +222,13 @@ export function TelegramSetup({ initial }: { initial: TgState }) {
                 <input value={ids} onChange={(e) => setIds(e.target.value)} placeholder="Chat id, e.g. 123456789 or -1001234567890" aria-label="Chat ids" className={cn(inputCls, 'min-w-0 flex-1 font-mono')} data-testid="tg-chat-ids" />
                 <button type="button" className={btn.secondary} onClick={findChats} disabled={!s.has_token || !!busy} data-testid="tg-find"><Search className="size-4" />{busy === 'chats' ? 'Looking…' : 'Find chat id'}</button>
               </div>
+              {botIdTyped && (
+                <p role="alert" data-testid="tg-botid-warning" className="rounded-md bg-ember-50 px-3 py-2 text-ember-800">
+                  <b>{s.bot_id}</b> is the bot&apos;s own id (the number before “:” in the token). A bot cannot message itself, so nothing would arrive.
+                  Open <b>@{s.telegram_bot_name || 'your bot'}</b> in Telegram, press <b>Start</b>, then press <b>Find chat id</b>.
+                  <span className="mt-1 block">এটা বটের নিজের আইডি। টেলিগ্রামে বটটা খুলে <b>Start</b> চাপুন, তারপর <b>Find chat id</b> চাপুন, আপনার আইডি নিজে থেকে বসে যাবে।</span>
+                </p>
+              )}
               {chats && (chats.length ? (
                 <ul className="divide-y divide-ink-100 rounded-md border border-ink-100" data-testid="tg-chats">
                   {chats.map((c) => (
@@ -218,7 +238,7 @@ export function TelegramSetup({ initial }: { initial: TgState }) {
                     </li>
                   ))}
                 </ul>
-              ) : <p className="rounded-md bg-sand-100 px-3 py-2 text-ink-700">No chats yet. Send a message to the bot (or in the group with the bot), wait a few seconds and press Find again.</p>)}
+              ) : <p className="rounded-md bg-sand-100 px-3 py-2 text-ink-700">No one has written to the bot yet. Open <b>@{s.telegram_bot_name || 'your bot'}</b> in Telegram and press <b>Start</b> (or send “hi”), then press Find again. কেউ এখনো বটকে মেসেজ দেয়নি: টেলিগ্রামে বটটা খুলে Start চাপুন, তারপর আবার Find চাপুন।</p>)}
               <p className="text-xs text-ink-500">Several chats are fine: separate them with commas.</p>
             </>
           ))}

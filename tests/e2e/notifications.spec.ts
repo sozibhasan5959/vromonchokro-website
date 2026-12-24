@@ -104,6 +104,15 @@ test.describe.serial('booking alerts', () => {
     expect(secret.sealed).not.toContain('AAHe2e');
     expect(JSON.stringify(await (await admin.get('/api/erp/notify/telegram')).json())).not.toContain('AAHe2e');
 
+    // The bot's own id (the number before ":" in the token) is caught: a bot cannot message itself.
+    await box.getByTestId('tg-chat-ids').fill('123456789');
+    await expect(box.getByTestId('tg-botid-warning')).toContainText("bot's own id");
+    await box.getByTestId('tg-test').click();
+    await expect(page.getByText(/a bot cannot message itself/).last()).toBeVisible();
+    expect((await erp({ action: 'save', enabled: true, chat_ids: '123456789' })).status()).toBe(422);
+    await box.getByTestId('tg-chat-ids').fill('');
+    await expect(box.getByTestId('tg-botid-warning')).toHaveCount(0);
+
     // Find chat id lists who wrote to the bot; Add puts it in the box.
     await box.getByTestId('tg-find').click();
     const chats = box.getByTestId('tg-chats');
@@ -111,6 +120,14 @@ test.describe.serial('booking alerts', () => {
     await expect(chats).toContainText('E2E Team Group');
     await chats.locator('li', { hasText: 'E2E Owner' }).getByRole('button', { name: 'Add' }).click();
     await expect(box.getByTestId('tg-chat-ids')).toHaveValue('555000111');
+    // Only one person wrote to the bot: Find fills the box by itself and replaces a wrong bot id.
+    const all = tg.updates.slice();
+    tg.updates.splice(1);
+    await box.getByTestId('tg-chat-ids').fill('123456789');
+    await box.getByTestId('tg-find').click();
+    await expect(box.getByTestId('tg-chat-ids')).toHaveValue('555000111');
+    await expect(box.getByTestId('tg-botid-warning')).toHaveCount(0);
+    tg.updates.splice(0, tg.updates.length, ...all);
 
     tg.sent.length = 0;
     await box.getByTestId('tg-test').click();

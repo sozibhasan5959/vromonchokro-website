@@ -125,7 +125,7 @@ export function BoatLayout({ decks, rooms, locale, t, hasDates, freeFor, qty, on
         ].map((x) => (
           <div key={x.k} className="rounded-xl bg-white/[.06] px-3 py-2 ring-1 ring-white/10">
             <dt className={cn('text-[11px] font-semibold text-white/55', en && 'uppercase tracking-wider')}>{x.k}</dt>
-            <dd className="mt-0.5 truncate text-sm font-bold text-white">{x.v}</dd>
+            <dd className="mt-0.5 line-clamp-2 text-sm font-bold leading-snug text-white">{x.v}</dd>
           </div>
         ))}
       </dl>

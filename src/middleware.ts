@@ -3,7 +3,7 @@ import { VERIFY_FILE_RE } from './lib/site-verification';
 
 // English is the default locale and lives at the root ("/tours"); Bengali lives under "/bn".
 // Internally every public page is served from app/[locale], so unprefixed paths are rewritten to /en/...
-const BYPASS = /^\/(erp|api|uploads|seed|brand|_next|sitemap\.xml|robots\.txt|icon|apple-icon|favicon|manifest)/;
+const BYPASS = /^\/(erp|api|app\/|uploads|seed|brand|_next|sitemap\.xml|robots\.txt|icon|apple-icon|favicon|manifest)/;
 
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

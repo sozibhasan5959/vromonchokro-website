@@ -1,0 +1,154 @@
+'use client';
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BellRing, Volume2, X } from 'lucide-react';
+import { useAdmin } from './AdminProvider';
+import { keepPushAlive, playChimes, setBadge, unlockAudio } from '@/lib/erp-app';
+
+type Item = { id: number; invoice_no: string; name: string; item: string | null; total: number; check_in: string | null; source: string; created_at: string };
+
+const money = (n: number) => `৳${Math.round(n).toLocaleString('en-IN')}`;
+const bnNum = (n: number) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
+function when(s: string) {
+  const d = new Date(s.replace(' ', 'T'));
+  if (Number.isNaN(d.getTime())) return s;
+  const today = new Date().toDateString() === d.toDateString();
+  return d.toLocaleString('en-GB', today ? { hour: 'numeric', minute: '2-digit', hour12: true } : { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+}
+
+/**
+ * New-booking alerts inside the ERP (web and installed app): a chime per booking and a popup.
+ * Bookings that came while nobody was looking (overnight, say) chime one after another the next time the ERP opens.
+ * Checks every 15 s, and at once when a push arrives. A booking stays "unseen" until its popup was really shown.
+ */
+export function BookingAlerts() {
+  const { api } = useAdmin();
+  const [items, setItems] = useState<Item[]>([]);
+  const [missed, setMissed] = useState(false);
+  const [needTap, setNeedTap] = useState(0);
+  const shown = useRef(0);
+  const unseen = useRef<number>(0);
+  const busy = useRef(false);
+  const first = useRef(true);
+  const baseTitle = useRef('');
+
+  const markSeen = useCallback(async () => {
+    const top = unseen.current;
+    if (!top) return;
+    unseen.current = 0;
+    setBadge(0);
+    if (baseTitle.current) document.title = baseTitle.current;
+    await api('/api/erp/notify/feed', { body: { seen: top } }).catch(() => { unseen.current = Math.max(unseen.current, top); });
+  }, [api]);
+
+  const ring = useCallback(async (n: number) => {
+    if (await playChimes(n)) { setNeedTap(0); await markSeen(); return; }
+    setNeedTap((x) => x + n);
+  }, [markSeen]);
+
+  const check = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const r = (await api('/api/erp/notify/feed')) as { items: Item[] };
+      const fresh = r.items.filter((i) => i.id > shown.current);
+      const isFirst = first.current;
+      first.current = false;
+      if (!fresh.length) return;
+      shown.current = Math.max(...fresh.map((i) => i.id));
+      unseen.current = Math.max(unseen.current, shown.current);
+      setItems((prev) => [...[...fresh].reverse(), ...prev].slice(0, 20));
+      setMissed(isFirst && fresh.length > 0);
+      if (!baseTitle.current) baseTitle.current = document.title.replace(/^\(\d+\)\s*/, '');
+      document.title = `(${fresh.length}) ${baseTitle.current}`;
+      setBadge(fresh.length);
+      await ring(fresh.length);
+    } catch { /* offline or signed out: try again next time */ } finally { busy.current = false; }
+  }, [api, ring]);
+
+  useEffect(() => {
+    // Automated tests of other ERP screens switch the popup off for their browser tab.
+    try { if (sessionStorage.getItem('vc-alerts-off') || localStorage.getItem('vc-alerts-off')) return; } catch { /* storage blocked */ }
+    check();
+    keepPushAlive(api);
+    let t = window.setInterval(check, 15_000);
+    const vis = () => {
+      window.clearInterval(t);
+      t = window.setInterval(check, document.hidden ? 45_000 : 15_000);
+      if (!document.hidden) check();
+    };
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type === 'booking') { check(); window.setTimeout(check, 3000); }
+      if (e.data?.type === 'open' && typeof e.data.url === 'string' && e.data.url.startsWith(location.origin)) location.href = e.data.url;
+    };
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('online', check);
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', vis);
+      window.removeEventListener('online', check);
+      navigator.serviceWorker?.removeEventListener('message', onMsg);
+    };
+  }, [api, check]);
+
+  // Sound was blocked (no tap on the page yet): the first tap anywhere plays the waiting chimes.
+  useEffect(() => {
+    if (!needTap) return;
+    const go = async () => {
+      if (!(await unlockAudio())) return;
+      const n = needTap;
+      setNeedTap(0);
+      await playChimes(n);
+      await markSeen();
+    };
+    window.addEventListener('pointerdown', go, { once: true });
+    window.addEventListener('keydown', go, { once: true });
+    return () => { window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go); };
+  }, [needTap, markSeen]);
+
+  const close = () => { setItems([]); setMissed(false); setNeedTap(0); markSeen(); };
+  if (!items.length) return null;
+  const many = items.length > 1;
+
+  return (
+    <div role="alertdialog" aria-labelledby="ba-title" data-testid="booking-alert"
+      className="fixed inset-x-3 top-3 z-[110] mx-auto max-w-md animate-[baIn_.45s_cubic-bezier(.2,.9,.3,1.2)] overflow-hidden rounded-2xl border border-white/10 bg-forest-950/95 text-white shadow-2xl shadow-black/30 backdrop-blur sm:left-auto sm:right-5 sm:top-5 sm:mx-0 sm:w-[400px]">
+      <div className="flex items-start gap-3 px-4 pb-3 pt-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-400 text-forest-950">
+          <BellRing className="size-5 origin-top animate-[baRing_1.2s_ease-in-out_2]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p id="ba-title" className="text-[15px] font-bold leading-snug">
+            {missed && many ? `আপনি না থাকাকালীন ${bnNum(items.length)}টি নতুন বুকিং এসেছে` : many ? `${bnNum(items.length)}টি নতুন বুকিং` : 'নতুন বুকিং এসেছে'}
+          </p>
+          <p className="text-[12px] text-white/60">ভ্রমণচক্র ERP · এইমাত্র</p>
+        </div>
+        <button type="button" onClick={close} aria-label="বন্ধ করুন" data-testid="booking-alert-close" className="-mr-1 rounded-full p-1.5 text-white/60 hover:bg-white/10 hover:text-white"><X className="size-4" /></button>
+      </div>
+      <ul className="max-h-[50dvh] divide-y divide-white/8 overflow-y-auto border-t border-white/8">
+        {items.map((b) => (
+          <li key={b.id}>
+            <Link href={`/erp/bookings/${b.id}`} onClick={close} data-testid="booking-alert-item" className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/6">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">{b.name}{b.item ? <span className="font-normal text-white/70"> · {b.item}</span> : null}</p>
+                <p className="truncate text-[12px] text-white/55">{b.invoice_no} · {b.source} · {when(b.created_at)}</p>
+              </div>
+              {b.total > 0 ? <span className="shrink-0 text-sm font-bold text-amber-300">{money(b.total)}</span> : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {needTap ? (
+        <button type="button" data-testid="booking-alert-tap" className="flex w-full items-center justify-center gap-2 border-t border-white/8 bg-amber-400 px-4 py-2.5 text-sm font-semibold text-forest-950">
+          <Volume2 className="size-4" /> শব্দ শুনতে যেকোনো জায়গায় ট্যাপ করুন
+        </button>
+      ) : (
+        <div className="flex gap-2 border-t border-white/8 px-4 py-2.5">
+          <Link href="/erp/bookings" onClick={close} className="flex-1 rounded-lg bg-white px-3 py-2 text-center text-sm font-semibold text-forest-950 hover:bg-sand-100">সব বুকিং দেখুন</Link>
+          <button type="button" onClick={close} className="rounded-lg px-3 py-2 text-sm font-semibold text-white/80 hover:bg-white/10">ঠিক আছে</button>
+        </div>
+      )}
+    </div>
+  );
+}

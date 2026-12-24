@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2142">
+<title>অফলাইন | ভ্রমণচক্র ERP</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #1d2142; color: #fff;
+    font-family: "Hind Siliguri", system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+  .card { max-width: 360px; }
+  img { width: 88px; height: 88px; border-radius: 22px; }
+  h1 { font-size: 22px; margin: 18px 0 8px; }
+  p { color: rgba(255,255,255,.72); line-height: 1.6; margin: 0 0 20px; font-size: 15px; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 11px 22px; background: #fff; color: #1d2142; cursor: pointer; }
+  small { display: block; margin-top: 16px; color: rgba(255,255,255,.5); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <img src="/app/icon-192.png" alt="">
+  <h1>ইন্টারনেট সংযোগ নেই</h1>
+  <p>এই পেজটা আগে খোলা হয়নি, তাই অফলাইনে দেখানো যাচ্ছে না। আগে খোলা পেজগুলো অফলাইনেও দেখা যাবে। নেট ফিরলে নিজে থেকেই আবার চালু হবে।</p>
+  <button type="button" onclick="location.reload()">আবার চেষ্টা করুন</button>
+  <small>No internet connection. Pages you opened before still work offline.</small>
+</div>
+<script>addEventListener('online', function () { location.reload(); });</script>
+</body>
+</html>

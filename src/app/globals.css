@@ -227,3 +227,8 @@
   .vc-popup-scrim, .vc-popup-card, .vc-popup-badge, .vc-popup-out .vc-popup-card, .vc-popup-out .vc-popup-scrim { animation: none; }
 }
 @keyframes hbzoom { from { transform: scale(1.08); } to { transform: scale(1); } }
+
+/* ERP booking alert popup */
+@keyframes baIn { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes baRing { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(9deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { [data-testid="booking-alert"], [data-testid="booking-alert"] * { animation: none !important; } }

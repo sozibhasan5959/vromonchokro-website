@@ -117,6 +117,9 @@ export async function createBooking(d: NewBooking): Promise<{ id: number; invoic
   await execute('UPDATE bookings SET invoice_no = ? WHERE id = ?', [invoice_no, id]);
   // Column added by migration 006; only touched when a promo code was used.
   if (d.promo_code) await execute('UPDATE bookings SET promo_code = ? WHERE id = ?', [d.promo_code, id]);
+  // Telegram + phone notifications a moment later, once rooms and payment are saved.
+  const { queueBookingAlert } = await import('./booking-alerts');
+  queueBookingAlert(id);
   return { id, invoice_no, token };
 }
 

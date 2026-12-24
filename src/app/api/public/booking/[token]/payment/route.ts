@@ -6,6 +6,7 @@ import { execute, queryOne } from '@/lib/db';
 import { cleanText } from '@/lib/server/sanitize';
 import { lp } from '@/lib/i18n';
 import { recheckStay } from '@/lib/server/availability';
+import { queuePaymentAlert } from '@/lib/server/booking-alerts';
 
 /** Customer reports a manual payment (bKash, Nagad, bank...). It stays "pending" until staff verify it. */
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -26,12 +27,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     if (b.room_id && Number(b.awaiting_payment) === 1) await recheckStay(b);
     const pending = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM booking_payments WHERE booking_id = ? AND status = 'pending'", [b.id]);
     if (Number(pending?.n) >= 5) throw new HttpError(429, 'tooMany');
-    await execute(
+    const ins = await execute(
       "INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, sender, submitted_by) VALUES (?, ?, ?, 'manual', 'pending', ?, ?, 'customer')",
       [b.id, Math.round(d.amount * 100) / 100, m.code, cleanText(d.trx_id, 80), d.sender ? cleanText(d.sender, 60) : null],
     );
     const wasDraft = Number(b.awaiting_payment) === 1;
     if (wasDraft) await execute('UPDATE bookings SET awaiting_payment = 0 WHERE id = ?', [b.id]);
+    queuePaymentAlert(b.id, ins.insertId);
     return json({ ok: true, url: lp(b.locale === 'en' ? 'en' : 'bn', `/booking/${b.token}${wasDraft ? '?new=1' : ''}`) });
   });
 }

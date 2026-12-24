@@ -7,8 +7,9 @@ import {
   LayoutDashboard, Inbox, Mail, Users2, Map, CalendarDays, MapPin, Stamp, Hotel, Ship, Newspaper, Tags, FileText,
   LayoutTemplate, GalleryHorizontal, MessageSquareQuote, HelpCircle, Images, FolderOpen, Menu as MenuIcon, Settings,
   Search, Rocket, ArrowRightLeft, UserCog, History, DatabaseBackup, KeyRound, LogOut, X, ExternalLink, CalendarCheck, CalendarPlus, Wallet, CreditCard, Type, TicketPercent, Heart, Receipt, Contact, ListChecks, UsersRound, CalendarRange,
-  ConciergeBell, Fingerprint, Palette, ChartColumn, BedDouble, Bot, MessagesSquare, TrendingUp,
+  ConciergeBell, Fingerprint, Palette, ChartColumn, BedDouble, Bot, MessagesSquare, TrendingUp, BellRing,
 } from 'lucide-react';
+import { appSignOut } from '@/lib/erp-app';
 import { cn } from '@/lib/cn';
 import { useAdmin } from './AdminProvider';
 
@@ -21,7 +22,7 @@ const ICONS = {
   'hero-slides': GalleryHorizontal, testimonials: MessageSquareQuote, faqs: HelpCircle, gallery: Images, media: FolderOpen, menu: MenuIcon,
   settings: Settings, 'page-seo': Search, seo: Rocket, bookings: CalendarCheck, 'new-booking': CalendarPlus, payments: Wallet, 'payment-settings': CreditCard, assistant: Bot, 'ai-chats': MessagesSquare, 'site-text': Type, redirects: ArrowRightLeft, users: UserCog, logs: History, backup: DatabaseBackup, account: KeyRound,
   offers: TicketPercent, memories: Heart, expenses: Receipt, customers: Contact, services: ConciergeBell, attendance: Fingerprint, customize: Palette, reports: ChartColumn, rooms: BedDouble,
-  tasks: ListChecks, team: UsersRound, availability: CalendarRange, sales: TrendingUp,
+  tasks: ListChecks, team: UsersRound, availability: CalendarRange, sales: TrendingUp, notifications: BellRing,
 } as const;
 export type IconKey = keyof typeof ICONS;
 
@@ -36,6 +37,7 @@ export function Sidebar({ groups }: { groups: { title: string; items: { href: st
   // The most specific link wins: /erp/assistant/chats is not also "AI assistant", /erp/bookings/new is not "Bookings".
   const isActive = (href: string) => matches(href) && !hrefs.some((h) => h.length > href.length && h.startsWith(href + '/') && matches(h));
   async function signOut() {
+    await appSignOut(api);
     await api('/api/erp/auth/logout', { method: 'POST' }).catch(() => {});
     window.location.href = '/erp/login';
   }

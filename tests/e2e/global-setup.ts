@@ -32,6 +32,8 @@ export default async function globalSetup(config: FullConfig) {
   await page.fill('#password', password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL(/\/erp$/);
+  // Other specs must not be covered by the new-booking popup; notifications.spec.ts removes this to test it.
+  await page.evaluate(() => localStorage.setItem('vc-alerts-off', '1'));
   fs.mkdirSync('tests/e2e/.auth', { recursive: true });
   await page.context().storageState({ path: STATE });
   await browser.close();

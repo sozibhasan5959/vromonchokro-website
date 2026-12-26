@@ -1,3 +1,4 @@
+import { dmy } from '@/lib/dates';
 import React from 'react';
 import { formatMoney } from '@/lib/i18n';
 import type { Bookable, Booking, InvoiceLine } from '@/lib/server/bookings';
@@ -44,7 +45,8 @@ const L = {
     ps: { unpaid: 'Unpaid', partial: 'Partly paid', paid: 'Paid', refunded: 'Refunded' } as Record<string, string>,
     types: { tour: 'Tour package', event: 'Event', resort: 'Resort stay', houseboat: 'Houseboat', visa: 'Visa service', custom: 'Custom trip' } as Record<string, string>,
     groups: { package: 'Package', rooms: 'Rooms', service: 'Services', food: 'Food', transport: 'Transport', ticket: 'Tickets & activities', other: 'Other' } as Record<string, string>,
-    roomNote: (q: string) => { const [r, n] = q.split(' × '); return `${r} room${r === '1' ? '' : 's'} × ${n} night${n === '1' ? '' : 's'}`; },
+    roomNote: (q: string) => { const [r, n] = q.split(' × '); return `${r} room${r === '1' ? '' : 's'} × ${n === 'day' ? 'day trip' : `${n} night${n === '1' ? '' : 's'}`}`; },
+    dayTrip: 'Day-long trip',
     per: 'per', thanks: 'Thank you for travelling with us', billed: 'Invoice for', issued: 'Issued',
   },
   bn: {
@@ -59,23 +61,22 @@ const L = {
     ps: { unpaid: 'পরিশোধ হয়নি', partial: 'আংশিক পরিশোধ', paid: 'পরিশোধিত', refunded: 'ফেরত' } as Record<string, string>,
     types: { tour: 'ট্যুর প্যাকেজ', event: 'ইভেন্ট', resort: 'রিসোর্ট', houseboat: 'হাউসবোট', visa: 'ভিসা সার্ভিস', custom: 'কাস্টম ট্রিপ' } as Record<string, string>,
     groups: { package: 'প্যাকেজ', rooms: 'রুম', service: 'সার্ভিস', food: 'খাবার', transport: 'যাতায়াত', ticket: 'টিকেট ও অ্যাক্টিভিটি', other: 'অন্যান্য' } as Record<string, string>,
-    roomNote: (q: string) => { const [r, n] = q.split(' × '); return `${r}টি রুম × ${n} রাত`; },
+    roomNote: (q: string) => { const [r, n] = q.split(' × '); return `${r}টি রুম × ${n === 'day' ? 'ডে ট্রিপ' : `${n} রাত`}`; },
+    dayTrip: 'ডে-লং ট্রিপ',
     per: 'প্রতি', thanks: 'আমাদের সাথে ভ্রমণের জন্য ধন্যবাদ', billed: 'ইনভয়েস', issued: 'তারিখ',
   },
 };
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export function fmtDay(v?: string | null) {
-  if (!v) return '';
-  const [y, m, d] = String(v).slice(0, 10).split('-').map(Number);
-  if (!y || !m || !d) return String(v);
-  return `${String(d).padStart(2, '0')} ${MONTHS[m - 1]} ${y}`;
-}
+/** Dates read dd/mm/yyyy everywhere. */
+export const fmtDay = (v?: string | null) => (v ? dmy(v) : '');
 export function nights(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
   const n = Math.round((Date.parse(String(b).slice(0, 10)) - Date.parse(String(a).slice(0, 10))) / 86400000);
   return n > 0 ? n : null;
 }
+
+/** Same day in and out: a day-long trip. */
+export const isDayTrip = (a?: string | null, b?: string | null) => !!a && !!b && String(a).slice(0, 10) === String(b).slice(0, 10);
 
 const money = (n: number, c: string) => formatMoney(n, c, 'en') || '–';
 
@@ -141,7 +142,7 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
     [t.duration, item?.duration],
     [isStay ? t.checkIn : t.travel, fmtDay(b.check_in) || t.toConfirm],
     [isStay ? t.checkOut : t.ret, fmtDay(b.check_out)],
-    [t.nights, n],
+    [t.nights, n ?? (isDayTrip(b.check_in, b.check_out) ? t.dayTrip : null)],
     [t.guests, guests],
     [t.rooms, b.rooms],
   ];
@@ -353,7 +354,7 @@ function SignatureInvoice({ data, copy, lang }: { data: InvoiceData; copy: Copy;
   const facts: [string, React.ReactNode][] = ([
     [t.service, typeLabel], [t.package, b.item_title || b.destination || '–'], [t.location, item?.location || (b.item_title ? b.destination : null)],
     [t.duration, item?.duration], [isStay ? t.checkIn : t.travel, fmtDay(b.check_in) || t.toConfirm], [isStay ? t.checkOut : t.ret, fmtDay(b.check_out)],
-    [t.nights, n], [t.guests, `${b.adults} ${t.adults}${b.children ? `, ${b.children} ${t.children}` : ''}`], [t.rooms, b.rooms],
+    [t.nights, n ?? (isDayTrip(b.check_in, b.check_out) ? t.dayTrip : null)], [t.guests, `${b.adults} ${t.adults}${b.children ? `, ${b.children} ${t.children}` : ''}`], [t.rooms, b.rooms],
   ] as [string, React.ReactNode][]).filter(([, v]) => v !== null && v !== undefined && v !== '');
   return (
     <article className="inv-sheet" data-template="signature" data-copy={copy} style={{ padding: 0, display: 'grid', gridTemplateColumns: '56mm 1fr' }}>
@@ -493,7 +494,7 @@ export function TripSheet({ data, trip, lang }: { data: InvoiceData; trip: TripI
   const L0 = L[lang];
   const { b, item, business: biz } = data;
   const isStay = ['resort', 'houseboat'].includes(b.item_type);
-  const dates = [fmtDay(b.check_in), fmtDay(b.check_out)].filter(Boolean).join(' – ');
+  const dates = [...new Set([fmtDay(b.check_in), fmtDay(b.check_out)])].filter(Boolean).join(' – ');
   const h3: React.CSSProperties = { fontSize: '0.78em', fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: '#1d2142', margin: '0 0 1.5mm' };
   const section: React.CSSProperties = { marginBottom: '5mm', breakInside: 'avoid' };
   const list = (items: string[], mark: string, color: string) => (

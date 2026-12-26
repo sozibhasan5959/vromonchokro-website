@@ -16,6 +16,8 @@ export type DocFile = { id: number; item_key: string; label: string; original_na
 
 export const DOC_MAX_BYTES = 10 * 1048576;
 export const DOC_MAX_FILES = 40;
+/** A payment screenshot: stored with the booking's private files, but not part of the guest's document checklist. */
+export const PROOF_KEY = 'payment_proof';
 const DOC_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 /** Private folder, next to the public upload folder (so it is outside the app folder too). Override with PRIVATE_DIR. */
@@ -70,12 +72,13 @@ export const listDocs = (bookingId: number) =>
 export class DocError extends Error { constructor(public code: string, public status = 422) { super(code); } }
 
 /** Validate and store one file. `code` errors are dictionary keys shown to the customer. */
-export async function saveDoc(b: Booking, file: File, itemKey: string, by: { staff?: number } = {}) {
+export async function saveDoc(b: Booking, file: File, itemKey: string, by: { staff?: number } = {}): Promise<number> {
   if (!(file instanceof File) || !file.size) throw new DocError('docChooseFile');
   if (file.size > DOC_MAX_BYTES) throw new DocError('docTooLarge', 413);
   const items = await checklistFor(b);
+  const proof = itemKey === PROOF_KEY;
   const item = items.find((i) => i.key === itemKey);
-  if (itemKey !== 'other' && !item) throw new DocError('docUnknownItem');
+  if (itemKey !== 'other' && !proof && !item) throw new DocError('docUnknownItem');
   const n = await queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM booking_documents WHERE booking_id = ?', [b.id]);
   if (Number(n?.n) >= DOC_MAX_FILES) throw new DocError('docTooMany');
   const buf = Buffer.from(await file.arrayBuffer());
@@ -86,14 +89,16 @@ export async function saveDoc(b: Booking, file: File, itemKey: string, by: { sta
   if (!full) throw new DocError('docSaveFailed', 500);
   await mkdir(path.dirname(full), { recursive: true });
   await writeFile(full, buf, { flag: 'wx', mode: 0o600 });
-  const label = item ? item.label_en || item.label_bn : 'Other document';
+  const label = item ? item.label_en || item.label_bn : proof ? 'Payment screenshot' : 'Other document';
   const name = file.name.replace(/[^\p{L}\p{N} ._()-]/gu, '').slice(0, 150) || `document${type.ext}`;
+  let id = 0;
   try {
-    await execute('INSERT INTO booking_documents (booking_id, item_key, label, file_path, original_name, mime, size, uploaded_by, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [b.id, itemKey, label, rel, name, type.mime, buf.length, by.staff ? 'staff' : 'customer', by.staff || null]);
+    id = (await execute('INSERT INTO booking_documents (booking_id, item_key, label, file_path, original_name, mime, size, uploaded_by, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [b.id, itemKey, label, rel, name, type.mime, buf.length, by.staff ? 'staff' : 'customer', by.staff || null])).insertId;
   } catch (e) { await unlink(full).catch(() => {}); throw e; }
   await execute('INSERT INTO booking_notes (booking_id, user_id, note) VALUES (?, ?, ?)',
     [b.id, by.staff || null, `${by.staff ? 'Staff' : 'Customer'} uploaded a document: ${label} (${name})`]).catch(() => {});
+  return id;
 }
 
 export async function getDoc(bookingId: number, docId: number) {
@@ -103,7 +108,7 @@ export async function getDoc(bookingId: number, docId: number) {
 
 export async function deleteDoc(bookingId: number, docId: number, opts: { customerOnly?: boolean; staff?: number } = {}) {
   const d = await getDoc(bookingId, docId);
-  if (!d || (opts.customerOnly && d.uploaded_by !== 'customer')) return false;
+  if (!d || (opts.customerOnly && (d.uploaded_by !== 'customer' || d.item_key === PROOF_KEY))) return false;
   await execute('DELETE FROM booking_documents WHERE id = ?', [d.id]);
   if (d.full) await unlink(d.full).catch(() => {});
   await execute('INSERT INTO booking_notes (booking_id, user_id, note) VALUES (?, ?, ?)',

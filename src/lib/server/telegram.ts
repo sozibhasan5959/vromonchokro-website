@@ -119,13 +119,21 @@ export async function sendTelegram(html: string, button?: { text: string; url: s
     const body: Record<string, unknown> = { chat_id, text: html, parse_mode: 'HTML', disable_web_page_preview: true };
     // Telegram only accepts public https links on buttons.
     if (button && /^https:\/\//.test(button.url) && !/localhost|127\.0\.0\.1/.test(button.url)) body.reply_markup = { inline_keyboard: [[{ text: button.text, url: button.url }]] };
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try { await call(token, 'sendMessage', body); sent++; error = null; break; } catch (e) {
-        error = (e as Error).message;
-        if (e instanceof TelegramError && !/reach Telegram/.test(error)) break;
+    let failed: string | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try { await call(token, 'sendMessage', body); sent++; failed = null; break; } catch (e) {
+        failed = (e as Error).message;
+        // A message must never be lost over its looks: refused button or formatting → send it plain.
+        if (/button|url|parse|entit/i.test(failed)) {
+          delete body.reply_markup; delete body.parse_mode;
+          body.text = html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') + (button ? `\n${button.url}` : '');
+          continue;
+        }
+        if (e instanceof TelegramError && !/reach Telegram/.test(failed)) break;
         await new Promise((r) => setTimeout(r, 1500));
       }
     }
+    if (failed) error = failed;
   }
   await execute(`UPDATE notify_settings SET ${sent ? 'telegram_last_ok_at = NOW(), ' : ''}telegram_last_error = ? WHERE id = 1`, [error ? error.slice(0, 500) : null]).catch(() => {});
   return { sent, error };

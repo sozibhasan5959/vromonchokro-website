@@ -32,7 +32,8 @@ test.describe.serial('ERP: booking taken by phone or at the office', () => {
     await f.getByLabel('Full name').fill('E2E Walkin Guest');
     await f.getByLabel('Phone / WhatsApp').fill('01711111111');
     await f.getByRole('tab', { name: 'Houseboat' }).click();
-    await f.getByLabel('Package').selectOption(`houseboat:${BOAT}`);
+    await f.getByLabel('Package', { exact: true }).click();
+    await f.locator(`[role="option"][data-key="houseboat:${BOAT}"]`).click();
     await f.getByLabel('Check-in').fill(day(40));
     await f.getByLabel('Check-out').fill(day(42));
     await f.getByLabel('Adults').fill('5');
@@ -52,7 +53,7 @@ test.describe.serial('ERP: booking taken by phone or at the office', () => {
     await f.getByLabel('Advance received (৳)').fill('10000');
     await f.getByRole('button', { name: 'bKash' }).click();
     const trx = `E2E${Date.now()}`;
-    await f.getByLabel('Transaction ID').fill(trx);
+    await f.getByLabel('Transaction ID (optional)').fill(trx);
     // Rooms (2 × 6000 + 10000) × 2 nights = 44,000; guide 3,000; BBQ 5 × 900 = 4,500.
     await expect(page.getByTestId('new-booking-total')).toHaveText('৳51,500');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/erp-new-booking.png`, fullPage: true });

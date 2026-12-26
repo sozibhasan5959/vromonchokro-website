@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, MessageCircle, Navigation, Phone } from 'lucide-react';
 import { can, requireUser } from '@/lib/server/auth';
 import { query, queryOne } from '@/lib/db';
-import { dhakaToday } from '@/lib/dates';
+import { dhakaToday, dmy } from '@/lib/dates';
 import { activeStaff, ago, latestStatuses, workload, type StaffRow, type StatusRow } from '@/lib/server/team';
 import { mapUrl } from '@/components/admin/StatusCard';
 import { Avatar, NewTask, ProfileForm, StatusUpdater } from '@/components/admin/TeamAdmin';
@@ -100,7 +100,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
             {enq.length ? <ul className="space-y-2 text-sm">{enq.map((e) => <li key={e.id} className="flex items-center justify-between gap-2"><Link href={`/erp/enquiries/${e.id}`} className="min-w-0 truncate text-forest-800 hover:underline">{e.reference} · {e.name}</Link><Badge value={e.status} /></li>)}</ul> : <p className="text-sm text-ink-500">None open.</p>}
           </Card>
           <Card title={`Bookings handling (${bk.length})`}>
-            {bk.length ? <ul className="space-y-2 text-sm">{bk.map((b) => <li key={b.id} className="flex items-center justify-between gap-2"><Link href={`/erp/bookings/${b.id}`} className="min-w-0 truncate text-forest-800 hover:underline">{b.invoice_no} · {b.name}</Link><span className="shrink-0 text-xs text-ink-500">{b.check_in || ''}</span></li>)}</ul> : <p className="text-sm text-ink-500">None open.</p>}
+            {bk.length ? <ul className="space-y-2 text-sm">{bk.map((b) => <li key={b.id} className="flex items-center justify-between gap-2"><Link href={`/erp/bookings/${b.id}`} className="min-w-0 truncate text-forest-800 hover:underline">{b.invoice_no} · {b.name}</Link><span className="shrink-0 text-xs text-ink-500">{dmy(b.check_in)}</span></li>)}</ul> : <p className="text-sm text-ink-500">None open.</p>}
           </Card>
           {activity.length ? (
             <Card title="Recent activity in the ERP">

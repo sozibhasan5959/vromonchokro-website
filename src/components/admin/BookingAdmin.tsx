@@ -1,4 +1,6 @@
 'use client';
+import { ShotInput } from './PackagePicker';
+import { DateInput } from '@/components/DateInput';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Check, Copy, Loader2, MessageCircle, Plus, Printer, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
@@ -129,7 +131,7 @@ export function DetailsForm({ id, b, canEdit, startOpen = false }: { id: number;
       if (await run(`/api/erp/bookings/${id}`, { method: 'PATCH', body }, 'Details saved')) setOpen(false);
     }}>
       {fields.map(([k, l, type]) => (
-        <label key={k} className="text-sm">{l}<input name={k} type={type || 'text'} defaultValue={b[k] ?? ''} className={`${inputCls} mt-1`} /></label>
+        <label key={k} className="text-sm">{l}{type === 'date' ? <span className="mt-1 block"><DateInput name={k} defaultValue={b[k] ?? ''} className={inputCls} /></span> : <input name={k} type={type || 'text'} defaultValue={b[k] ?? ''} className={`${inputCls} mt-1`} />}</label>
       ))}
       <div className="flex gap-2 sm:col-span-2">
         <button className={btn.primary} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}Save details</button>
@@ -143,19 +145,29 @@ const METHODS = [['cash', 'Cash'], ['bkash', 'bKash'], ['nagad', 'Nagad'], ['roc
 
 export function PaymentForm({ id, staff, me, canVerify, due }: { id: number; staff: Staff[]; me: number; canVerify: boolean; due: number }) {
   const { busy, run } = useAct();
+  const { api, toast } = useAdmin();
+  const router = useRouter();
   const [verified, setVerified] = useState(canVerify);
+  const [shot, setShot] = useState<File | null>(null);
   return (
     <form className="grid gap-3 sm:grid-cols-2" onSubmit={async (e) => {
       e.preventDefault();
       const form = e.currentTarget;
       const body = { ...Object.fromEntries(new FormData(form).entries()), verified };
-      if (await run(`/api/erp/bookings/${id}/payments`, { body }, 'Payment recorded')) form.reset();
+      const r = await run(`/api/erp/bookings/${id}/payments`, { body }, 'Payment recorded');
+      if (!r) return;
+      if (shot) {
+        const fd = new FormData(); fd.set('file', shot);
+        try { await api(`/api/erp/payments/${r.id}/proof`, { form: fd }); router.refresh(); } catch (err) { toast(`Screenshot not saved: ${(err as Error).message}`, 'error'); }
+      }
+      setShot(null); form.reset();
     }}>
       <label className="text-sm">Amount<input name="amount" inputMode="decimal" required defaultValue={due > 0 ? String(due) : ''} className={`${inputCls} mt-1`} /></label>
       <label className="text-sm">Method<select name="method" className={`${inputCls} mt-1`}>{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-      <label className="text-sm">Transaction ID / receipt no.<input name="trx_id" className={`${inputCls} mt-1`} /></label>
+      <label className="text-sm">Transaction ID / receipt no. (optional)<input name="trx_id" className={`${inputCls} mt-1`} /></label>
       <label className="text-sm">Sender number / account<input name="sender" className={`${inputCls} mt-1`} /></label>
-      <label className="text-sm sm:col-span-2">Note<input name="note" className={`${inputCls} mt-1`} /></label>
+      <ShotInput file={shot} onFile={setShot} />
+      <label className="text-sm">Note<input name="note" className={`${inputCls} mt-1`} /></label>
       {canVerify ? (
         <>
           <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} className="size-4 accent-forest-700" />Money received and checked (verified)</label>

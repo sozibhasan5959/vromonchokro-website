@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { Mail, MapPin, Phone, Clock } from 'lucide-react';
-import { FacebookIcon as Facebook, InstagramIcon as Instagram, YoutubeIcon as Youtube } from './brand-icons';
+import { FacebookIcon as Facebook, InstagramIcon as Instagram, YoutubeIcon as Youtube, TiktokIcon as Tiktok } from './brand-icons';
 import { digits, lp, pick, type Locale } from '@/lib/i18n';
 import type { Dict } from '@/lib/dictionary';
 import type { Row } from '@/lib/repos/content';
@@ -27,6 +27,7 @@ export function Footer({ locale, t, menu, business, social, footer, logo }: Prop
     { href: social.facebook, Icon: Facebook, label: 'Facebook' },
     { href: social.instagram, Icon: Instagram, label: 'Instagram' },
     { href: social.youtube, Icon: Youtube, label: 'YouTube' },
+    { href: social.tiktok, Icon: Tiktok, label: 'TikTok' },
   ].filter((s) => s.href);
   const year = new Date().getFullYear();
 

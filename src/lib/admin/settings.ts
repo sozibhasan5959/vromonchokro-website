@@ -100,8 +100,8 @@ export const SETTING_GROUPS: SettingGroup[] = [
   {
     key: 'booking', label: 'Booking & payments', description: 'How website bookings and online payments behave.',
     fields: [
-      { key: 'payment_at_booking', label: 'Payment step in the booking form', type: 'select', half: true, options: [{ v: 'optional', l: 'Optional: customer can pay now (bKash/Nagad…) or later' }, { v: 'required', l: 'Required: advance payment needed to book' }, { v: 'off', l: 'Off: no payment step, pay after confirmation' }], help: 'Needs at least one manual method (bKash, Nagad, Rocket or bank) turned on in Payment methods.' },
-      { key: 'advance_percent', label: 'Advance payment (% of total)', type: 'pattern', pattern: '^(100|[1-9]?[0-9])$', half: true, help: 'Customers can pay this part online first, e.g. 30. They can always pay the full amount.' },
+      { key: 'payment_at_booking', label: 'Payment step in the booking form', type: 'select', half: true, options: [{ v: 'optional', l: 'On: guest pays first, then gets the confirmation page' }, { v: 'off', l: 'Off: no payment step, pay after confirmation' }], help: 'Needs at least one manual method (bKash, Nagad, Rocket or bank) turned on in Payment methods.' },
+      { key: 'advance_percent', label: 'Suggested advance (% of total)', type: 'pattern', pattern: '^(100|[1-9]?[0-9])$', half: true, help: 'Only a quick button on the payment page, e.g. 30. Guests type any amount they like.' },
       { key: 'online_pay_before_confirm', label: 'Allow online payment before staff confirm the booking (only when the price is already confirmed)', type: 'checkbox' },
     ],
   },
@@ -122,7 +122,8 @@ export const SETTING_GROUPS: SettingGroup[] = [
     fields: [
       { key: 'site_logo', label: 'Website logo (header and footer)', type: 'image', help: 'Use a white or light logo with a transparent background: it sits on the dark green header and footer. Leave empty to keep the built-in logo.' },
       { key: 'intro_mode', label: 'When to show it', type: 'select', half: true, options: [{ v: 'every_load', l: 'Every time a page is opened or refreshed' }, { v: 'session', l: 'Once per visit (first page only)' }, { v: 'off', l: 'Never' }], help: 'Moving between pages inside the site never replays it, so browsing stays fast.' },
-      { key: 'popup_seconds', label: 'Offer popup stays for', type: 'select', half: true, options: [{ v: '7', l: '7 seconds' }, { v: '8', l: '8 seconds' }, { v: '9', l: '9 seconds' }, { v: '10', l: '10 seconds' }, { v: '0', l: 'Until the visitor closes it' }], help: 'Turn the popup on for an offer in ERP > Offers ("Show as popup after the logo intro"). Each visitor sees it once per visit.' },
+      { key: 'popup_mode', label: 'Popup when a visitor opens the site', type: 'select', half: true, options: [{ v: 'auto', l: 'Offer if there is one, else highlighted packages' }, { v: 'picks', l: 'Always highlighted packages' }, { v: 'offer', l: 'Only offers' }, { v: 'off', l: 'No popup' }], help: 'Highlighted packages are the ones marked "Featured" in Tours, Resorts and Houseboats (up to 3). Shown once on each visit.' },
+      { key: 'popup_seconds', label: 'Popup stays for', type: 'select', half: true, options: [{ v: '7', l: '7 seconds' }, { v: '8', l: '8 seconds' }, { v: '9', l: '9 seconds' }, { v: '10', l: '10 seconds' }, { v: '0', l: 'Until the visitor closes it' }], help: 'Turn the popup on for an offer in ERP > Offers ("Show as popup after the logo intro"). Highlighted packages stay at least 12 seconds, and the clock stops while the mouse is on the popup.' },
     ],
   },
   {

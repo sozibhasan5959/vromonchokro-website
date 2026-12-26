@@ -9,11 +9,15 @@ export function paySettings(s: Record<string, any> | undefined): BookingPaySetti
   return { advancePercent: Number.isFinite(pct) && pct > 0 && pct <= 100 ? pct : 30, beforeConfirm: !!s?.online_pay_before_confirm, atBooking: at === 'required' || at === 'off' ? at : 'optional' };
 }
 
-/** Amounts the customer may pay online right now. Empty when online payment is not allowed yet. */
-export function payableAmounts(b: Booking, s: BookingPaySettings): { advance: number | null; full: number } | null {
+/**
+ * What the customer may pay right now: any amount up to `full`; `advance` is only a suggestion. `open` = no price yet,
+ * so there is no upper limit. Null when payment is not allowed yet.
+ */
+export function payableAmounts(b: Booking, s: BookingPaySettings): { advance: number | null; full: number; open?: boolean } | null {
   const total = Number(b.total || 0);
   const paid = Number(b.paid_amount || 0);
   const due = Math.round((total - paid) * 100) / 100;
+  if (total <= 0 && Number(b.awaiting_payment) === 1 && b.status === 'pending') return { advance: null, full: 0, open: true };
   if (b.status === 'cancelled' || b.status === 'completed' || total <= 0 || due <= 0) return null;
   // Instant room bookings (price fixed from the room rate) can always be paid online: payment confirms them.
   const instantRoom = !!b.room_id && b.status === 'pending' && Number(b.price_confirmed);
@@ -26,12 +30,12 @@ export function payableAmounts(b: Booking, s: BookingPaySettings): { advance: nu
 }
 
 /**
- * Website bookings with a price go to the payment page first and stay a draft (awaiting_payment = 1) until the guest
- * pays or reports a payment. Without a price, a usable payment method, or with "payment at booking" off, they go
- * straight to staff as pending, as before.
+ * Every website booking goes to the payment page first and stays a draft (awaiting_payment = 1) until the guest pays or
+ * reports a payment: only then does the guest get the confirmation page. Without a usable payment method, or with
+ * "payment at booking" off, it goes straight to staff as pending.
  */
-export async function startsAsDraft(total: number, s: BookingPaySettings, room = false): Promise<boolean> {
-  if (!(total > 0) || (!room && s.atBooking === 'off')) return false;
+export async function startsAsDraft(s: BookingPaySettings, room = false): Promise<boolean> {
+  if (!room && s.atBooking === 'off') return false;
   const methods = await publicMethods('en').catch(() => []);
   return methods.some((m) => m.code !== 'cash');
 }

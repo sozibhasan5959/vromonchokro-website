@@ -61,3 +61,15 @@ Staff can be created with a PIN only (no email). PINs are bcrypt-hashed and must
   report, ERP price/confirm/verify, invoice copies and templates, staff PIN login and role limits.
 - Not tested: real EPS and SSLCommerz calls (no credentials, and the build environment cannot reach them).
   Test each gateway in sandbox mode before going live.
+
+## Payment page (migration 023)
+- A website booking is a draft until the guest pays or sends proof of a payment. `/booking/<token>` sends an unpaid guest back to `/booking/<token>/pay`; staff see drafts under "Not paid yet". This also holds for bookings without a price. If no payment method is switched on, the booking goes straight in.
+- The guest types any amount (minimum 10 taka, maximum the amount due). The percentage in Settings > Booking & payments is only a quick button.
+- Proof: a screenshot (JPG, PNG, WebP, PDF up to 10 MB) or the transaction ID; one is enough. Screenshots are private files, opened by staff from the payment row ("Screenshot").
+- Rooms: an online payment smaller than the suggested advance does not confirm the room by itself; staff confirm it.
+
+## Day-long trips
+Check-in and check-out may be the same date. A room then blocks that one night and is charged as one night.
+
+## ERP > New booking
+"Package" takes a saved item or any typed text, for every type (tour, resort, houseboat, visa...). Typed items need a rate. Dates are always dd/mm/yyyy (`src/components/DateInput.tsx`).

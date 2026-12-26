@@ -134,7 +134,7 @@ export async function runAction(a: Action, c: Ctx): Promise<ActionResult | null>
     const row = await queryOne<{ total: string; token: string }>('SELECT total, token FROM bookings WHERE id = ?', [bk.id]);
     const total = Number(row?.total || 0);
     const ps = paySettings((await getSettings()).booking);
-    if (await startsAsDraft(total, ps)) await execute('UPDATE bookings SET awaiting_payment = 1 WHERE id = ?', [bk.id]);
+    if (total > 0 && await startsAsDraft(ps)) await execute('UPDATE bookings SET awaiting_payment = 1 WHERE id = ?', [bk.id]);
     await execute('UPDATE ai_chats SET booking_id = ?, guest_name = ?, guest_phone = ? WHERE id = ?', [bk.id, name, phone, c.chat.id]);
     await addBookingNote(bk.id, null, `Created by the AI assistant from website chat #${c.chat.id}. Check the details with the guest before confirming.`);
 
@@ -143,7 +143,7 @@ export async function runAction(a: Action, c: Ctx): Promise<ActionResult | null>
     const link = lp(c.locale, `/booking/${row?.token}`);
     const pay = accounts.map((x) => `- ${x.title}: ${x.details}`).join('\n');
     const money = total
-      ? (en ? `Estimated total ${tk(total)} (starting price; staff confirm the final price). Advance to send: ${tk(advance)}.` : `আনুমানিক মোট ${tk(total)} (শুরুর দাম; চূড়ান্ত দাম স্টাফ জানাবেন)। অগ্রিম পাঠাতে হবে: ${tk(advance)}।`)
+      ? (en ? `Estimated total ${tk(total)} (starting price; staff confirm the final price). Suggested advance: ${tk(advance)} (you can send any amount that suits you).` : `আনুমানিক মোট ${tk(total)} (শুরুর দাম; চূড়ান্ত দাম স্টাফ জানাবেন)। প্রস্তাবিত অগ্রিম: ${tk(advance)} (সুবিধামতো যেকোনো পরিমাণ দিতে পারেন)।`)
       : (en ? 'Our team will tell you the price by phone.' : 'দাম আমাদের টিম ফোনে জানিয়ে দেবে।');
     return {
       action: 'booking',

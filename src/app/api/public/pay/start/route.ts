@@ -9,7 +9,7 @@ import { getSettings } from '@/lib/repos/content';
 import { execute } from '@/lib/db';
 import { recheckStay } from '@/lib/server/availability';
 
-const schema = z.object({ token: z.string().regex(/^[a-f0-9]{32}$/), method: z.enum(['eps', 'sslcommerz']), plan: z.enum(['advance', 'full']) });
+const schema = z.object({ token: z.string().regex(/^[a-f0-9]{32}$/), method: z.enum(['eps', 'sslcommerz']), plan: z.enum(['advance', 'full']).optional(), amount: z.coerce.number().positive().max(10_000_000).optional() });
 
 export async function POST(req: Request) {
   return handle(async () => {
@@ -22,7 +22,10 @@ export async function POST(req: Request) {
     if (b.room_id) await recheckStay(b);
     const amounts = payableAmounts(b, paySettings((await getSettings()).booking));
     if (!amounts) throw new HttpError(409, 'Online payment is not available for this booking yet');
-    const amount = p.data.plan === 'advance' && amounts.advance ? amounts.advance : amounts.full;
+    // The guest types how much to pay (older pages send a plan). Gateways do not take less than ৳10.
+    const asked = p.data.amount ?? (p.data.plan === 'advance' && amounts.advance ? amounts.advance : amounts.full);
+    const amount = Math.round(asked * 100) / 100;
+    if (!(amount >= Math.min(10, amounts.open ? 10 : amounts.full)) || (!amounts.open && amount > amounts.full)) throw new HttpError(422, 'payAmountErr');
     const g = await loadGateway(p.data.method);
     if (!g) throw new HttpError(409, 'This payment method is not available');
 

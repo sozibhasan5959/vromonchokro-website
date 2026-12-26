@@ -331,7 +331,7 @@ export function validateStay(checkIn: string, checkOut: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(checkIn) || !/^\d{4}-\d{2}-\d{2}$/.test(checkOut)) throw new HttpError(422, 'formError', { check_in: 'required' });
   if (checkIn < today) throw new HttpError(422, 'formError', { check_in: 'pastDate' });
   const n = nightsOf(checkIn, checkOut).length;
-  if (n < 1) throw new HttpError(422, 'formError', { check_out: 'afterCheckIn' });
+  if (n < 1) throw new HttpError(422, 'formError', { check_out: 'afterCheckIn' }); // same day = day-long trip, counted as 1
   if (n > MAX_NIGHTS) throw new HttpError(422, 'formError', { check_out: 'tooLong' });
   if (checkIn > addDays(today, HORIZON_DAYS - MAX_NIGHTS)) throw new HttpError(422, 'formError', { check_in: 'tooFar' });
   return n;
@@ -525,7 +525,7 @@ export async function holdStay(d: StayRequest): Promise<{ id: number; invoice_no
     throw e;
   }
   const c = created as unknown as { id: number; invoice_no: string; token: string };
-  await addBookingNote(c.id, null, `Website instant booking: ${roomNames}, ${nights} night(s).${detail ? ` Price per person: ${detail}.` : ''} Room${units > 1 ? 's' : ''} held for ${HOLD_MINUTES} minutes for online payment.`).catch(() => {});
+  await addBookingNote(c.id, null, `Website instant booking: ${roomNames}, ${d.checkIn === d.checkOut ? 'day trip' : `${nights} night(s)`}.${detail ? ` Price per person: ${detail}.` : ''} Room${units > 1 ? 's' : ''} held for ${HOLD_MINUTES} minutes for online payment.`).catch(() => {});
   return { ...c, total, nights };
 }
 
@@ -569,7 +569,7 @@ async function holdShare(d: StayRequest, share: { roomId: number; kind: ShareKin
   }
   const c = created as unknown as { id: number; invoice_no: string; token: string };
   const s = seat as unknown as { slot: number; joined: boolean };
-  await addBookingNote(c.id, null, `Website shared-room booking: ${nameIn(room, 'en')}, ${q.seats} seat(s) in a ${kindLabel(share.kind, 'en')} group (${s.joined ? 'joined' : 'opened'} group #${s.slot}), ${q.rate} per person per night${q.kids ? `, ${q.kids} child × ${pr.childPrice}` : ''}${infants ? `, ${infants} small child free` : ''}, ${nights} night(s). Held for ${HOLD_MINUTES} minutes for online payment.`).catch(() => {});
+  await addBookingNote(c.id, null, `Website shared-room booking: ${nameIn(room, 'en')}, ${q.seats} seat(s) in a ${kindLabel(share.kind, 'en')} group (${s.joined ? 'joined' : 'opened'} group #${s.slot}), ${q.rate} per person per night${q.kids ? `, ${q.kids} child × ${pr.childPrice}` : ''}${infants ? `, ${infants} small child free` : ''}, ${d.checkIn === d.checkOut ? 'day trip' : `${nights} night(s)`}. Held for ${HOLD_MINUTES} minutes for online payment.`).catch(() => {});
   return { ...c, total, nights };
 }
 
@@ -661,6 +661,17 @@ export async function settleStay(bookingId: number, reason: 'paid' | 'confirmed'
   const b = await getBooking(bookingId);
   if (!b?.room_id || b.status === 'cancelled') return;
   if (reason === 'paid' && Number(b.paid_amount) <= 0) return;
+  // The guest chooses how much to pay online. Less than the suggested advance keeps the room held, but a person confirms it.
+  if (reason === 'paid' && b.status === 'pending') {
+    const manual = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM booking_payments WHERE booking_id = ? AND status = 'verified' AND channel = 'manual'", [b.id]);
+    const { paySettings } = await import('./booking-pay');
+    const { getSettings } = await import('../repos/content');
+    const target = Math.ceil((Number(b.total) * paySettings((await getSettings()).booking).advancePercent) / 100);
+    if (!Number(manual?.n) && Number(b.paid_amount) < target) {
+      await addBookingNote(b.id, null, `Guest paid ${Number(b.paid_amount).toFixed(0)} online, less than the suggested advance (${target}). The room stays held. Check and press Confirm.`);
+      return;
+    }
+  }
   const claim = await execute(`UPDATE bookings SET sheet_status = 'pending', sheet_error = NULL WHERE id = ? AND sheet_status IN (${reason === 'retry' ? "'failed','conflict'" : "'none'"})`, [b.id]);
   if (!claim.affectedRows) return;
   try {

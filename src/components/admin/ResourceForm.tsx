@@ -1,4 +1,5 @@
 'use client';
+import { DateInput, DateTimeInput } from '@/components/DateInput';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -221,9 +222,9 @@ function FieldInput({ f, data, set, errors, lang, relations, onSlugEdit }: {
     case 'number': case 'money':
       input = <input {...common} type="number" inputMode="decimal" step={f.type === 'money' ? '0.01' : '1'} min={0} value={v} onChange={(e) => set(col, e.target.value)} className={inputCls} />; break;
     case 'datetime':
-      input = <input {...common} type="datetime-local" value={v} onChange={(e) => set(col, e.target.value)} className={inputCls} />; break;
+      input = <DateTimeInput {...common} value={String(v ?? '')} onChange={(x) => set(col, x)} className={inputCls} />; break;
     case 'date':
-      input = <input {...common} type="date" value={v} onChange={(e) => set(col, e.target.value)} className={inputCls} />; break;
+      input = <DateInput {...common} value={String(v ?? '')} onChange={(x) => set(col, x)} className={inputCls} />; break;
     case 'slug':
       input = <input {...common} value={v} onChange={(e) => { onSlugEdit(); set(col, e.target.value.toLowerCase()); }} className={`${inputCls} font-mono text-sm`} spellCheck={false} />; break;
     case 'image':

@@ -85,7 +85,10 @@ export function formatInvoiceNo(id: number, createdAt?: string) {
 }
 
 export type NewBooking = {
-  item: Bookable | null; destination?: string; name: string; phone: string; email?: string; address?: string;
+  item: Bookable | null;
+  /** What staff typed when it is not a saved package (item is null then). */
+  item_type?: ItemType; item_title?: string;
+  destination?: string; name: string; phone: string; email?: string; address?: string;
   check_in?: string; check_out?: string; adults: number; children: number; rooms?: number | null;
   preferred_payment?: string; customer_note?: string; locale: string; source?: string;
   ip?: string; user_agent?: string; created_by?: number | null; received_by?: number | null; enquiry_id?: number | null;
@@ -104,7 +107,7 @@ export async function createBooking(d: NewBooking): Promise<{ id: number; invoic
        adults, children, rooms, unit_price, quantity, discount, total, currency, price_confirmed, preferred_payment, customer_note, source, locale,
        enquiry_id, received_by, created_by, ip, user_agent)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [token, d.item?.type ?? 'custom', d.item?.id ?? null, d.item?.title ?? null, d.item?.slug ?? null,
+    [token, d.item?.type ?? d.item_type ?? 'custom', d.item?.id ?? null, d.item?.title ?? (d.item_title ? cleanText(d.item_title, 200) : null), d.item?.slug ?? null,
       d.destination ? cleanText(d.destination, 160) : d.item?.location ?? null,
       cleanText(d.name, 120), d.phone, d.email || null, d.address ? cleanText(d.address, 255) : null,
       d.check_in || null, d.check_out || null, d.adults, d.children, d.rooms ?? null, unit, qty, d.discount || 0, total,
@@ -198,11 +201,11 @@ export function invoiceTotals(b: Booking, rooms: RoomInvoiceLine[] = []) {
   const lines: InvoiceLine[] = [];
   const unit = Number(b.unit_price || 0);
   const qty = Number(b.quantity || 1);
-  const n = b.check_in && b.check_out ? Math.round((Date.parse(String(b.check_out).slice(0, 10)) - Date.parse(String(b.check_in).slice(0, 10))) / 86400000) : 0;
+  const n = b.check_in && b.check_out ? Math.round((Date.parse(String(b.check_out).slice(0, 10)) - Date.parse(String(b.check_in).slice(0, 10))) / 86400000) || 1 : 0; // a day-long stay is charged as one night
   const roomSum = rooms.reduce((s, r) => s + r.qty * r.price, 0) * n;
   // Room bookings: one line per room type, as long as they still add up to the booking's price.
   if (rooms.length && n > 0 && Math.abs(roomSum - unit * qty) < 1) {
-    for (const r of rooms) lines.push({ group: 'rooms', label: r.name, note: `${r.qty} × ${n}`, qty: r.qty * n, unit: r.price, amount: r.qty * r.price * n });
+    for (const r of rooms) lines.push({ group: 'rooms', label: r.name, note: `${r.qty} × ${String(b.check_in).slice(0, 10) === String(b.check_out).slice(0, 10) ? 'day' : n}`, qty: r.qty * n, unit: r.price, amount: r.qty * r.price * n });
   } else if (unit) lines.push({ group: 'package', label: b.item_title || b.destination || 'Travel package', qty, unit, amount: unit * qty });
   for (const e of parseExtras(b.extras_json)) {
     const q = e.qty ?? 1;

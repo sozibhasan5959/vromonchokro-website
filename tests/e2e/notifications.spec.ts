@@ -131,13 +131,12 @@ test.describe.serial('booking alerts', () => {
 
     tg.sent.length = 0;
     await box.getByTestId('tg-test').click();
-    await expect(page.getByText('Test message sent to 1 chat')).toBeVisible();
+    // A test that arrives also saves the chat and switches the alerts on: nothing else to press.
+    await expect(page.getByText(/Test message sent\. Saved and turned ON/)).toBeVisible();
     expect(tg.sent[0].chat_id).toBe('555000111');
     expect(tg.sent[0].text).toContain('ঠিকমতো কাজ করছে');
-
-    await box.getByTestId('tg-enabled').check();
-    await box.getByTestId('tg-save').click();
-    await expect(page.getByText('Saved. New bookings will go to Telegram.')).toBeVisible();
+    await expect(box.getByTestId('tg-live')).toHaveAttribute('data-live', 'on');
+    await expect(box.getByTestId('tg-enabled')).toBeChecked();
     const [st] = await q<{ telegram_enabled: number; telegram_chat_ids: string }>('SELECT telegram_enabled, telegram_chat_ids FROM notify_settings WHERE id = 1');
     expect(st).toMatchObject({ telegram_enabled: 1, telegram_chat_ids: '555000111' });
 
@@ -150,7 +149,7 @@ test.describe.serial('booking alerts', () => {
     expect(msg).toContain(b.invoice_no);
     expect(msg).toContain('E2E Alert Rahim');
     expect(msg).toContain('01712345678');
-    expect(msg).toContain('12 Mar 2030');
+    expect(msg).toContain('12/03/2030');
     expect(msg).toContain('2 জন বড়, 1 শিশু');
     expect(msg).toContain('E2E note');
     const [row] = await q<{ alerted_at: string | null }>('SELECT alerted_at FROM bookings WHERE id = ?', [b.id]);
@@ -158,6 +157,26 @@ test.describe.serial('booking alerts', () => {
     // Sent once only, even when asked again.
     await page.waitForTimeout(3500);
     expect(tg.sent.length).toBe(1);
+
+    // Telegram was down when a booking came: it is sent again by itself, once.
+    tg.down = true;
+    tg.sent.length = 0;
+    const late = await book('E2E Alert Retry');
+    await expect.poll(async () => Number((await q<{ telegram_tries: number }>('SELECT telegram_tries FROM bookings WHERE id = ?', [late.id]))[0].telegram_tries), { timeout: 20_000 }).toBeGreaterThan(0);
+    expect(tg.sent.length).toBe(0);
+    tg.down = false;
+    await q('UPDATE bookings SET telegram_try_at = NOW() - INTERVAL 5 MINUTE WHERE id = ?', [late.id]);
+    await expect.poll(async () => { await admin.get('/api/erp/notify/feed'); return tg.sent.length; }, { timeout: 40_000, intervals: [2000] }).toBe(1);
+    expect(tg.sent[0].text).toContain('E2E Alert Retry');
+
+    // Telegram refuses the formatting: the booking still arrives, as plain text.
+    tg.refuseHtml = true;
+    tg.sent.length = 0;
+    await book('E2E Alert Plain');
+    await expect.poll(() => tg.sent.length, { timeout: 15_000 }).toBe(1);
+    expect(tg.sent[0].text).toContain('E2E Alert Plain');
+    expect(tg.sent[0].text).not.toContain('<b>');
+    tg.refuseHtml = false;
 
     // A chat the bot cannot reach: the error is shown in the ERP, other chats still get the message.
     const save = await erp({ action: 'save', enabled: true, chat_ids: '555000111, 999', staff_bookings: true });

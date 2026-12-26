@@ -11,6 +11,10 @@ import https from 'node:https';
  */
 export const TG_TOKEN = '123456789:AAHe2eTestTokenAbcdefghijklmnopqrstu';
 export const tg = {
+  /** Telegram is unreachable: every message gets a server error. */
+  down: false,
+  /** Telegram refuses the formatting of a message. */
+  refuseHtml: false,
   sent: [] as { chat_id: string; text: string; reply_markup?: unknown }[],
   updates: [{ update_id: 1, message: { chat: { id: 555000111, type: 'private', first_name: 'E2E', last_name: 'Owner' } } },
     { update_id: 2, message: { chat: { id: -1001234567890, type: 'supergroup', title: 'E2E Team Group' } } }],
@@ -28,6 +32,8 @@ export function startTelegram(port: number): Promise<http.Server> {
       if (m[2] === 'getMe') return send(200, { ok: true, result: { id: 123456789, is_bot: true, first_name: 'E2E Bot', username: 'vc_e2e_bot' } });
       if (m[2] === 'getUpdates') return send(200, { ok: true, result: tg.updates });
       if (m[2] === 'sendMessage') {
+        if (tg.down) return send(502, { ok: false, error_code: 502, description: 'Bad Gateway' });
+        if (tg.refuseHtml && data.parse_mode) return send(400, { ok: false, error_code: 400, description: "Bad Request: can't parse entities" });
         if (String(data.chat_id) === '999') return send(400, { ok: false, error_code: 400, description: 'Bad Request: chat not found' });
         tg.sent.push({ chat_id: String(data.chat_id), text: data.text, reply_markup: data.reply_markup });
         return send(200, { ok: true, result: { message_id: tg.sent.length } });

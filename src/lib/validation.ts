@@ -108,7 +108,8 @@ export const bookingSchema = z.object({
 export const customerPaymentSchema = z.object({
   method: z.string().trim().max(30),
   amount: z.coerce.number().positive('required').max(10_000_000),
-  trx_id: z.string().trim().min(4, 'required').max(80),
+  /** Optional when a payment screenshot is sent. */
+  trx_id: z.union([z.literal(''), z.string().trim().min(4, 'required').max(80)]).optional(),
   sender: z.string().trim().max(60).optional(),
   ...antiSpam,
 });

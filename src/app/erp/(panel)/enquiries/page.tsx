@@ -1,3 +1,5 @@
+import { dmy } from '@/lib/dates';
+import { DateInput } from '@/components/DateInput';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
 import { can, requireUser } from '@/lib/server/auth';
@@ -35,8 +37,8 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
           <option value="">All types</option>
           {ENQ_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
         </select>
-        <label className="text-xs text-ink-500">From<input type="date" name="from" defaultValue={sp.from} className={`${inputCls} block w-auto`} /></label>
-        <label className="text-xs text-ink-500">To<input type="date" name="to" defaultValue={sp.to} className={`${inputCls} block w-auto`} /></label>
+        <label className="text-xs text-ink-500">From<span className="block w-40"><DateInput name="from" defaultValue={sp.from} className={inputCls} /></span></label>
+        <label className="text-xs text-ink-500">To<span className="block w-40"><DateInput name="to" defaultValue={sp.to} className={inputCls} /></span></label>
         <select name="assigned" defaultValue={sp.assigned || ''} aria-label="Handled by" className={`${inputCls} w-auto`}>
           <option value="">Anyone</option>
           <option value="none">Not assigned yet</option>
@@ -58,7 +60,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
                   <td className="px-4 py-3"><Link href={`/erp/enquiries/${e.id}`} className="font-semibold text-forest-800 hover:underline">{e.reference}</Link><div className="text-xs text-ink-500">{fmtDate(e.created_at, true)}</div></td>
                   <td className="px-3 py-3">{e.name}<div className="text-xs text-ink-500">{e.phone}</div></td>
                   <td className="max-w-[260px] px-3 py-3"><span className="line-clamp-2">{e.item_title || e.destination || '–'}</span><div className="text-xs capitalize text-ink-500">{e.kind}</div></td>
-                  <td className="px-3 py-3 whitespace-nowrap">{e.travel_date || '–'}<div className="text-xs text-ink-500">{e.adults} adult{e.adults === 1 ? '' : 's'}{e.children ? `, ${e.children} child` : ''}</div></td>
+                  <td className="px-3 py-3 whitespace-nowrap">{dmy(e.travel_date) || '–'}<div className="text-xs text-ink-500">{e.adults} adult{e.adults === 1 ? '' : 's'}{e.children ? `, ${e.children} child` : ''}</div></td>
                   <td className="px-3 py-3 text-ink-700"><AssignSelect id={e.id} assignedTo={e.assigned_to ?? null} users={users} /></td>
                   <td className="px-4 py-3"><Badge value={e.status} /></td>
                 </tr>

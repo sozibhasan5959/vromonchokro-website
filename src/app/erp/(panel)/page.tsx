@@ -1,3 +1,4 @@
+import { dmy } from '@/lib/dates';
 import Link from 'next/link';
 import { Inbox, CalendarDays, Map, Mail, AlertTriangle, ArrowRight } from 'lucide-react';
 import { query } from '@/lib/db';
@@ -94,7 +95,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     <td className="px-5 py-2.5"><Link href={`/erp/bookings/${b.id}`} className="font-mono font-semibold text-forest-800 hover:underline">{b.invoice_no}</Link></td>
                     <td className="px-2 py-2.5">{b.name}<span className="ml-2 text-xs text-ink-500">{b.phone}</span></td>
                     <td className="max-w-[220px] truncate px-2 py-2.5 text-ink-700">{b.item_title || b.destination}</td>
-                    <td className="px-2 py-2.5 text-xs">{b.check_in || ''}</td>
+                    <td className="px-2 py-2.5 text-xs">{dmy(b.check_in)}</td>
                     <td className="px-5 py-2.5 text-right"><span className="inline-flex gap-1"><Badge value={b.status} /><Badge value={b.payment_status} /></span></td>
                   </tr>
                 ))}

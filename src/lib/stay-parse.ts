@@ -92,8 +92,9 @@ export function addDays(day: string, n: number) {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
-/** Nights of a stay: check-in .. the day before check-out. */
+/** Nights of a stay: check-in .. the day before check-out. A day-long trip (same day in and out) uses that one day. */
 export function nightsOf(checkIn: string, checkOut: string): string[] {
+  if (checkIn && checkIn === checkOut) return [checkIn];
   const out: string[] = [];
   for (let d = checkIn; d < checkOut && out.length < 400; d = addDays(d, 1)) out.push(d);
   return out;

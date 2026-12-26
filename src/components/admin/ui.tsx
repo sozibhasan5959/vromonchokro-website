@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { cn } from '@/lib/cn';
+import { dmy } from '@/lib/dates';
 
 export const inputCls = 'w-full rounded-md border border-ink-100 bg-white px-3 py-2 text-[15px] text-ink-900 outline-none transition focus:border-forest-600 focus:ring-2 focus:ring-forest-600/20 disabled:bg-sand-100 aria-[invalid=true]:border-ember-600';
 export const btn = {
@@ -56,7 +57,7 @@ export function Pager({ page, pages, href }: { page: number; pages: number; href
 export function fmtDate(v: string | null | undefined, time = false) {
   if (!v) return '–';
   const [d, t] = String(v).split(' ');
-  return time && t ? `${d} ${t.slice(0, 5)}` : d;
+  return time && t ? `${dmy(d)} ${t.slice(0, 5)}` : dmy(d);
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {

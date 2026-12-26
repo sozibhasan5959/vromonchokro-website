@@ -1,3 +1,4 @@
+import { dmy } from '@/lib/dates';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { can, requireUser } from '@/lib/server/auth';
@@ -105,7 +106,7 @@ export default async function PropertyAvailability({ params, searchParams }: { p
                 {recent.map((b) => (
                   <tr key={b.id}>
                     <td className="py-2 pr-3"><Link className="font-mono font-semibold text-forest-800 underline" href={`/erp/bookings/${b.id}`}>{b.invoice_no}</Link></td>
-                    <td className="pr-3">{b.name}</td><td className="pr-3">{b.room}</td><td className="whitespace-nowrap pr-3">{String(b.check_in).slice(5, 10)} → {String(b.check_out).slice(5, 10)}</td>
+                    <td className="pr-3">{b.name}</td><td className="pr-3">{b.room}</td><td className="whitespace-nowrap pr-3">{dmy(b.check_in).slice(0, 5)}{b.check_out === b.check_in ? ' (day trip)' : ` → ${dmy(b.check_out).slice(0, 5)}`}</td>
                     <td className="pr-3"><Badge value={b.status} /></td><td className="pr-3"><Badge value={b.payment_status} /></td>
                     <td title={b.sheet_error || ''}><SheetBadge s={b.sheet_status} note={b.sheet_error} /></td>
                   </tr>

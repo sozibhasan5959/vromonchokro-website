@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BedDouble, CalendarCheck2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Images, Loader2, Lock, Minus, Play, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { Field, inputCls } from './fields';
@@ -28,7 +29,8 @@ type Payload = { from: string; today: string; updated: string | null; connected:
 
 const addDays = (day: string, n: number) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const addMonths = (ym: string, n: number) => { const d = new Date(`${ym}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
-const nightsBetween = (a: string, b: string) => { const out: string[] = []; for (let d = a; d < b && out.length < 60; d = addDays(d, 1)) out.push(d); return out; };
+/** Nights of the stay; the same day in and out is a day-long trip that uses that one day. */
+const nightsBetween = (a: string, b: string) => { if (a === b) return [a]; const out: string[] = []; for (let d = a; d < b && out.length < 60; d = addDays(d, 1)) out.push(d); return out; };
 
 /**
  * Rooms of a resort / houseboat with live availability, laid out like a hotel's own booking page:
@@ -60,6 +62,7 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
   const [view, setView] = useState<number | null>(null);
   const asideRef = useRef<HTMLDivElement>(null);
   const guestsRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const { state, submit } = useFormSubmit('/api/public/stay/book');
 
   const load = useCallback(async (m?: string) => {
@@ -183,7 +186,7 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
 
   function pickDay(d: string) {
     if (d < today) return;
-    if (!ci || (ci && co) || d <= ci) { setCi(d); setCo(null); return; }
+    if (!ci || (ci && co) || d < ci) { setCi(d); setCo(null); return; }
     setCo(d);
     setCalOpen(false);
   }
@@ -204,6 +207,8 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
   const weekdays = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 0, 3 + i)).toLocaleDateString(en ? 'en-GB' : 'bn-BD', { weekday: 'narrow', timeZone: 'UTC' })), [en]);
   const fe = (k: string) => (state.fields?.[k] ? (t as Record<string, string>)[state.fields[k]] || t.required : undefined);
   const n = (x: number) => digits(x, locale);
+  const dayTrip = !!ci && ci === co;
+  const nightsText = dayTrip ? t.dayTripStay : t.stayNights.replace('{n}', n(nights.length));
   const viewing = rooms.find((r) => r.id === view) || null;
   const kidsLabel = policy ? t.ppKids.replace('{a}', n((policy.child_free ?? 0) + 1)).replace('{b}', n(policy.child_reduced!)) : t.children;
   const infantsLabel = policy ? t.ppInfants.replace('{b}', n(policy.child_free ?? 0)) : '';
@@ -254,7 +259,7 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
             ) : null}
           </div>
           <div className="flex items-center justify-center rounded-xl bg-forest-50 px-4 py-2.5 text-center">
-            <span className="text-sm font-bold text-forest-900">{nights.length ? t.stayNights.replace('{n}', n(nights.length)) : '—'}</span>
+            <span className="text-sm font-bold text-forest-900">{nights.length ? nightsText : '—'}</span>
           </div>
         </div>
       </div>
@@ -265,9 +270,10 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
       <div id="stay-calendar" hidden={!calOpen} className="mt-3 scroll-mt-28 rounded-3xl border border-sand-200 bg-white p-3 shadow-sm sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <button type="button" aria-label={t.stayPrevMonth} className="grid size-9 place-items-center rounded-full bg-sand-50 ring-1 ring-sand-200 hover:bg-sand-100 disabled:opacity-30" disabled={!month || month <= today.slice(0, 7)} onClick={() => goMonth(-1)}><ChevronLeft className="size-5" /></button>
-          <p className="text-center text-sm font-semibold text-forest-900" aria-live="polite">{!ci ? t.stayPickIn : !co ? t.stayPickOut : `${fmtDay(ci)} → ${fmtDay(co)} · ${t.stayNights.replace('{n}', n(nights.length))}`}</p>
+          <p className="text-center text-sm font-semibold text-forest-900" aria-live="polite">{!ci ? t.stayPickIn : !co ? t.stayPickOut : `${dayTrip ? fmtDay(ci) : `${fmtDay(ci)} → ${fmtDay(co)}`} · ${nightsText}`}</p>
           <button type="button" aria-label={t.stayNextMonth} className="grid size-9 place-items-center rounded-full bg-sand-50 ring-1 ring-sand-200 hover:bg-sand-100" disabled={!month} onClick={() => goMonth(1)}><ChevronRight className="size-5" /></button>
         </div>
+        {ci && !co ? <p className="mb-3 text-center"><button type="button" onClick={() => pickDay(ci)} className="rounded-full bg-forest-800 px-4 py-2 text-sm font-bold text-white hover:bg-forest-900" data-testid="stay-day-trip">{t.dayTripBtn}</button></p> : null}
         <div className={cn('grid gap-6 md:grid-cols-2', loading && 'opacity-60')} aria-busy={loading}>
           {months.map((m, mi) => {
             const first = `${m}-01`;
@@ -284,7 +290,7 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
                     const past = d < today;
                     const f = dayFree(d);
                     const full = !past && f === 0;
-                    const inRange = ci && co ? d >= ci && d < co : d === ci;
+                    const inRange = ci && co ? d >= ci && (d < co || d === ci) : d === ci;
                     const isEdge = d === ci || d === co;
                     return (
                       <button key={d} type="button" disabled={past} onClick={() => pickDay(d)} data-day={d} data-free={f ?? ''}
@@ -413,14 +419,14 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
           <div className="rounded-3xl border border-sand-200 bg-white shadow-[0_14px_40px_-22px_rgba(18,21,48,.45)] lg:sticky lg:top-36 xl:top-40">
             <div className="border-b border-sand-200 p-5" data-testid="stay-summary">
               <p className="text-lg font-bold text-forest-950">{t.stayYourStay}</p>
-              <p className="mt-1 text-sm text-ink-600">{ci && co ? `${fmtDay(ci)} → ${fmtDay(co)} · ${t.stayNights.replace('{n}', n(nights.length))}` : <button type="button" className="font-semibold text-forest-800 underline" onClick={() => { setCalOpen(true); document.getElementById('availability')?.scrollIntoView({ behavior: 'smooth' }); }}>{t.stayEditDates}</button>}</p>
+              <p className="mt-1 text-sm text-ink-600">{ci && co ? `${dayTrip ? fmtDay(ci) : `${fmtDay(ci)} → ${fmtDay(co)}`} · ${nightsText}` : <button type="button" className="font-semibold text-forest-800 underline" onClick={() => { setCalOpen(true); document.getElementById('availability')?.scrollIntoView({ behavior: 'smooth' }); }}>{t.stayEditDates}</button>}</p>
               <p className="text-sm text-ink-600">{guestText}</p>
               {share && shareRoom && shareQuote ? (
                 <div data-testid="share-summary">
                   <p className="mt-3 text-sm font-semibold text-forest-800">{t.shareChosen.replace('{kind}', t[KIND_KEY[share.kind]])}</p>
                   <div className="mt-2 flex items-center justify-between gap-2 py-2 text-sm">
                     <span className="min-w-0"><b className="text-forest-950">{name(shareRoom)}</b> <span className="text-ink-500">· {t.shareSeats.replace('{n}', n(seatsNeeded))}</span>
-                      <span className="block text-xs text-ink-500">{t.ppEach.replace('{price}', money(shareQuote.rate)).replace('{n}', n(shareQuote.payAdults))}{shareQuote.kids ? ` + ${t.ppChildLine.replace('{n}', n(shareQuote.kids)).replace('{price}', money(shareQuote.childPrice))}` : ''}{nights.length ? ` × ${t.stayNights.replace('{n}', n(nights.length))}` : ''}</span>
+                      <span className="block text-xs text-ink-500">{t.ppEach.replace('{price}', money(shareQuote.rate)).replace('{n}', n(shareQuote.payAdults))}{shareQuote.kids ? ` + ${t.ppChildLine.replace('{n}', n(shareQuote.kids)).replace('{price}', money(shareQuote.childPrice))}` : ''}{nights.length ? ` × ${nightsText}` : ''}</span>
                       {infants ? <span className="block text-xs text-ink-500">{t.ppInfantLine.replace('{n}', n(infants))}</span> : null}</span>
                     <button type="button" onClick={() => setShare(null)} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-400 hover:bg-ember-50 hover:text-ember-700" aria-label={t.shareLeave}><Trash2 className="size-4" /></button>
                   </div>
@@ -441,7 +447,7 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
                         <span className="min-w-0"><b className="text-forest-950">{name(l.room)}</b> <span className="text-ink-500">× {n(l.n)}</span>
                           <span className="block text-xs text-ink-500">{personQuote
                             ? personQuote.units.filter((u) => u.roomId === l.room.id).map((u) => t.ppEach.replace('{price}', money(u.rate)).replace('{n}', n(u.billed))).join(' + ')
-                            : `${money(l.room.price)} × ${n(l.n)}`}{nights.length ? ` × ${t.stayNights.replace('{n}', n(nights.length))}` : ''}</span></span>
+                            : `${money(l.room.price)} × ${n(l.n)}`}{nights.length ? ` × ${nightsText}` : ''}</span></span>
                         <span className="flex items-center gap-1">
                           {nights.length ? <span className="whitespace-nowrap font-semibold text-ink-800">{money(lineNight(l.room.id, l.n, l.room.price) * nights.length)}</span> : null}
                           <button type="button" onClick={() => setRoom(l.room, 0)} className="grid size-8 place-items-center rounded-full text-ink-400 hover:bg-ember-50 hover:text-ember-700" aria-label={`${t.stayRemove} ${name(l.room)}`}><Trash2 className="size-4" /></button>
@@ -449,7 +455,7 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
                       </li>
                     ))}
                   </ul>
-                  {personQuote?.kids ? <p className="flex justify-between gap-2 py-1 text-xs text-ink-600"><span>{t.ppChildLine.replace('{n}', n(personQuote.kids)).replace('{price}', money(childPrice))}{nights.length ? ` × ${t.stayNights.replace('{n}', n(nights.length))}` : ''}</span>{nights.length ? <b className="text-ink-800">{money(personQuote.childPerNight * nights.length)}</b> : null}</p> : null}
+                  {personQuote?.kids ? <p className="flex justify-between gap-2 py-1 text-xs text-ink-600"><span>{t.ppChildLine.replace('{n}', n(personQuote.kids)).replace('{price}', money(childPrice))}{nights.length ? ` × ${nightsText}` : ''}</span>{nights.length ? <b className="text-ink-800">{money(personQuote.childPerNight * nights.length)}</b> : null}</p> : null}
                   {personQuote && infants ? <p className="py-1 text-xs text-ink-600">{t.ppInfantLine.replace('{n}', n(infants))}</p> : null}
                   {nights.length ? (
                     <div className="mt-2 flex items-center justify-between border-t border-sand-200 pt-3">
@@ -469,7 +475,7 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
                   onSubmit={async (e) => {
                     e.preventDefault();
                     const d = await submit(e.currentTarget, { ...(share ? { share: { room_id: share.roomId, kind: share.kind } } : { rooms: lines.map((l) => ({ room_id: l.room.id, qty: l.n })) }), check_in: ci, check_out: co, adults, children, infants: policy ? infants : 0, locale });
-                    if (d?.url) window.location.assign(d.url as string);
+                    if (d?.url) router.push(d.url as string);
                   }}>
                   <Honeypot />
                   <p className="font-semibold text-forest-950">{t.stayYourDetails}</p>

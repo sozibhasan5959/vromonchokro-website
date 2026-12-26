@@ -1,3 +1,4 @@
+import { dmy } from '@/lib/dates';
 import Link from 'next/link';
 import { CalendarClock, Flag } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -20,7 +21,7 @@ export function dueInfo(due: string | null, status: string, today: string) {
   if (!due) return null;
   const open = status === 'todo' || status === 'in_progress';
   const late = open && due < today;
-  return { late, text: late ? `Overdue · ${due}` : due === today && open ? 'Due today' : `Due ${due}` };
+  return { late, text: late ? `Overdue · ${dmy(due)}` : due === today && open ? 'Due today' : `Due ${dmy(due)}` };
 }
 
 /** One task line, used on the task list, team profiles and booking/enquiry pages. */

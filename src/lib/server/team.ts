@@ -39,6 +39,42 @@ export async function addStatus(userId: number, s: { presence?: Presence; locati
   ]);
 }
 
+/** Today's attendance of everyone, for the team board. */
+export async function attendanceToday(day: string) {
+  const rows = await query<{ user_id: number; check_in: string; check_out: string | null; status: string }>('SELECT user_id, check_in, check_out, status FROM attendance WHERE day = ?', [day]).catch(() => []);
+  return new Map(rows.map((r) => [r.user_id, r]));
+}
+
+/** Open tasks in hand per person, most urgent first. */
+export async function openTasks() {
+  const rows = await query<{ id: number; title: string; status: string; assigned_to: number; due_date: string | null }>(
+    `SELECT id, title, status, assigned_to, DATE_FORMAT(due_date, '%Y-%m-%d') AS due_date FROM tasks WHERE status IN ('todo','in_progress') AND assigned_to IS NOT NULL
+      ORDER BY (status = 'in_progress') DESC, FIELD(priority,'urgent','high','normal','low'), due_date IS NULL, due_date LIMIT 500`).catch(() => []);
+  const m = new Map<number, typeof rows>();
+  for (const r of rows) m.set(r.assigned_to, [...(m.get(r.assigned_to) || []), r]);
+  return m;
+}
+
+export type DayState = { group: 'working' | 'away' | 'out'; presence?: string; label: string; since?: string; fresh: boolean };
+/**
+ * What the board says about a person today. Attendance and the last status update are read together, and a status
+ * from an earlier day is never shown as if it were now.
+ */
+export function dayState(day: string, s?: StatusRow, a?: { check_in: string; check_out: string | null; status: string }): DayState {
+  const hm = (v: string) => { const [h, m] = v.slice(11, 16).split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+  const fresh = !!s && String(s.created_at).slice(0, 10) === day;
+  const since = a && a.status !== 'leave' && a.status !== 'absent' ? `In ${hm(a.check_in)}${a.status === 'late' ? ' (late)' : ''}${a.check_out ? ` · out ${hm(a.check_out)}` : ''}` : undefined;
+  if (a?.status === 'leave' || (fresh && s!.presence === 'leave')) return { group: 'away', presence: 'leave', label: 'On leave', fresh };
+  if (a?.status === 'absent') return { group: 'out', label: 'Absent today', fresh };
+  if (a?.check_out && !(fresh && String(s!.created_at) > a.check_out)) return { group: 'out', presence: 'off', label: 'Finished for today', since, fresh };
+  if (fresh) {
+    const off = s!.presence === 'off';
+    return { group: off ? 'out' : 'working', presence: s!.presence, label: PRESENCE_LABEL[s!.presence], since, fresh };
+  }
+  if (a) return { group: 'working', presence: 'office', label: 'Checked in', since, fresh };
+  return { group: 'out', label: 'Not checked in yet', fresh };
+}
+
 /** Open work per person: tasks, enquiries and bookings assigned to them. */
 export async function workload(): Promise<Map<number, { tasks: number; overdue: number; enquiries: number; bookings: number }>> {
   const [t, e, b] = await Promise.all([

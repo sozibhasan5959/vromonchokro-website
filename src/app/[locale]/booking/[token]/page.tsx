@@ -1,20 +1,20 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { CalendarDays, Check, CheckCircle2, Clock3, MapPin, MessageCircle, Phone, Users, XCircle } from 'lucide-react';
+import { CalendarDays, ChevronDown, Check, CheckCircle2, Clock3, MapPin, MessageCircle, Phone, Users, XCircle } from 'lucide-react';
 import { ctx } from '@/lib/page';
 import { formatMoney, lp } from '@/lib/i18n';
 import { bookingItem, bookingPayments, getBookingByToken, invoiceTotals, bookingRoomLines } from '@/lib/server/bookings';
 import { publicMethods } from '@/lib/server/payments';
 import { payableAmounts, paySettings } from '@/lib/server/booking-pay';
 import { invoiceDefaults, loadInvoiceData, loadTripDetails } from '@/lib/server/invoice';
-import { Invoice, InvoiceStyles, TripSheet, hasTripInfo, fmtDay, nights, type Template } from '@/components/invoice/Invoice';
-import { PaymentPanel } from '@/components/booking/PaymentPanel';
+import { Invoice, InvoiceStyles, TripSheet, hasTripInfo, fmtDay, isDayTrip, nights, type Template } from '@/components/invoice/Invoice';
+import { PayStep } from '@/components/booking/PayStep';
 import { PrintButton } from '@/components/booking/PrintButton';
 import { PdfButton } from '@/components/booking/PdfButton';
 import { cn } from '@/lib/cn';
 import { queryOne } from '@/lib/db';
-import { checklistFor, listDocs } from '@/lib/server/documents';
+import { PROOF_KEY, checklistFor, listDocs } from '@/lib/server/documents';
 import { DocumentUploader } from '@/components/booking/DocumentUploader';
 
 export const dynamic = 'force-dynamic';
@@ -32,7 +32,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
   if (Number(b.awaiting_payment) === 1 && b.status === 'pending') redirect(lp(locale, `/booking/${token}/pay${sp.pay ? `?pay=${encodeURIComponent(sp.pay)}` : ''}`));
   const biz = settings.business || {};
   const [item, payments, methods, defaults] = await Promise.all([bookingItem(b, locale), bookingPayments(b.id, true), publicMethods(locale), invoiceDefaults()]);
-  const [invData, trip, docItems, docs] = await Promise.all([loadInvoiceData(b, locale), loadTripDetails(b, locale), checklistFor(b).catch(() => []), listDocs(b.id).catch(() => [])]);
+  const [invData, trip, docItems, docs] = await Promise.all([loadInvoiceData(b, locale), loadTripDetails(b, locale), checklistFor(b).catch(() => []), listDocs(b.id).then((x) => x.filter((d) => d.item_key !== PROOF_KEY)).catch(() => [])]);
   const tot = invoiceTotals(b, await bookingRoomLines(b, locale));
   const cur = b.currency || 'BDT';
   const m = (n: number) => formatMoney(n, cur, locale);
@@ -95,7 +95,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
             <Clock3 aria-hidden className="mt-0.5 size-6 shrink-0 text-amber-700" />
             <div>
               <p className="font-bold text-ink-900">{t.paymentReceivedTitle}</p>
-              <p className="mt-1 text-ink-700">{t.paymentReceivedText.replace('{amount}', m(Number(p.amount))).replace('{method}', (methods.find((x) => x.code === p.method)?.title) || p.method).replace('{trx}', p.trx_id || '–')}</p>
+              <p className="mt-1 text-ink-700">{t.paymentReceivedText.replace('{amount}', m(Number(p.amount))).replace('{method}', (methods.find((x) => x.code === p.method)?.title) || p.method).replace('{trx}', p.trx_id || (p.proof_doc_id ? t.payShotShort : '–'))}</p>
             </div>
           </section>
         ))}
@@ -127,18 +127,18 @@ export default async function BookingPage({ params, searchParams }: Props) {
         </section>
 
         {st !== 'cancelled' && (online.length || manual.length) && tot.due > 0 ? (
-          <section className="mt-6 overflow-hidden rounded-2xl bg-white shadow-[0_18px_40px_-24px_rgba(18,21,48,.4)] ring-1 ring-forest-200" data-testid="pay-card">
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-forest-900 px-5 py-4 text-white sm:px-6">
+          <details className="group mt-6 overflow-hidden rounded-2xl bg-white shadow-[0_18px_40px_-24px_rgba(18,21,48,.4)] ring-1 ring-forest-200" data-testid="pay-card" open={!payments.length}>
+            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 bg-forest-900 px-5 py-4 text-white sm:px-6 [&::-webkit-details-marker]:hidden">
               <h2 className="text-xl font-bold">{t.payNow}</h2>
-              <p className="text-sm text-white/80">{t.due}: <b className="font-display text-2xl tabular-nums text-white">{m(tot.due)}</b></p>
+              <p className="flex items-center gap-3 text-sm text-white/80"><span>{t.due}: <b className="font-display text-2xl tabular-nums text-white">{m(tot.due)}</b></span><ChevronDown aria-hidden className="size-5 transition group-open:rotate-180" /></p>
+            </summary>
+            <div className="p-5 sm:p-7">
+              {!amounts && online.length ? <p className="mb-5 rounded-xl bg-sand-100 px-4 py-3 text-sm text-ink-700">{t.onlineAfterConfirm}</p> : null}
+              <PayStep token={b.token} t={t} currencyFmt={{ locale, currency: cur }} advance={null} full={tot.due} advancePercent={ps.advancePercent}
+                online={amounts ? online.map((g) => ({ code: g.code, title: g.title })) : []}
+                manual={manual.map((x) => ({ code: x.code, title: x.title, instructions: x.instructions, details: x.details }))} />
             </div>
-            <div className="p-5 sm:p-6">
-            <PaymentPanel token={b.token} t={t} invoiceNo={b.invoice_no} due={tot.due} dueLabel={m(tot.due)}
-              online={online.map((g) => ({ code: g.code, title: g.title }))}
-              amounts={amounts ? { advance: amounts.advance, full: amounts.full, advanceLabel: amounts.advance ? t.payAdvance.replace('{amount}', m(amounts.advance)) : '', fullLabel: t.payFull.replace('{amount}', m(amounts.full)) } : null}
-              onlineLocked={!amounts} manual={manual.map((x) => ({ code: x.code, title: x.title, instructions: x.instructions, details: x.details }))} />
-            </div>
-          </section>
+          </details>
         ) : null}
 
         {docItems.length || docs.length || b.item_type === 'visa' ? (
@@ -155,7 +155,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
               <h2 className="mt-1 text-xl font-bold text-forest-950">{b.item_title || b.destination}</h2>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-700">
                 {item?.location || (b.item_title && b.destination) ? <span className="inline-flex items-center gap-1"><MapPin aria-hidden className="size-4 text-forest-700" />{item?.location || b.destination}</span> : null}
-                <span className="inline-flex items-center gap-1"><CalendarDays aria-hidden className="size-4 text-forest-700" />{b.check_in ? fmtDay(b.check_in) : t.notSet}{b.check_out ? ` → ${fmtDay(b.check_out)}` : ''}{n ? ` · ${n} ${t.nightsShort}` : ''}</span>
+                <span className="inline-flex items-center gap-1"><CalendarDays aria-hidden className="size-4 text-forest-700" />{b.check_in ? fmtDay(b.check_in) : t.notSet}{b.check_out && !isDayTrip(b.check_in, b.check_out) ? ` → ${fmtDay(b.check_out)}` : ''}{n ? ` · ${n} ${t.nightsShort}` : isDayTrip(b.check_in, b.check_out) ? ` · ${t.dayTrip}` : ''}</span>
                 <span className="inline-flex items-center gap-1"><Users aria-hidden className="size-4 text-forest-700" />{b.adults} {t.adultsShort}{b.children ? `, ${b.children} ${t.childrenShort}` : ''}</span>
               </div>
             </div>

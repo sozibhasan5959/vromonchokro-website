@@ -10,11 +10,11 @@ import { publicOrigin } from '@/lib/server/request';
 import { lp } from '@/lib/i18n';
 import { BookingNoteForm, BookingWorkflow, DetailsForm, InternalNote, PaymentActions, PaymentForm, PricingForm, ShareLink, TripPlanForm, DeleteBooking } from '@/components/admin/BookingAdmin';
 import { Badge, Card, btn, fmtDate } from '@/components/admin/ui';
-import { fmtDay, nights } from '@/components/invoice/Invoice';
+import { fmtDay, isDayTrip, nights } from '@/components/invoice/Invoice';
 import { LinkedTasks } from '@/components/admin/LinkedTasks';
 import { SheetBadge, SheetRetry } from '@/components/admin/AvailabilityAdmin';
 import { BookingDocs } from '@/components/admin/BookingDocs';
-import { checklistFor, listDocs, parseDocItems } from '@/lib/server/documents';
+import { PROOF_KEY, checklistFor, listDocs, parseDocItems } from '@/lib/server/documents';
 
 export const metadata = { title: 'Booking' };
 const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -39,7 +39,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
     b.enquiry_id ? queryOne<{ id: number; reference: string }>('SELECT id, reference FROM enquiries WHERE id = ?', [b.enquiry_id]) : Promise.resolve(null),
     publicOrigin(),
   ]);
-  const [docItems, docs] = await Promise.all([checklistFor(b).catch(() => []), listDocs(id).catch(() => [])]);
+  const [docItems, docs] = await Promise.all([checklistFor(b).catch(() => []), listDocs(id).then((x) => x.filter((d) => d.item_key !== PROOF_KEY)).catch(() => [])]);
   const extraKeys = new Set(parseDocItems(b.doc_items, 'x').map((x) => x.key));
   const tot = invoiceTotals(b, await bookingRoomLines(b, 'en'));
   const canEdit = can.editBookings(me.role);
@@ -57,7 +57,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
     ['Location', item?.location || b.destination || '–'],
     ['Duration', item?.duration || '–'],
     ['Check-in / travel', b.check_in ? fmtDay(b.check_in) : 'Not set'],
-    ['Check-out / return', b.check_out ? `${fmtDay(b.check_out)}${n ? ` · ${n} night${n > 1 ? 's' : ''}` : ''}` : '–'],
+    ['Check-out / return', b.check_out ? `${fmtDay(b.check_out)}${n ? ` · ${n} night${n > 1 ? 's' : ''}` : isDayTrip(b.check_in, b.check_out) ? ' · Day trip' : ''}` : '–'],
     ['Guests', `${b.adults} adult${b.adults === 1 ? '' : 's'}${b.children ? `, ${b.children} child${b.children === 1 ? '' : 'ren'}` : ''}${b.rooms ? ` · ${b.rooms} room${b.rooms > 1 ? 's' : ''}` : ''}`],
     ['Preferred payment', b.preferred_payment || '–'],
     ['Source', `${b.source} · ${b.locale === 'bn' ? 'বাংলা' : 'English'}`],
@@ -112,7 +112,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
                     {payments.map((p) => (
                       <tr key={p.id} className="border-t border-ink-100 align-top">
                         <td className="py-2 pr-2 text-xs">{fmtDate(p.created_at, true)}<div className="text-ink-500">{p.submitted_by}</div></td>
-                        <td className="pr-2"><span className="font-semibold capitalize">{p.method}</span>{p.trx_id ? <div className="font-mono text-xs">{p.trx_id}</div> : null}{p.sender ? <div className="text-xs text-ink-500">from {p.sender}</div> : null}{p.note ? <div className="text-xs text-ink-500">{p.note}</div> : null}</td>
+                        <td className="pr-2"><span className="font-semibold capitalize">{p.method}</span>{p.trx_id ? <div className="font-mono text-xs">{p.trx_id}</div> : null}{p.sender ? <div className="text-xs text-ink-500">from {p.sender}</div> : null}{p.proof_doc_id ? <a href={`/api/erp/bookings/${id}/documents/${p.proof_doc_id}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-forest-800 underline" data-testid="proof-link">Screenshot</a> : null}{p.note ? <div className="text-xs text-ink-500">{p.note}</div> : null}</td>
                         <td className="text-right font-semibold tabular-nums">{tk(p.amount)}</td>
                         <td className="px-2"><Badge value={p.status} /></td>
                         <td className="text-xs text-ink-700">{p.recorded_name ? <div>Recorded: {p.recorded_name}</div> : null}{p.confirmed_name ? <div>Confirmed: {p.confirmed_name}</div> : null}</td>

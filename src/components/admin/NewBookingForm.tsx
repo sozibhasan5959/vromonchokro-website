@@ -1,5 +1,7 @@
 'use client';
 
+import { DateInput } from '@/components/DateInput';
+import { PackagePicker, ShotInput } from './PackagePicker';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BedDouble, CalendarDays, ConciergeBell, Loader2, Minus, Plus, ReceiptText, Trash2, User, UtensilsCrossed, Users, Wallet } from 'lucide-react';
@@ -17,6 +19,10 @@ const TYPES = [
   { v: 'tour', l: 'Tour package' }, { v: 'resort', l: 'Resort' }, { v: 'houseboat', l: 'Houseboat' },
   { v: 'visa', l: 'Visa service' }, { v: 'event', l: 'Event' }, { v: 'custom', l: 'Custom / other' },
 ];
+const PLACEHOLDER: Record<string, string> = {
+  tour: 'Pick a package or type any tour', resort: 'Pick a resort or type any resort / hotel', houseboat: 'Pick a houseboat or type any boat',
+  visa: 'Pick a visa or type any visa service', event: 'Pick an event or type any event', custom: 'e.g. Nepal 5 days, air ticket, car rental',
+};
 const SOURCES = [['phone', 'Phone call'], ['walk_in', 'Office walk-in'], ['whatsapp', 'WhatsApp'], ['facebook', 'Facebook'], ['website', 'Website'], ['other', 'Other']];
 const METHODS = [['cash', 'Cash'], ['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket'], ['bank', 'Bank'], ['card', 'Card'], ['other', 'Other']];
 const KIND_LABEL: Record<string, string> = { service: 'Service', food: 'Food', transport: 'Transport', ticket: 'Ticket / activity', other: 'Other' };
@@ -49,6 +55,8 @@ export function NewBookingForm({ options, staff, me, catalog, canVerify }: { opt
   const [busy, setBusy] = useState(false);
   const [type, setType] = useState('tour');
   const [item, setItem] = useState('');
+  const [title, setTitle] = useState('');
+  const [shot, setShot] = useState<File | null>(null);
   const [ci, setCi] = useState('');
   const [co, setCo] = useState('');
   const [adults, setAdults] = useState('2');
@@ -66,7 +74,9 @@ export function NewBookingForm({ options, staff, me, catalog, canVerify }: { opt
   const stay = type === 'resort' || type === 'houseboat';
   const list = options.filter((o) => o.type === type);
   const sel = options.find((o) => o.key === item);
-  const nights = ci && co && co > ci ? Math.round((Date.parse(co) - Date.parse(ci)) / 86400000) : 0;
+  const dayTrip = !!ci && ci === co;
+  /** Same day in and out (day-long trip) is charged as one night. */
+  const nights = dayTrip ? 1 : ci && co && co > ci ? Math.round((Date.parse(co) - Date.parse(ci)) / 86400000) : 0;
 
   // Rooms of the chosen resort / houseboat, with free units for the dates.
   useEffect(() => {
@@ -113,7 +123,7 @@ export function NewBookingForm({ options, staff, me, catalog, canVerify }: { opt
     try {
       const f = Object.fromEntries(new FormData(e.currentTarget).entries());
       const body = {
-        ...f, item: type === 'custom' ? undefined : item || undefined, check_in: ci, check_out: co, adults, children, discount,
+        ...f, item: item || undefined, item_type: type, item_title: item ? undefined : title.trim() || undefined, check_in: ci, check_out: co, adults, children, discount,
         unit_price: useRooms ? undefined : rate, quantity: useRooms ? undefined : qty || undefined,
         room_lines: useRooms ? chosen.map((c) => ({ room_id: c.r.id, qty: c.qty, price: pick[c.r.id].price === '' ? undefined : Number(pick[c.r.id].price) })) : undefined,
         extras: lines.filter((l) => l.label.trim()).map((l) => ({ label: l.label, kind: l.kind, unit: l.unit || undefined, qty: Number(l.qty) || 1, rate: Number(l.rate) || 0 })),
@@ -121,6 +131,10 @@ export function NewBookingForm({ options, staff, me, catalog, canVerify }: { opt
         confirm: confirmNow,
       };
       const r = await api('/api/erp/bookings', { body });
+      if (shot && r.payment_id) {
+        const form = new FormData(); form.set('file', shot);
+        await api(`/api/erp/payments/${r.payment_id}/proof`, { form }).catch((e) => toast(`Screenshot not saved: ${(e as Error).message}`, 'error'));
+      }
       toast(`Booking ${r.invoice_no} created`);
       router.push(`/erp/bookings/${r.id}`);
     } catch (err) { toast((err as Error).message, 'error'); setBusy(false); }
@@ -140,30 +154,24 @@ export function NewBookingForm({ options, staff, me, catalog, canVerify }: { opt
           </div>
         </Section>
 
-        <Section icon={<CalendarDays className="size-5" />} title="What is booked" hint="Choose the service, then the package, resort or houseboat.">
+        <Section icon={<CalendarDays className="size-5" />} title="What is booked" hint="Choose the service, then pick from the list or type anything.">
           <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Service type">
             {TYPES.map((t) => (
-              <button key={t.v} type="button" role="tab" aria-selected={type === t.v} onClick={() => { setType(t.v); setItem(''); setPick({}); }}
+              <button key={t.v} type="button" role="tab" aria-selected={type === t.v} onClick={() => { setType(t.v); if (item) { setItem(''); setTitle(''); } setPick({}); }}
                 className={cn('rounded-full border px-3.5 py-1.5 text-sm font-semibold transition', type === t.v ? 'border-forest-800 bg-forest-800 text-white' : 'border-ink-100 text-ink-700 hover:border-forest-400')}>{t.l}</button>
             ))}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            {type === 'custom' ? (
-              <F label="Destination / trip name" className="sm:col-span-2"><input name="destination" required className={inputCls} placeholder="e.g. Nepal 5 days, Thailand honeymoon" /></F>
-            ) : (
-              <F label={TYPES.find((t) => t.v === type)!.l} className="sm:col-span-2">
-                <select value={item} onChange={(e) => { setItem(e.target.value); setPick({}); }} required className={inputCls} aria-label="Package">
-                  <option value="">Choose…</option>
-                  {list.map((o) => <option key={o.key} value={o.key}>{o.label}{o.price ? ` · ${tk(o.price)}` : ''}</option>)}
-                </select>
-              </F>
-            )}
-            <F label={stay ? 'Check-in' : 'Travel date'}><input type="date" value={ci} onChange={(e) => setCi(e.target.value)} className={inputCls} /></F>
-            <F label={stay ? 'Check-out' : 'Return date'}><input type="date" value={co} min={ci || undefined} onChange={(e) => setCo(e.target.value)} className={inputCls} /></F>
+            <div className={cn('text-sm', item && 'sm:col-span-2')}><span className="mb-1 block font-medium text-ink-700">{TYPES.find((t) => t.v === type)!.l}</span>
+              <PackagePicker options={list} item={item} text={title} placeholder={PLACEHOLDER[type]} onChange={(k, v) => { setItem(k); setTitle(v); if (k !== item) setPick({}); }} />
+            </div>
+            {!item ? <F label="Place (optional)"><input name="destination" maxLength={160} className={inputCls} placeholder="e.g. Cox's Bazar, Nepal" /></F> : null}
+            <F label={stay ? 'Check-in' : 'Travel date'}><DateInput value={ci} onChange={(v) => { setCi(v); if (co && v > co) setCo(''); }} className={inputCls} aria-label={stay ? 'Check-in' : 'Travel date'} /></F>
+            <F label={stay ? 'Check-out' : 'Return date'}><DateInput value={co} min={ci || undefined} onChange={setCo} className={inputCls} aria-label={stay ? 'Check-out' : 'Return date'} quick={ci ? [{ label: 'Same day (day trip)', value: ci }] : undefined} /></F>
             <F label="Adults"><input type="number" min={1} value={adults} onChange={(e) => setAdults(e.target.value)} className={inputCls} /></F>
             <F label="Children"><input type="number" min={0} value={children} onChange={(e) => setChildren(e.target.value)} className={inputCls} /></F>
           </div>
-          {nights ? <p className="mt-2 text-sm font-semibold text-forest-800">{nights} night{nights > 1 ? 's' : ''} · {nights + 1} day{nights ? 's' : ''}</p> : null}
+          {dayTrip ? <p className="mt-2 text-sm font-semibold text-forest-800" data-testid="day-trip">Day-long trip{stay ? ' · charged as one night' : ''}</p> : nights ? <p className="mt-2 text-sm font-semibold text-forest-800">{nights} night{nights > 1 ? 's' : ''} · {nights + 1} day{nights ? 's' : ''}</p> : null}
         </Section>
 
         {stay && item ? (
@@ -196,7 +204,7 @@ export function NewBookingForm({ options, staff, me, catalog, canVerify }: { opt
         ) : null}
 
         {!useRooms ? (
-          <Section icon={<ReceiptText className="size-5" />} title="Price" hint="Rate per person (tour, visa) or per unit. Leave the rate empty to use the package price.">
+          <Section icon={<ReceiptText className="size-5" />} title="Price" hint="Rate per person (tour, visa) or per unit. Leave it empty to use the saved price. For a typed package, write the price here.">
             <div className="grid gap-3 sm:grid-cols-3">
               <F label="Rate (৳)"><input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder={sel?.price ? String(sel.price) : '0'} className={inputCls} /></F>
               <F label="Quantity"><input type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} placeholder={adults || '1'} className={inputCls} /></F>
@@ -244,8 +252,9 @@ export function NewBookingForm({ options, staff, me, catalog, canVerify }: { opt
             </div>
             {adv.method !== 'cash' ? (
               <>
-                <F label="Transaction ID"><input value={adv.trx_id} onChange={(e) => setAdv({ ...adv, trx_id: e.target.value })} className={cn(inputCls, 'font-mono')} required={advance > 0} /></F>
+                <F label="Transaction ID (optional)"><input value={adv.trx_id} onChange={(e) => setAdv({ ...adv, trx_id: e.target.value })} className={cn(inputCls, 'font-mono')} /></F>
                 <F label="Sender number / account (optional)"><input value={adv.sender} onChange={(e) => setAdv({ ...adv, sender: e.target.value })} className={inputCls} /></F>
+                <ShotInput file={shot} onFile={setShot} />
               </>
             ) : null}
           </div>

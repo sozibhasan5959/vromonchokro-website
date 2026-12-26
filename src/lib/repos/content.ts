@@ -240,6 +240,18 @@ export const getPopupOffer = cached(
   'popup-offer',
 );
 
+/** Up to three highlighted things for the welcome popup: "Featured" tours, resorts/houseboats and coming events, mixed. */
+export const popupPicks = cached(async (): Promise<(Row & { kind: 'tour' | 'property' | 'event' })[]> => {
+  const [tours, props, events] = await Promise.all([listTours({ limit: 6 }), listProperties(undefined, 6), listEvents({ when: 'upcoming', limit: 2 })]);
+  const lists = [
+    tours.map((r) => ({ ...r, kind: 'tour' as const })), props.map((r) => ({ ...r, kind: 'property' as const })), events.map((r) => ({ ...r, kind: 'event' as const })),
+  ];
+  const mixed: (Row & { kind: 'tour' | 'property' | 'event' })[] = [];
+  for (let i = 0; i < 6; i++) for (const l of lists) if (l[i]) mixed.push(l[i]);
+  // Things the team marked as featured first; the rest only fill empty places.
+  return [...mixed.filter((r) => Number(r.is_featured)), ...mixed.filter((r) => !Number(r.is_featured))].slice(0, 3);
+}, 'popup-picks');
+
 export const listMemories = cached(
   async (limit: number = 60) =>
     query<Row>(

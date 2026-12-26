@@ -18,7 +18,7 @@ type Row = {
 };
 
 const money = (n: number) => `৳${Math.round(n).toLocaleString('en-IN')}`;
-const day = (d: string | null) => (d ? new Date(`${String(d).slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
+const day = (d: string | null) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const nightsOf = (a: string | null, b: string | null) => (a && b ? Math.round((Date.parse(String(b).slice(0, 10)) - Date.parse(String(a).slice(0, 10))) / 86_400_000) : 0);
 
 async function load(id: number) {
@@ -43,7 +43,7 @@ export function telegramText(x: NonNullable<Awaited<ReturnType<typeof load>>>): 
     `🔔 <b>নতুন বুকিং</b> · ${esc(b.invoice_no)}`,
     b.item_title || b.destination ? `🏷 ${esc(b.item_title || b.destination || '')}` : '',
     `👤 ${esc(b.name)} · 📞 ${esc(b.phone)}`,
-    b.check_in ? `📅 ${day(b.check_in)}${b.check_out && b.check_out !== b.check_in ? ` → ${day(b.check_out)}${n > 0 ? ` (${n} রাত)` : ''}` : ''}` : '',
+    b.check_in ? `📅 ${day(b.check_in)}${b.check_out && b.check_out !== b.check_in ? ` → ${day(b.check_out)}${n > 0 ? ` (${n} রাত)` : ''}` : b.check_out ? ' (ডে ট্রিপ)' : ''}` : '',
     `👥 ${b.adults} জন বড়${b.children ? `, ${b.children} শিশু` : ''}`,
     rooms.length ? `🛏 ${rooms.map((r) => `${esc(r.name)}${r.qty > 1 ? ` ×${r.qty}` : ''}`).join(', ')}` : '',
     Number(b.total) > 0 ? `💰 মোট <b>${money(Number(b.total))}</b>${Number(b.paid_amount) > 0 ? ` · পরিশোধ ${money(Number(b.paid_amount))}` : ''}` : '💰 দাম এখনো ঠিক হয়নি',
@@ -54,19 +54,52 @@ export function telegramText(x: NonNullable<Awaited<ReturnType<typeof load>>>): 
   return lines.filter(Boolean).join('\n');
 }
 
-/** Send the alert once: Telegram (if set up) and a push to every staff phone / computer that turned notifications on. */
-export async function deliverBookingAlert(id: number): Promise<{ telegram: number; push: number } | null> {
-  const x = await load(id);
-  if (!x || x.b.status === 'cancelled' || x.b.alerted_at) return null;
-  const claim = await execute('UPDATE bookings SET alerted_at = NOW() WHERE id = ? AND alerted_at IS NULL', [id]);
-  if (!claim.affectedRows) return null;
-  const base = siteUrl();
-  const url = `/erp/bookings/${id}`;
-  const out = { telegram: 0, push: 0 };
+/**
+ * Telegram message for one booking. Each try is claimed in the database first, so two processes never send it twice,
+ * and a try that failed (network, wrong setting, restart) is repeated by sweepTelegram() until it goes through.
+ */
+export async function telegramBooking(id: number): Promise<boolean> {
   const s = await notifySettings();
-  if (s.telegram_enabled && (!x.b.created_by || s.telegram_staff_bookings)) {
-    out.telegram = (await sendTelegram(telegramText(x), { text: 'ERP-এ খুলুন', url: `${base}${url}` }).catch(() => ({ sent: 0 }))).sent;
+  if (!s.telegram_enabled) return false;
+  const x = await load(id);
+  if (!x || x.b.status === 'cancelled') return false;
+  if (x.b.created_by && !s.telegram_staff_bookings) {
+    await execute('UPDATE bookings SET telegram_at = NOW() WHERE id = ? AND telegram_at IS NULL', [id]);
+    return false;
   }
+  const claim = await execute(
+    `UPDATE bookings SET telegram_tries = telegram_tries + 1, telegram_try_at = NOW()
+      WHERE id = ? AND telegram_at IS NULL AND telegram_tries < 8 AND (telegram_try_at IS NULL OR telegram_try_at < NOW() - INTERVAL 45 SECOND)`, [id]);
+  if (!claim.affectedRows) return false;
+  const r = await sendTelegram(telegramText(x), { text: 'ERP-এ খুলুন', url: `${siteUrl()}/erp/bookings/${id}` }).catch((e) => ({ sent: 0, error: (e as Error).message }));
+  if (!r.sent) { console.error('telegram booking', id, r.error); return false; }
+  await execute('UPDATE bookings SET telegram_at = NOW() WHERE id = ?', [id]);
+  return true;
+}
+
+/** Bookings of the last day whose Telegram message has not gone out yet. Runs every minute and whenever an ERP page polls. */
+let sweeping = 0;
+export async function sweepTelegram() {
+  if (Date.now() - sweeping < 20_000) return;
+  sweeping = Date.now();
+  const s = await notifySettings();
+  if (!s.telegram_enabled) return;
+  const rows = await query<{ id: number }>(
+    `SELECT id FROM bookings WHERE telegram_at IS NULL AND telegram_tries < 8 AND status <> 'cancelled'
+        AND created_at BETWEEN NOW() - INTERVAL 1 DAY AND NOW() - INTERVAL 5 SECOND ORDER BY id LIMIT 20`);
+  for (const r of rows) await telegramBooking(r.id).catch((e) => console.error('telegram sweep', r.id, (e as Error).message));
+}
+
+/** Alert once: Telegram (if set up) and a push to every staff phone / computer that turned notifications on. */
+export async function deliverBookingAlert(id: number): Promise<{ telegram: number; push: number } | null> {
+  const out = { telegram: 0, push: 0 };
+  const x = await load(id);
+  if (!x || x.b.status === 'cancelled') return null;
+  out.telegram = (await telegramBooking(id).catch((e) => { console.error('telegram booking', id, (e as Error).message); return false; })) ? 1 : 0;
+  if (x.b.alerted_at) return out;
+  const claim = await execute('UPDATE bookings SET alerted_at = NOW() WHERE id = ? AND alerted_at IS NULL', [id]);
+  if (!claim.affectedRows) return out;
+  const url = `/erp/bookings/${id}`;
   const staff = await query<{ id: number }>(
     `SELECT id FROM users WHERE is_active = 1 AND role IN (${ALERT_ROLES.map(() => '?').join(',')})${x.b.created_by ? ' AND id <> ?' : ''}`,
     [...ALERT_ROLES, ...(x.b.created_by ? [x.b.created_by] : [])]);
@@ -92,8 +125,8 @@ export function queueBookingAlert(id: number) {
 export function queuePaymentAlert(bookingId: number, paymentId: number) {
   const t = setTimeout(async () => {
     try {
-      const p = await queryOne<{ amount: string; method: string; trx_id: string | null; sender: string | null; invoice_no: string; name: string; phone: string; total: string; item: string | null }>(
-        `SELECT p.amount, p.method, p.trx_id, p.sender, b.invoice_no, b.name, b.phone, b.total, COALESCE(b.item_title, b.destination) AS item
+      const p = await queryOne<{ amount: string; method: string; trx_id: string | null; sender: string | null; proof_doc_id: number | null; invoice_no: string; name: string; phone: string; total: string; item: string | null }>(
+        `SELECT p.amount, p.method, p.trx_id, p.sender, p.proof_doc_id, b.invoice_no, b.name, b.phone, b.total, COALESCE(b.item_title, b.destination) AS item
            FROM booking_payments p JOIN bookings b ON b.id = p.booking_id WHERE p.id = ? AND p.booking_id = ?`, [paymentId, bookingId]);
       if (!p) return;
       const url = `/erp/bookings/${bookingId}`;
@@ -104,7 +137,8 @@ export function queuePaymentAlert(bookingId: number, paymentId: number) {
           `👤 ${esc(p.name)} · 📞 ${esc(p.phone)}`,
           p.item ? `🏷 ${esc(p.item)}` : '',
           `💰 ${money(Number(p.amount))} ${esc(p.method)}${Number(p.total) > 0 ? ` (মোট ${money(Number(p.total))})` : ''}`,
-          p.trx_id ? `🔖 TrxID <code>${esc(p.trx_id)}</code>${p.sender ? ` · ${esc(p.sender)} থেকে` : ''}` : '',
+          p.trx_id ? `🔖 TrxID <code>${esc(p.trx_id)}</code>${p.sender ? ` · ${esc(p.sender)} থেকে` : ''}` : p.sender ? `📱 ${esc(p.sender)} থেকে` : '',
+          p.proof_doc_id ? '🖼 পেমেন্টের স্ক্রিনশট দিয়েছে (ERP-এ দেখুন)' : '',
           'ERP-এ মিলিয়ে Verify করুন।',
         ].filter(Boolean).join('\n'), { text: 'ERP-এ খুলুন', url: `${siteUrl()}${url}` }).catch(() => {});
       }

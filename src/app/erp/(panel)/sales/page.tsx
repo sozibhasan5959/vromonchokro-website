@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/DateInput';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import { can, requireUser } from '@/lib/server/auth';
@@ -66,7 +67,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           {day < today ? <Link href={`/erp/sales?view=day&d=${addDays(day, 1)}${pickU ? `&u=${pickU}` : ''}`} className={btn.ghost} aria-label="Next day"><ChevronRight className="size-4" /></Link> : <span className="w-9" />}
           <form className="flex items-center gap-2" action="/erp/sales">
             <input type="hidden" name="view" value="day" />
-            <input type="date" name="d" max={today} defaultValue={day} className="rounded-md border border-ink-100 px-2 py-1.5 text-sm" aria-label="Pick a day" />
+            <span className="block w-40"><DateInput name="d" max={today} defaultValue={day} required className="w-full rounded-md border border-ink-100 px-2 py-1.5 text-sm" aria-label="Pick a day" /></span>
             <button className={btn.secondary}>Go</button>
           </form>
         </div>

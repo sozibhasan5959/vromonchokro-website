@@ -1321,3 +1321,16 @@ PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND COLUMN_NAME = 'alerted_at');
 SET @s := IF(@c = 0, 'ALTER TABLE bookings ADD COLUMN alerted_at DATETIME NULL COMMENT ''Telegram / push alert sent''', 'SELECT 1');
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- Telegram delivery is tracked per booking, so a message that failed (or a restart in between) is sent again.
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND COLUMN_NAME = 'telegram_at');
+SET @s := IF(@c = 0, 'ALTER TABLE bookings ADD COLUMN telegram_at DATETIME NULL, ADD COLUMN telegram_tries TINYINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN telegram_try_at DATETIME NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- Bookings from before this version are not sent again.
+UPDATE bookings SET telegram_at = created_at WHERE telegram_at IS NULL AND telegram_tries = 0;
+
+-- Payment screenshot sent by the guest (a private file in booking_documents).
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'booking_payments' AND COLUMN_NAME = 'proof_doc_id');
+SET @s := IF(@c = 0, 'ALTER TABLE booking_payments ADD COLUMN proof_doc_id INT UNSIGNED NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;

@@ -1,6 +1,7 @@
 'use client';
 
 
+import { DateInput } from '@/components/DateInput';
 import { CheckCircle2, MessageCircle } from 'lucide-react';
 import { Field, inputCls } from './fields';
 import { Honeypot, useFormSubmit } from './useFormSubmit';
@@ -83,7 +84,7 @@ export function EnquiryForm({ idPrefix = 'enq', locale, t, kind = 'booking', ite
       {showTravelDetails ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-[1.4fr_1fr_1fr]">
           <Field label={t.travelDate} htmlFor={`${id}-date`} error={err('travel_date')} className="col-span-2 sm:col-span-1">
-            <input id={`${id}-date`} name="travel_date" type="date" min={today} defaultValue={defaults?.date} className={inputCls(err('travel_date'))} />
+            <DateInput id={`${id}-date`} name="travel_date" min={today} defaultValue={defaults?.date} lang={locale} className={inputCls(err('travel_date'))} />
           </Field>
           <Field label={t.adults} htmlFor={`${id}-adults`} error={err('adults')}>
             <input id={`${id}-adults`} name="adults" type="number" min={1} max={500} defaultValue={defaults?.pax || 2} className={inputCls(err('adults'))} />

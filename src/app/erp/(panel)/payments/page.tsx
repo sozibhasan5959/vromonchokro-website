@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/DateInput';
 import Link from 'next/link';
 import { query } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
@@ -39,8 +40,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       <form className="mb-4 flex flex-wrap items-end gap-2" role="search">
         <input name="q" defaultValue={sp.q} placeholder="Invoice, trx ID, phone, name…" aria-label="Search payments" className={`${inputCls} max-w-xs`} />
         <select name="status" defaultValue={sp.status || ''} aria-label="Status" className={`${inputCls} w-auto`}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select>
-        <label className="text-xs text-ink-500">From<input type="date" name="from" defaultValue={sp.from} className={`${inputCls} block w-auto`} /></label>
-        <label className="text-xs text-ink-500">To<input type="date" name="to" defaultValue={sp.to} className={`${inputCls} block w-auto`} /></label>
+        <label className="text-xs text-ink-500">From<span className="block w-40"><DateInput name="from" defaultValue={sp.from} className={inputCls} /></span></label>
+        <label className="text-xs text-ink-500">To<span className="block w-40"><DateInput name="to" defaultValue={sp.to} className={inputCls} /></span></label>
         <button className={btn.secondary}>Filter</button>
         <Link href="/erp/payments" className={btn.ghost}>Clear</Link>
       </form>
@@ -55,7 +56,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                 <tr key={p.id} className="border-t border-ink-100 align-top">
                   <td className="px-4 py-3 text-xs">{fmtDate(p.created_at, true)}<div className="text-ink-500">{p.submitted_by}</div></td>
                   <td className="px-3 py-3"><Link href={`/erp/bookings/${p.booking_id}`} className="font-mono font-semibold text-forest-800 hover:underline">{p.invoice_no}</Link><div className="text-xs text-ink-500">{p.name} · {p.phone}</div></td>
-                  <td className="px-3 py-3"><span className="font-semibold capitalize">{p.method}</span>{p.trx_id ? <div className="font-mono text-xs">{p.trx_id}</div> : null}{p.sender ? <div className="text-xs text-ink-500">from {p.sender}</div> : null}</td>
+                  <td className="px-3 py-3"><span className="font-semibold capitalize">{p.method}</span>{p.trx_id ? <div className="font-mono text-xs">{p.trx_id}</div> : null}{p.sender ? <div className="text-xs text-ink-500">from {p.sender}</div> : null}{p.proof_doc_id ? <a href={`/api/erp/bookings/${p.booking_id}/documents/${p.proof_doc_id}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-forest-800 underline" data-testid="proof-link">Screenshot</a> : null}</td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums">{tk(p.amount)}</td>
                   <td className="px-3 py-3"><Badge value={p.status} /></td>
                   <td className="px-3 py-3 text-xs text-ink-700">{p.recorded_name ? <div>Recorded: {p.recorded_name}</div> : null}{p.confirmed_name ? <div>Confirmed: {p.confirmed_name}</div> : null}</td>

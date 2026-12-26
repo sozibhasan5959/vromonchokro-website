@@ -72,7 +72,6 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await page.goto(bookingUrl + '/pay');
     await page.locator('#pay-trx').fill('e2e trx 12345');
     await expect(page.locator('#pay-trx')).toHaveValue('E2ETRX12345');
-    await page.getByText(/^Amount you sent:/).click();
     await page.locator('#pay-amount').fill('5000');
     await page.waitForTimeout(2600);
     await page.getByTestId('pay-submit').click();
@@ -109,6 +108,7 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await form.getByRole('button', { name: 'পেমেন্টে যান' }).click();
     await page.waitForURL(/\/bn\/booking\/[a-f0-9]{32}\/pay$/);
     await expect(page.getByTestId('pay-manual')).toContainText('01700000000');
+    await page.locator('#pay-amount').fill('২০০০'); // Bengali digits work
     await page.locator('#pay-trx').fill('E2EBN777');
     await page.waitForTimeout(2600);
     await page.getByTestId('pay-submit').click();
@@ -127,6 +127,7 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await page.waitForTimeout(2600);
     await form.getByRole('button', { name: 'Continue to payment' }).click();
     await page.waitForURL(/\/pay$/);
+    await page.locator('#pay-amount').fill('২০০০'); // Bengali digits work
     await page.locator('#pay-trx').fill('E2EBN777');
     await page.waitForTimeout(2600);
     await page.getByTestId('pay-submit').click();

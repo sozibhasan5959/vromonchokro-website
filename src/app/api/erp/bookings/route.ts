@@ -9,7 +9,10 @@ import { cleanText } from '@/lib/server/sanitize';
 
 const num = (min: number, max: number) => z.union([z.literal(''), z.coerce.number().min(min).max(max)]).optional();
 const schema = z.object({
-  item: z.string().max(200).optional(), destination: z.string().trim().max(160).optional(),
+  item: z.string().max(200).optional(),
+  /** Any service typed by staff when it is not one of the saved packages, resorts, houseboats or visas. */
+  item_type: z.enum(['tour', 'event', 'visa', 'resort', 'houseboat', 'custom']).optional(), item_title: z.string().trim().max(200).optional(),
+  destination: z.string().trim().max(160).optional(),
   name: z.string().trim().min(2).max(120), phone: z.string().trim().min(6).max(30), email: z.string().trim().max(190).optional(), address: z.string().trim().max(255).optional(),
   check_in: z.string().optional(), check_out: z.string().optional(),
   adults: z.coerce.number().int().min(1).max(500), children: z.coerce.number().int().min(0).max(500).default(0), rooms: z.union([z.literal(''), z.coerce.number().int().min(1).max(500)]).optional(),
@@ -33,25 +36,24 @@ export function POST(req: Request) {
     if (!p.success) throw new HttpError(422, 'Fill in name, phone, travellers and a package or destination.');
     const d = p.data;
     const item = await resolveBookable(d.item, d.locale);
-    if (!item && !d.destination) throw new HttpError(422, 'Choose a package or type a destination.');
+    if (!item && !d.item_title && !d.destination) throw new HttpError(422, 'Choose a package or type what is booked.');
     const extras = cleanExtras(d.extras || []);
     const extrasSum = extras.reduce((s, e) => s + e.amount, 0);
     const ci = dateOrNull(d.check_in, 'Check-in') || undefined;
     const co = dateOrNull(d.check_out, 'Check-out') || undefined;
     const roomLines = item && (item.type === 'resort' || item.type === 'houseboat') ? (d.room_lines || []) : [];
-    if (roomLines.length && (!ci || !co || co <= ci)) throw new HttpError(422, 'Pick check-in and check-out dates for the rooms.');
+    if (roomLines.length && (!ci || !co || co < ci)) throw new HttpError(422, 'Pick check-in and check-out dates for the rooms.');
 
     // Advance: checked before anything is saved.
     const adv = d.advance && typeof d.advance.amount === 'number' && d.advance.amount > 0 ? d.advance : null;
     if (adv) {
       if (!(PAY_METHODS as readonly string[]).includes(adv.method || '')) throw new HttpError(422, 'Choose how the advance was paid.');
-      if (adv.method !== 'cash' && !adv.trx_id?.trim()) throw new HttpError(422, 'Type the transaction ID of the advance (or choose Cash).');
     }
 
     const unit = d.unit_price === '' || d.unit_price === undefined ? item?.price ?? null : d.unit_price;
     const qty = typeof d.quantity === 'number' ? d.quantity : d.adults;
     const b = await createBooking({
-      item, destination: d.destination || undefined, name: d.name, phone: d.phone.replace(/[\s-]/g, ''), email: d.email || undefined, address: d.address,
+      item, item_type: d.item_type, item_title: d.item_title, destination: d.destination || undefined, name: d.name, phone: d.phone.replace(/[\s-]/g, ''), email: d.email || undefined, address: d.address,
       check_in: ci, check_out: co, adults: d.adults, children: d.children, rooms: typeof d.rooms === 'number' ? d.rooms : null, locale: d.locale, source: d.source,
       unit_price: roomLines.length ? null : unit, quantity: qty, discount: d.discount,
       total: roomLines.length ? 0 : Math.max(0, (unit || 0) * qty + extrasSum - d.discount), price_confirmed: roomLines.length > 0 || unit !== null || extras.length > 0,
@@ -73,12 +75,14 @@ export function POST(req: Request) {
     if (d.confirm) await execute("UPDATE bookings SET status = 'confirmed', confirmed_by = ?, confirmed_at = NOW() WHERE id = ?", [user.id, b.id]);
     await addBookingNote(b.id, user.id, `Booking entered by staff (${d.source.replace('_', '-')}).${d.note ? `\n${d.note}` : ''}`);
 
+    let paymentId: number | null = null;
     if (adv) {
       const verify = can.verifyPayments(user.role);
-      await execute(
+      const ins = await execute(
         `INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, sender, note, submitted_by, recorded_by, confirmed_by, confirmed_at)
          VALUES (?, ?, ?, 'manual', ?, ?, ?, 'Advance at booking', 'staff', ?, ?, ${verify ? 'NOW()' : 'NULL'})`,
         [b.id, Number(adv.amount), adv.method || 'cash', verify ? 'verified' : 'pending', adv.trx_id ? cleanText(adv.trx_id, 80) : null, adv.sender ? cleanText(adv.sender, 60) : null, user.id, verify ? user.id : null]);
+      paymentId = ins.insertId;
       await addBookingNote(b.id, user.id, `Advance ${Number(adv.amount).toFixed(2)} via ${adv.method}${adv.trx_id ? ` (${adv.trx_id})` : ''} · ${verify ? 'verified' : 'waiting for accounts to verify'}`);
     }
     await recalcBooking(b.id);
@@ -87,7 +91,7 @@ export function POST(req: Request) {
       await settleStay(b.id, 'confirmed').catch(() => {});
     }
     await logActivity(user.id, 'create', 'booking', String(b.id), { invoice: b.invoice_no });
-    return json({ id: b.id, invoice_no: b.invoice_no }, 201);
+    return json({ id: b.id, invoice_no: b.invoice_no, payment_id: paymentId }, 201);
   });
 }
 

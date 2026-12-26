@@ -11,7 +11,7 @@ Every new booking (website, room booking, AI chat, enquiry conversion, staff ent
 1. In Telegram open @BotFather, send `/newbot`, give a name and a username ending in `bot`. Copy the token.
 2. Paste the token and press **Check & save**. The server checks it with Telegram and stores it encrypted (`app_secrets`, sealed with `PAYMENT_ENCRYPTION_KEY`). It is never shown again or sent to the browser.
 3. Open the bot and press **Start** (or add it to the team group and send a message there; for a channel make it an admin and post once). Press **Find chat id**, then **Add**.
-4. **Send a test message**, tick **Send new bookings to Telegram**, **Save**.
+4. **Send a test message**. When it arrives, the chat is saved and the alerts are switched on by themselves; the banner on top turns green (ON).
 
 The page shows the last delivery time and the last error (for example "chat not found").
 
@@ -34,6 +34,7 @@ Offline: pages opened before are shown from the device cache with an "offline" b
 ## How it works
 
 - `createBooking` calls `queueBookingAlert(id)`: 2.5 s later (rooms and payment saved by then) `deliverBookingAlert` claims the booking (`bookings.alerted_at`) so it is sent once, then sends Telegram and push. Failures never affect the booking.
+- A Telegram message that could not be sent is tried again every minute (up to 8 times, for bookings of the last 24 hours): `bookings.telegram_at`, `telegram_tries`, `telegram_try_at`, `sweepTelegram()`. If Telegram refuses the formatting or the button, the message goes out as plain text.
 - `users.notify_seen_id`: the newest booking this person was shown. `GET /api/erp/notify/feed` returns newer ones (not counting bookings they entered themselves); the ERP checks every 15 s and at once when a push arrives.
 - Push uses VAPID keys made on first use and stored sealed in `app_secrets` (`web_push_vapid`). Subscriptions: `push_subscriptions`; ones the push service reports as gone (404 / 410) are deleted.
 - Roles that get alerts: super_admin, admin, support, reservations, accounts. Telegram settings: super_admin, admin.

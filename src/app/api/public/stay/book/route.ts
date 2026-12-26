@@ -23,7 +23,7 @@ export async function POST(req: Request) {
         name: d.name, phone: d.phone, email: d.email, note: d.message, locale: d.locale, ip, userAgent: await userAgent(),
       });
       // The room is held while the guest pays; the booking reaches staff as "pending" once a payment comes in.
-      if (await startsAsDraft(Number(b.total), paySettings((await getSettings()).booking), true)) {
+      if (await startsAsDraft(paySettings((await getSettings()).booking), true)) {
         await execute('UPDATE bookings SET awaiting_payment = 1 WHERE id = ?', [b.id]);
         return json({ ok: true, invoice_no: b.invoice_no, url: lp(d.locale, `/booking/${b.token}/pay`) });
       }

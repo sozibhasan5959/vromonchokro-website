@@ -180,9 +180,11 @@ export function TelegramSetup({ initial }: { initial: TgState }) {
     toast(enabled ? 'Saved. New bookings will go to Telegram.' : 'Saved');
   });
   const test = () => run('test', async () => {
-    const r = (await api('/api/erp/notify/telegram', { body: { action: 'test', chat_ids: ids } })) as { sent: number };
+    const r = (await api('/api/erp/notify/telegram', { body: { action: 'test', chat_ids: ids } })) as { sent: number; warning: string | null };
     await reload();
-    toast(`Test message sent to ${r.sent} chat${r.sent > 1 ? 's' : ''}`);
+    if (r.warning) { toast(`Sent to ${r.sent}, but one chat failed: ${r.warning}`, 'error'); return; }
+    setEnabled(true);
+    toast('Test message sent. Saved and turned ON: new bookings will come to this chat.');
   });
 
   const step = (n: number, done: boolean, title: string, body: React.ReactNode) => (
@@ -197,6 +199,18 @@ export function TelegramSetup({ initial }: { initial: TgState }) {
     <Card title="Telegram booking messages">
       <div data-testid="telegram-setup" className="space-y-6">
         <p className="text-sm text-ink-500">Every new booking (website, AI chat, enquiry and staff entries) is sent to your Telegram at once: guest, phone, dates, rooms, amount and TrxID, with a button to open it in the ERP.</p>
+        {(() => {
+          const norm = (v: string | null) => (v || '').split(/[\s,;]+/).filter(Boolean).join(',');
+          const live = s.has_token && !!s.telegram_enabled && !!norm(s.telegram_chat_ids) && norm(s.telegram_chat_ids) !== s.bot_id;
+          const dirty = norm(ids) !== norm(s.telegram_chat_ids) || enabled !== !!s.telegram_enabled;
+          return (
+            <div data-testid="tg-live" data-live={live ? 'on' : 'off'} role="status" className={cn('rounded-xl px-4 py-3 text-sm', live ? 'bg-forest-50 text-forest-900' : 'bg-amber-50 text-amber-900')}>
+              <p className="flex items-center gap-2 font-bold"><span className={cn('size-2.5 rounded-full', live ? 'bg-emerald-500' : 'bg-amber-500')} />{live ? 'ON: bookings go to Telegram' : 'OFF: bookings are not going to Telegram yet'}</p>
+              <p className="mt-0.5">{live ? `Chat ${s.telegram_chat_ids}. প্রতিটি নতুন বুকিং এই চ্যাটে যাবে।` : 'নিচের ধাপগুলো শেষ করে "Send a test message" চাপুন। মেসেজ পৌঁছালে নিজে থেকেই চালু ও সেভ হয়ে যাবে।'}</p>
+              {dirty && live ? <p className="mt-1 font-semibold text-ember-700">You changed something that is not saved yet. Press Save.</p> : null}
+            </div>
+          );
+        })()}
         {!s.encryption && <p className="rounded-md bg-ember-50 px-3 py-2 text-sm text-ember-700">The server has no encryption key, so the bot token cannot be saved safely. Set PAYMENT_ENCRYPTION_KEY in the hosting panel first.</p>}
         <ol className="space-y-6">
           {step(1, s.has_token, 'Make a bot with @BotFather', (

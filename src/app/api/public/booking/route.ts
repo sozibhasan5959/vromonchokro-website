@@ -60,9 +60,8 @@ export async function POST(req: Request) {
         [b.id, Math.round(Number(d.pay_amount) * 100) / 100, payMethod, cleanText(d.trx_id, 80), d.sender ? cleanText(d.sender, 60) : null]);
       return json({ ok: true, invoice_no: b.invoice_no, url: lp(d.locale, `/booking/${b.token}?new=1`) });
     }
-    // Priced booking: the guest pays next. Staff only see it as "pending" once a payment comes in.
-    const row = await queryOne<{ total: string }>('SELECT total FROM bookings WHERE id = ?', [b.id]);
-    if (await startsAsDraft(Number(row?.total), ps)) {
+    // The guest pays next. Staff only see it as "pending" once a payment comes in.
+    if (await startsAsDraft(ps)) {
       await execute('UPDATE bookings SET awaiting_payment = 1 WHERE id = ?', [b.id]);
       return json({ ok: true, invoice_no: b.invoice_no, url: lp(d.locale, `/booking/${b.token}/pay`) });
     }

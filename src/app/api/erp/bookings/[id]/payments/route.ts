@@ -28,7 +28,7 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
       const dup = await queryOne<{ invoice_no: string }>("SELECT b.invoice_no FROM booking_payments p JOIN bookings b ON b.id = p.booking_id WHERE p.trx_id = ? AND p.method = ? AND p.status IN ('pending','verified')", [trx, b.method]);
       if (dup && !b.allow_duplicate) throw new HttpError(409, `This transaction ID is already recorded on ${dup.invoice_no}.`);
     }
-    await execute(
+    const ins = await execute(
       `INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, sender, note, submitted_by, recorded_by, confirmed_by, confirmed_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'staff', ?, ?, ${verify ? 'NOW()' : 'NULL'})`,
       [id, amount, b.method, ['eps', 'sslcommerz'].includes(b.method) ? 'online' : 'manual', verify ? 'verified' : 'pending', trx,
@@ -38,6 +38,6 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
     await recalcBooking(id);
     await addBookingNote(id, user.id, `Payment recorded: ${amount.toFixed(2)} via ${b.method}${trx ? ` (${trx})` : ''} · ${verify ? 'verified' : 'pending verification'}`);
     await logActivity(user.id, 'create', 'payment', String(id), { amount, method: b.method, verified: verify });
-    return json({ ok: true }, 201);
+    return json({ ok: true, id: ins.insertId }, 201);
   });
 }

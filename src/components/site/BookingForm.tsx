@@ -2,16 +2,22 @@
 
 import { readTrip } from '@/lib/trip-prefill';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, CalendarCheck2, Check, Loader2, Lock, Minus, Plus, ShieldCheck, TicketPercent, X } from 'lucide-react';
-import { Field, inputCls } from './fields';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, ArrowRight, CalendarCheck2, CalendarDays, Check, Loader2, Lock, Minus, Plus, ShieldCheck, Sun, TicketPercent, Users, X } from 'lucide-react';
+import { DateInput } from '@/components/DateInput';
+import { dhakaToday, dmy } from '@/lib/dates';
+import { Field, inputCls as baseInput } from './fields';
 import { Honeypot, useFormSubmit } from './useFormSubmit';
-import { formatMoney, type Locale } from '@/lib/i18n';
+import { digits, formatMoney, type Locale } from '@/lib/i18n';
 import type { Dict } from '@/lib/dictionary';
 import { cn } from '@/lib/cn';
 
 export type BookOption = { key: string; type: string; title: string; price: number | null; currency: string };
 export type PayOption = { code: string; kind: 'manual' | 'online'; title: string; instructions: string; details: [string, string][] };
 export type PayMode = 'optional' | 'required' | 'off';
+
+/** Roomier fields than the other forms: this is the one guests must finish. */
+const inputCls = (error?: string) => cn(baseInput(error), 'h-12 rounded-xl');
 
 type Props = {
   locale: Locale;
@@ -26,15 +32,15 @@ type Props = {
   showRooms?: boolean;
 };
 
-function Stepper({ step, labels }: { step: number; labels: string[] }) {
+function Stepper({ step, labels, locale }: { step: number; labels: string[]; locale: Locale }) {
   return (
-    <ol className="mb-5 flex items-center gap-1.5" aria-label="Booking steps">
+    <ol className="mb-6 flex items-center gap-2" aria-label="Booking steps">
       {labels.map((l, i) => (
-        <li key={l} className="flex min-w-0 flex-1 items-center gap-1.5" aria-current={i === step ? 'step' : undefined}>
-          <span className={cn('grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold', i < step ? 'bg-forest-700 text-white' : i === step ? 'bg-ember-600 text-white' : 'bg-sand-200 text-ink-500')}>
-            {i < step ? <Check aria-hidden className="size-3.5" /> : i + 1}
+        <li key={l} className={cn('flex min-w-0 items-center gap-2', i < labels.length - 1 && 'flex-1')} aria-current={i === step ? 'step' : undefined}>
+          <span className={cn('grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold transition', i < step ? 'bg-forest-800 text-white' : i === step ? 'bg-ember-600 text-white ring-4 ring-ember-600/15' : 'bg-sand-200 text-ink-500')}>
+            {i < step ? <Check aria-hidden className="size-3.5" /> : digits(i + 1, locale)}
           </span>
-          {i === step ? <span className="truncate text-xs font-semibold text-forest-950">{l}</span> : <span className="sr-only">{l}</span>}
+          {i === step ? <span className="truncate text-sm font-bold text-forest-950">{l}</span> : <span className="sr-only">{l}</span>}
           {i < labels.length - 1 ? <span className={cn('h-0.5 min-w-2 flex-1 rounded', i < step ? 'bg-forest-700' : 'bg-sand-200')} /> : null}
         </li>
       ))}
@@ -46,10 +52,10 @@ function Counter({ id, label, value, min, onChange }: { id: string; label: strin
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold text-ink-700">{label}</label>
-      <div className="flex h-[46px] items-center rounded-md border border-sand-300 bg-white">
-        <button type="button" aria-label={`${label} −`} onClick={() => onChange(Math.max(min, value - 1))} className="grid h-full w-10 place-items-center text-forest-800 disabled:opacity-30" disabled={value <= min}><Minus aria-hidden className="size-4" /></button>
-        <input id={id} inputMode="numeric" value={value} onChange={(e) => onChange(Math.max(min, Math.min(500, Number(e.target.value.replace(/\D/g, '')) || min)))} className="w-full min-w-0 bg-transparent text-center font-semibold outline-none" />
-        <button type="button" aria-label={`${label} +`} onClick={() => onChange(Math.min(500, value + 1))} className="grid h-full w-10 place-items-center text-forest-800"><Plus aria-hidden className="size-4" /></button>
+      <div className="flex h-12 items-center rounded-xl border border-sand-300 bg-white transition focus-within:border-forest-600">
+        <button type="button" aria-label={`${label} −`} onClick={() => onChange(Math.max(min, value - 1))} className="grid h-full w-11 shrink-0 place-items-center rounded-l-xl text-forest-800 hover:bg-forest-50 disabled:opacity-30" disabled={value <= min}><Minus aria-hidden className="size-4" /></button>
+        <input id={id} inputMode="numeric" value={value} onChange={(e) => onChange(Math.max(min, Math.min(500, Number(e.target.value.replace(/\D/g, '')) || min)))} className="w-full min-w-0 bg-transparent text-center text-lg font-bold tabular-nums outline-none" />
+        <button type="button" aria-label={`${label} +`} onClick={() => onChange(Math.min(500, value + 1))} className="grid h-full w-11 shrink-0 place-items-center rounded-r-xl text-forest-800 hover:bg-forest-50"><Plus aria-hidden className="size-4" /></button>
       </div>
     </div>
   );
@@ -57,6 +63,7 @@ function Counter({ id, label, value, min, onChange }: { id: string; label: strin
 
 export function BookingForm({ locale, t, options = [], fixed, methods, payMode = 'optional', idPrefix = 'bk', defaults, showRooms }: Props) {
   const id = idPrefix;
+  const router = useRouter();
   const { state, submit } = useFormSubmit('/api/public/booking');
   const [step, setStep] = useState(0);
   const [item, setItem] = useState(fixed?.key || defaults?.item || '');
@@ -82,7 +89,8 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
   const [promoErr, setPromoErr] = useState('');
   const [promoBusy, setPromoBusy] = useState(false);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dhakaToday();
+  const dayTrip = !!checkIn && checkIn === checkOut;
   // Date and travellers the guest already chose in the search box (or in the link) fill the form in.
   useEffect(() => {
     if (defaults?.date) return;
@@ -96,7 +104,7 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
   const cur = selected?.currency || 'BDT';
   const gross = selected?.price ? selected.price * Math.max(1, adults) : null;
   const estimate = gross ? Math.max(0, gross - (promo?.discount || 0)) : null;
-  const payNext = canPay && !!estimate;
+  const payNext = canPay;
   const itemKey = fixed?.key || (item && item !== '__other' ? item : '');
 
   // Re-check the code whenever the package or traveller count changes the price.
@@ -159,7 +167,7 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
       name, phone, email, message, check_in: checkIn, check_out: checkOut, adults, children, rooms,
       promo_code: promo?.code || undefined,
     });
-    if (data?.url) { window.location.assign(String(data.url)); return; }
+    if (data?.url) { router.push(String(data.url)); return; }
   }
 
   // Server-side field errors: jump back to the step that holds the field.
@@ -188,9 +196,9 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
             <input id={`${id}-promo`} value={promoText} onChange={(e) => setPromoText(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40))}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (promoText.length >= 3) setWant(promoText); } }}
               autoComplete="off" placeholder={t.havePromo} aria-invalid={!!promoErr} aria-describedby={promoErr ? `${id}-promo-err` : undefined}
-              className={`${inputCls(promoErr || undefined)} h-10 min-w-0 flex-1 font-mono uppercase`} />
+              className={`${inputCls(promoErr || undefined)} min-w-0 flex-1 font-mono uppercase`} />
             <button type="button" disabled={promoText.length < 3 || promoBusy} onClick={() => { if (promoText === want) setWant(''); setTimeout(() => setWant(promoText), 0); }}
-              className="inline-flex h-10 shrink-0 items-center gap-1 rounded-md bg-forest-800 px-3 text-sm font-semibold text-white hover:bg-forest-900 disabled:opacity-50">
+              className="inline-flex h-12 shrink-0 items-center gap-1 rounded-xl bg-forest-800 px-4 text-sm font-semibold text-white hover:bg-forest-900 disabled:opacity-50">
               {promoBusy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}{t.apply}
             </button>
           </div>
@@ -203,13 +211,16 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
 
   // One quiet line with the trip and the price the guest is about to pay for.
   const summary = (
-    <div className="rounded-lg bg-sand-50 px-3.5 py-3 text-sm ring-1 ring-sand-200">
-      <div className="flex items-start justify-between gap-3">
+    <div className="rounded-xl border-l-4 border-ember-600 bg-forest-50 px-4 py-3.5 text-sm">
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-semibold text-forest-950">{selected?.title || destination || t.choosePackage}</p>
-          <p className="mt-0.5 text-xs text-ink-500">{checkIn || t.notSet}{checkOut ? ` → ${checkOut}` : ''} · {adults} {t.adultsShort}{children ? `, ${children} ${t.childrenShort}` : ''}</p>
+          <p className="line-clamp-2 font-bold text-forest-950">{selected?.title || destination || t.choosePackage}</p>
+          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-700">
+            <span className="inline-flex items-center gap-1"><CalendarDays aria-hidden className="size-3.5 text-forest-700" />{checkIn ? digits(dmy(checkIn), locale) : t.notSet}{dayTrip ? ` · ${t.dayTrip}` : checkOut ? ` → ${digits(dmy(checkOut), locale)}` : ''}</span>
+            <span className="inline-flex items-center gap-1"><Users aria-hidden className="size-3.5 text-forest-700" />{digits(adults, locale)} {t.adultsShort}{children ? `, ${digits(children, locale)} ${t.childrenShort}` : ''}</span>
+          </p>
         </div>
-        {estimate ? <p className="shrink-0 text-right font-display text-lg font-bold tabular-nums text-forest-950" data-testid="summary-total">{money(estimate)}</p> : null}
+        {estimate ? <p className="shrink-0 text-right font-display text-xl font-bold tabular-nums text-forest-950" data-testid="summary-total">{money(estimate)}</p> : null}
       </div>
       {gross && promo?.discount ? <p className="mt-1 flex justify-between text-xs font-semibold text-forest-700" data-testid="promo-discount"><span>{t.discountLabel} ({promo.code})</span><span>−{money(promo.discount)}</span></p> : null}
     </div>
@@ -218,7 +229,7 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
   return (
     <form noValidate onSubmit={onSubmit} className="relative" data-testid="booking-form">
       <Honeypot />
-      <Stepper step={step} labels={labels} />
+      <Stepper step={step} labels={labels} locale={locale} />
       {state.status === 'error' ? (
         <p role="alert" className="mb-4 rounded-md bg-ember-50 px-4 py-3 text-sm text-ember-700">
           {state.error === 'tooMany' ? t.tooMany : state.error === 'formError' ? t.formError : state.error === 'payRequired' ? t.payRequiredError : state.error === 'trxUsed' ? t.trxUsed : state.error === 'promo' ? t.formError : t.serverError}
@@ -247,11 +258,17 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
         ) : null}
         <div className="grid items-end gap-4 sm:grid-cols-2">
           <Field label={t.bkCheckIn} htmlFor={`${id}-in`} error={err('check_in')}>
-            <input id={`${id}-in`} type="date" min={today} value={checkIn} onChange={(e) => setCheckIn(e.target.value)} className={inputCls(err('check_in'))} />
+            <DateInput id={`${id}-in`} min={today} value={checkIn} lang={locale} onChange={(v) => { setCheckIn(v); if (checkOut && (dayTrip || v > checkOut)) setCheckOut(dayTrip ? v : ''); }} className={inputCls(err('check_in'))} />
           </Field>
           <Field label={t.bkCheckOut} htmlFor={`${id}-out`} error={err('check_out')}>
-            <input id={`${id}-out`} type="date" min={checkIn || today} value={checkOut} onChange={(e) => setCheckOut(e.target.value)} className={inputCls(err('check_out'))} aria-invalid={!!err('check_out')} />
+            <DateInput id={`${id}-out`} min={checkIn || today} value={checkOut} lang={locale} onChange={setCheckOut} quick={checkIn ? [{ label: t.dayTripBtn, value: checkIn }] : undefined} className={inputCls(err('check_out'))} aria-invalid={!!err('check_out')} />
           </Field>
+          {checkIn ? (
+            <button type="button" aria-pressed={dayTrip} onClick={() => setCheckOut(dayTrip ? '' : checkIn)} data-testid="day-trip-toggle"
+              className={cn('-mt-1 inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ring-1 transition sm:col-span-2', dayTrip ? 'bg-forest-800 text-white ring-forest-800' : 'bg-forest-50 text-forest-900 ring-forest-100 hover:ring-forest-600')}>
+              {dayTrip ? <Check aria-hidden className="size-4" /> : <Sun aria-hidden className="size-4" />}{t.dayTripBtn}
+            </button>
+          ) : null}
         </div>
         <div className={cn('grid gap-3', isProperty ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2')}>
           <Counter id={`${id}-adults`} label={t.adults} value={adults} min={1} onChange={setAdults} />
@@ -263,9 +280,9 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
           ) : null}
         </div>
         {estimate ? (
-          <div className="flex items-end justify-between rounded-lg bg-forest-50 px-4 py-3">
+          <div className="flex items-center justify-between gap-4 rounded-xl bg-forest-50 px-4 py-3.5">
             <div><p className="text-sm font-semibold text-forest-900">{t.estimatedTotal}</p><p className="text-xs text-ink-500">{t.estimateNote}</p></div>
-            <p className="font-display text-xl font-bold text-forest-900" data-testid="booking-estimate">{money(estimate)}</p>
+            <p className="shrink-0 font-display text-2xl font-bold tabular-nums text-forest-950" data-testid="booking-estimate">{money(estimate)}</p>
           </div>
         ) : null}
       </div>
@@ -285,7 +302,7 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
         </div>
         {showNote ? (
           <Field label={t.messageOptional} htmlFor={`${id}-msg`}>
-            <textarea id={`${id}-msg`} rows={2} value={message} onChange={(e) => setMessage(e.target.value)} className={inputCls()} autoFocus />
+            <textarea id={`${id}-msg`} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} className={cn(inputCls(), 'h-auto')} autoFocus />
           </Field>
         ) : null}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
@@ -298,11 +315,11 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
 
       <div className="mt-5 flex gap-2">
         {step > 0 ? (
-          <button type="button" onClick={() => { setLocal({}); setStep(step - 1); }} className="inline-flex h-12 items-center justify-center gap-1 rounded-md border border-sand-300 px-4 font-semibold text-forest-900">
+          <button type="button" onClick={() => { setLocal({}); setStep(step - 1); }} className="inline-flex h-[3.25rem] items-center justify-center gap-1 rounded-xl border border-sand-300 px-4 font-semibold text-forest-900">
             <ArrowLeft aria-hidden className="size-4" /><span className="sr-only sm:not-sr-only">{t.back}</span>
           </button>
         ) : null}
-        <button type="submit" disabled={state.status === 'sending' || state.status === 'done'} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-md bg-ember-600 font-semibold text-white transition-colors hover:bg-ember-700 disabled:opacity-70">
+        <button type="submit" disabled={state.status === 'sending' || state.status === 'done'} className="inline-flex h-[3.25rem] flex-1 items-center justify-center gap-2 rounded-xl bg-ember-600 text-base font-bold text-white shadow-lg shadow-ember-600/20 transition hover:bg-ember-700 disabled:opacity-70">
           {state.status === 'sending' || state.status === 'done' ? <Loader2 aria-hidden className="size-4 animate-spin" /> : step < last ? null : payNext ? <Lock aria-hidden className="size-4" /> : <CalendarCheck2 aria-hidden className="size-5" />}
           {state.status === 'sending' ? t.submitting : step < last ? t.continue : payNext ? t.continueToPay : t.sendRequest}
           {step < last && state.status !== 'sending' ? <ArrowRight aria-hidden className="size-4" /> : null}

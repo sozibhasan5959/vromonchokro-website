@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useRef } from 'react';
 import { ExternalLink, X } from 'lucide-react';
-import { Badge } from './ui';
+import { Badge, fmtDate } from './ui';
 
-export type PayRow = { id: number; amount: number; method: string; channel: string; status: string; trx_id: string | null; sender: string | null; submitted_by: string | null; created_at: string };
+export type PayRow = { id: number; amount: number; method: string; channel: string; status: string; trx_id: string | null; sender: string | null; submitted_by: string | null; proof_doc_id?: number | null; created_at: string };
 type Props = { bookingId: number; invoiceNo: string; status: string; total: number; paid: number; payments: PayRow[]; label?: string };
 
 const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -39,7 +39,8 @@ export function PayStatusButton({ bookingId, invoiceNo, status, total, paid, pay
                     <p className="font-semibold capitalize">{p.method} <span className="text-xs font-normal text-ink-500">· {p.channel}{p.submitted_by ? ` · by ${p.submitted_by}` : ''}</span></p>
                     {p.trx_id ? <p className="font-mono text-xs">TrxID: <span className="select-all">{p.trx_id}</span></p> : null}
                     {p.sender ? <p className="text-xs text-ink-500">From {p.sender}</p> : null}
-                    <p className="text-xs text-ink-500">{String(p.created_at).slice(0, 16).replace('T', ' ')}</p>
+                    {p.proof_doc_id ? <a href={`/api/erp/bookings/${bookingId}/documents/${p.proof_doc_id}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-forest-800 underline" data-testid="proof-link">Screenshot</a> : null}
+                    <p className="text-xs text-ink-500">{fmtDate(String(p.created_at).replace('T', ' '), true)}</p>
                   </div>
                   <div className="shrink-0 text-right"><p className="font-bold tabular-nums">{tk(p.amount)}</p><Badge value={p.status} /></div>
                 </li>

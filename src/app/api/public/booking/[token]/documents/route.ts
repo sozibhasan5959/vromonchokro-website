@@ -2,7 +2,7 @@ import { handle, HttpError, json } from '@/lib/server/api';
 import { readJson } from '@/lib/server/admin-resource';
 import { publicFormGuard } from '@/lib/server/public-forms';
 import { getBookingByToken } from '@/lib/server/bookings';
-import { DocError, deleteDoc, saveDoc } from '@/lib/server/documents';
+import { DocError, PROOF_KEY, deleteDoc, saveDoc } from '@/lib/server/documents';
 
 /** The customer uploads (POST multipart: file, item) or removes (DELETE {id}) a document on their booking page. */
 async function bookingOf(params: Promise<{ token: string }>) {
@@ -19,7 +19,8 @@ export function POST(req: Request, { params }: { params: Promise<{ token: string
     const form = await req.formData().catch(() => null);
     const file = form?.get('file');
     try {
-      await saveDoc(b, file as File, String(form?.get('item') || 'other'));
+      const item = String(form?.get('item') || 'other');
+      await saveDoc(b, file as File, item === PROOF_KEY ? 'other' : item);
     } catch (e) {
       if (e instanceof DocError) throw new HttpError(e.status, e.code);
       throw e;

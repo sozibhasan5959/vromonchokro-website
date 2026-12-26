@@ -9,3 +9,6 @@ export const InstagramIcon = ({ className }: P) => (
 export const YoutubeIcon = ({ className }: P) => (
   <svg aria-hidden viewBox="0 0 24 24" className={className} fill="currentColor"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15V9l5.2 3L10 15z" /></svg>
 );
+export const TiktokIcon = ({ className }: P) => (
+  <svg aria-hidden viewBox="0 0 24 24" className={className} fill="currentColor"><path d="M16.6 5.8A4.8 4.8 0 0 1 15.5 3h-3.3v12.4a2.6 2.6 0 1 1-1.8-2.5V9.5a5.9 5.9 0 1 0 5.1 5.9V9.1a7.7 7.7 0 0 0 4.5 1.5V7.3a4.8 4.8 0 0 1-3.4-1.5z" /></svg>
+);

@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/DateInput';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera, Check, Loader2, LocateFixed, MapPin, Plus, Send, Trash2, X } from 'lucide-react';
@@ -25,9 +26,9 @@ function useRun() {
 }
 
 /** New task: the head team picks anyone; other staff can only add tasks for themselves. */
-export function NewTask({ users, me, canAssign, link, compact }: { users: U[]; me: number; canAssign: boolean; link?: { type: 'booking' | 'enquiry'; id: number; label: string }; compact?: boolean }) {
+export function NewTask({ users, me, canAssign, link, compact, forUser }: { users: U[]; me: number; canAssign: boolean; /** Opens the form at once, for this person. */ forUser?: number; link?: { type: 'booking' | 'enquiry'; id: number; label: string }; compact?: boolean }) {
   const { busy, run } = useRun();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!forUser);
   const form = useRef<HTMLFormElement>(null);
   if (!open) return <button type="button" className={compact ? btn.secondary : btn.primary} onClick={() => setOpen(true)}><Plus className="size-4" />{link ? 'Give a task for this' : 'New task'}</button>;
   return (
@@ -43,14 +44,14 @@ export function NewTask({ users, me, canAssign, link, compact }: { users: U[]; m
       <label className="text-sm font-medium text-ink-700">Details (optional)<textarea name="details" rows={2} className={`${inputCls} mt-1`} /></label>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-sm font-medium text-ink-700">Give to
-          <select name="assigned_to" defaultValue={me} disabled={!canAssign} className={`${inputCls} mt-1`}>
+          <select name="assigned_to" defaultValue={forUser || me} disabled={!canAssign} className={`${inputCls} mt-1`}>
             {users.map((u) => <option key={u.id} value={u.id}>{u.id === me ? `${u.name} (me)` : u.name}</option>)}
           </select>
         </label>
         <label className="text-sm font-medium text-ink-700">Priority
           <select name="priority" defaultValue="normal" className={`${inputCls} mt-1`}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select>
         </label>
-        <label className="text-sm font-medium text-ink-700">Due date<input type="date" name="due_date" className={`${inputCls} mt-1`} /></label>
+        <label className="text-sm font-medium text-ink-700">Due date<span className="mt-1 block"><DateInput name="due_date" className={inputCls} /></span></label>
       </div>
       <div className="flex justify-end gap-2">
         <button type="button" className={btn.secondary} onClick={() => setOpen(false)}>Cancel</button>
@@ -95,7 +96,7 @@ export function TaskEditor({ id, users, value, canAssign, me }: { id: number; us
         </select>
       </label>
       <label className="text-sm font-medium text-ink-700">Due date
-        <input type="date" defaultValue={value.due_date || ''} disabled={!!busy} onBlur={(e) => { if (e.target.value !== (value.due_date || '')) patch({ due_date: e.target.value || null }, 'Due date saved'); }} className={`${inputCls} mt-1`} />
+        <span className="mt-1 block"><DateInput value={value.due_date || ''} disabled={!!busy} onChange={(v) => { patch({ due_date: v || null }, 'Due date saved'); }} className={inputCls} /></span>
       </label>
       <div className="flex flex-wrap gap-2 pt-1">
         {value.status !== 'cancelled' ? <button type="button" className={btn.secondary} disabled={!!busy} onClick={() => patch({ status: 'cancelled' }, 'Task cancelled')}><X className="size-4" />Cancel task</button> : null}

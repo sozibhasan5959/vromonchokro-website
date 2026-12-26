@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/DateInput';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
@@ -198,7 +199,7 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
                 <CalendarDays aria-hidden className="size-5 shrink-0 text-forest-700" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className={labelCls}>{L.date[type]}</span>
-                  <input id={`${id}-d`} type="date" min={today || undefined} value={date} onChange={(e) => setDate(e.target.value)} aria-describedby={`${id}-d-hint`} className="w-full bg-transparent text-base outline-none" />
+                  <DateInput id={`${id}-d`} min={today || undefined} value={date} onChange={setDate} lang={locale} icon={false} aria-describedby={`${id}-d-hint`} className="w-full bg-transparent text-base outline-none placeholder:text-ink-300" />
                   <span id={`${id}-d-hint`} className="sr-only">{L.anyDate}</span>
                 </span>
               </label>

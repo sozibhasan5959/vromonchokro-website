@@ -30,8 +30,8 @@ Every package page has "Ask a question" (phone required). Questions land in ERP 
 ## Attendance
 Dashboard: "I'm in" and "Leaving now". ERP > Attendance shows the month for everyone (heads) or yourself, with late days and absences counted. Office start time, grace minutes and weekly off days: Settings > Office & team. Heads can click a day to mark leave or fix times.
 
-## Offer popup
-ERP > Offers > an offer > "Show as popup after the logo intro". First-time visitors see it once, after the logo animation, for 7 to 10 seconds (Settings > Appearance). It has a close button and a button to the offer page.
+## Welcome popup
+Settings > Logo & intro > "Popup when a visitor opens the site": an offer if one is marked "Show as popup after the logo intro" (ERP > Offers), else up to three highlighted things (tours, resorts, houseboats, events marked Featured); or always one of them; or off. It opens after the logo animation, once per visit, never on the booking and payment pages. Escape or X closes it.
 
 ## Hero section
 ERP > Hero section. Sliding photos (add, hide with the eye icon, reorder, rename) or a cinematic background video: a YouTube link, a Cloudinary/.mp4 link, or an upload up to 200 MB. The video plays muted, loops and covers the whole section; a cover picture shows while it loads. Badge, headline, subheadline, search box and photo dots each have an eye icon to show or hide them. A hidden headline is still read by Google.

@@ -42,7 +42,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       <PageTitle title="Tasks" sub={head ? 'Give work to the team, set a due date and follow progress. Each person sees their own list.' : 'Work given to you. Start a task when you begin and mark it done when finished; your status on the team board updates by itself.'}
         actions={<Link href="/erp/team" className={btn.secondary}>Team board</Link>} />
       {rows === null ? <p className="mb-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-800">Import database/migrations/008_tasks_team.sql to turn on tasks.</p> : null}
-      <div className="mb-5"><NewTask users={users.map((u) => ({ id: u.id, name: u.name }))} me={me.id} canAssign={head} /></div>
+      <div className="mb-5"><NewTask users={users.map((u) => ({ id: u.id, name: u.name }))} me={me.id} canAssign={head} key={sp.for || ''} forUser={users.some((u) => String(u.id) === sp.for) && (head || sp.for === String(me.id)) ? Number(sp.for) : undefined} /></div>
       <nav className="mb-3 flex flex-wrap gap-2" aria-label="Whose tasks">
         {tabs.map(([k, l]) => (
           <Link key={k} href={`/erp/tasks?${qs({ view: k, member: '' })}`} aria-current={view === k ? 'true' : undefined}

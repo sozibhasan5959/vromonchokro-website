@@ -49,6 +49,7 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
     await page.waitForURL(/\/booking\/[a-f0-9]{32}(\/pay|\?new=1)$/);
     if (/\/pay$/.test(page.url())) {
       await expect(page.getByTestId('pay-total')).toContainText('15,498');
+      await page.locator('#pay-amount').fill('3000');
       await page.locator('#pay-trx').fill(`E2EPROMO${Date.now().toString(36).toUpperCase()}`);
       await page.waitForTimeout(2600);
       await page.getByTestId('pay-submit').click();

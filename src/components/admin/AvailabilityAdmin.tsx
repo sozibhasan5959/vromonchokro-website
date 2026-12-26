@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/DateInput';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, Copy, FileUp, Film, ImagePlus, Link2, Loader2, Lock, Plus, RefreshCw, Save, TestTube2, Trash2, Unlock, X } from 'lucide-react';
@@ -208,8 +209,8 @@ export function AvailabilityAdmin(p: Props) {
                   <option value="">Pick a room</option>
                   {active.map((r) => <option key={r.id} value={r.id}>{r.name_en || r.name_bn}</option>)}
                 </select></label>
-              <label><Label>From</Label><input type="date" className={inputCls} min={p.today} value={sel?.from || ''} onChange={(e) => sel && setSel({ ...sel, from: e.target.value, to: sel.to < e.target.value ? e.target.value : sel.to })} /></label>
-              <label><Label>To (last night)</Label><input type="date" className={inputCls} min={sel?.from || p.today} value={sel?.to || ''} onChange={(e) => sel && setSel({ ...sel, to: e.target.value })} /></label>
+              <label><Label>From</Label><DateInput className={inputCls} min={p.today} value={sel?.from || ''} onChange={(v) => sel && setSel({ ...sel, from: v, to: sel.to < v ? v : sel.to })} /></label>
+              <label><Label>To (last night)</Label><DateInput className={inputCls} min={sel?.from || p.today} value={sel?.to || ''} onChange={(v) => sel && setSel({ ...sel, to: v })} /></label>
               <label><Label>Units</Label><input type="number" min={1} max={500} className={inputCls} value={units} onChange={(e) => setUnits(Math.max(1, Number(e.target.value) || 1))} /></label>
               <label><Label>Note</Label><input className={inputCls} value={note} maxLength={255} onChange={(e) => setNote(e.target.value)} placeholder="Phone booking" /></label>
             </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { dmy } from '@/lib/dates';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Fingerprint, Loader2, LogOut, X } from 'lucide-react';
@@ -90,7 +91,7 @@ export function AttendanceGrid({ days, workDays, people, offDays, canEdit, today
                   const off = offDays.includes(wd);
                   const miss = !r && workDays.includes(d) && (!p.joined || d >= p.joined);
                   const k = r ? CELL[r.status] : miss ? CELL.absent : null;
-                  const tip = r ? `${d}: ${r.status}${r.status === 'present' || r.status === 'late' || r.status === 'half_day' ? ` · in ${hm(r.check_in)}${r.check_out ? `, out ${hm(r.check_out)}` : ''}` : ''}${r.note ? ` · ${r.note}` : ''}` : miss ? `${d}: absent (no check-in)` : d;
+                  const tip = r ? `${dmy(d)}: ${r.status}${r.status === 'present' || r.status === 'late' || r.status === 'half_day' ? ` · in ${hm(r.check_in)}${r.check_out ? `, out ${hm(r.check_out)}` : ''}` : ''}${r.note ? ` · ${r.note}` : ''}` : miss ? `${dmy(d)}: absent (no check-in)` : dmy(d);
                   return (
                     <td key={d} className={cn('p-0.5 text-center', off && !r && 'bg-sand-100/70')}>
                       <button type="button" title={tip} aria-label={tip} disabled={!canEdit || d > today} onClick={() => setEdit({ p, day: d })} data-day={d} data-status={r?.status || (miss ? 'absent' : '')}
@@ -116,7 +117,7 @@ export function AttendanceGrid({ days, workDays, people, offDays, canEdit, today
       {edit ? (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Edit attendance">
           <form className="w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)); void save({ action: 'set', user_id: edit.p.id, day: edit.day, ...f }); }}>
-            <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">{edit.p.name} · {edit.day}</h3><button type="button" className={btn.ghost} onClick={() => setEdit(null)} aria-label="Close"><X className="size-4" /></button></div>
+            <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">{edit.p.name} · {dmy(edit.day)}</h3><button type="button" className={btn.ghost} onClick={() => setEdit(null)} aria-label="Close"><X className="size-4" /></button></div>
             <label className="block text-sm">Status<select name="status" defaultValue={cur?.status || 'present'} className={cn(inputCls, 'mt-1')}>{Object.keys(CELL).map((k) => <option key={k} value={k}>{k.replace('_', ' ')}</option>)}</select></label>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <label className="text-sm">In<input name="check_in" type="time" defaultValue={hm(cur?.check_in) === '00:00' ? '' : hm(cur?.check_in)} className={cn(inputCls, 'mt-1')} /></label>

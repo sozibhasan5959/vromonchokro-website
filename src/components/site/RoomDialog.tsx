@@ -15,6 +15,8 @@ import { PersonRates, lowestOf, type RoomPricingInfo } from './PersonRates';
 export type RoomMedia = { type: 'image' | 'video'; url: string };
 export type StayRoom = {
   id: number; name_bn: string; name_en: string; note_bn: string | null; note_en: string | null; units: number; max_guests: number | null; price: number; free: number[];
+  /** Price for a same-day trip (per room, or per person with `pricing`); null = one night's price. */
+  day_price?: number | null;
   bed_bn?: string | null; bed_en?: string | null; description_bn?: string | null; description_en?: string | null;
   amenities_bn?: string[]; amenities_en?: string[]; media?: RoomMedia[];
   /** Place on the boat layout (houseboats). */
@@ -25,14 +27,14 @@ export type StayRoom = {
 
 type Props = {
   room: StayRoom | null; onClose: () => void; locale: Locale; t: Dict;
-  nights: number; free: number; qty: number; onQty: (n: number) => void; money: (n: number) => string;
+  nights: number; dayTrip?: boolean; free: number; qty: number; onQty: (n: number) => void; money: (n: number) => string;
 };
 
 /**
  * One room, the way resort websites show it: big photo / video viewer with thumbnails, then the bed, guests,
  * description and every facility with an icon, and the add-to-booking control. Opens from the room's photo or name.
  */
-export function RoomDialog({ room, onClose, locale, t, nights, free, qty, onQty, money }: Props) {
+export function RoomDialog({ room, onClose, locale, t, nights, dayTrip, free, qty, onQty, money }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [i, setI] = useState(0);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -147,10 +149,11 @@ export function RoomDialog({ room, onClose, locale, t, nights, free, qty, onQty,
             <div className="sticky bottom-0 border-t border-sand-200 bg-sand-50 p-4 sm:px-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  {room.pricing ? <p><b className="text-2xl text-ember-700">{money(lowestOf(room.pricing))}</b> <span className="text-sm text-ink-500">{t.ppPerPerson} · {t.ppPerNight}</span></p>
-                    : <p><b className="text-2xl text-ember-700">{money(room.price)}</b> <span className="text-sm text-ink-500">{t.perNight}</span></p>}
+                  {room.pricing ? <p><b className="text-2xl text-ember-700">{money(lowestOf(room.pricing))}</b> <span className="text-sm text-ink-500">{t.ppPerPerson} · {dayTrip ? t.perDay : t.ppPerNight}</span></p>
+                    : <p><b className="text-2xl text-ember-700">{money(room.price)}</b> <span className="text-sm text-ink-500">{dayTrip ? t.perDay : t.perNight}</span></p>}
+                  {!dayTrip && room.day_price ? <p className="text-xs font-semibold text-ink-700">{(room.pricing ? t.dayRateEach : t.dayRateLine).replace('{price}', money(room.day_price))}</p> : null}
                   <p className={cn('text-xs font-semibold', soldOut ? 'text-ember-700' : 'text-forest-700')}>
-                    {nights ? (soldOut ? t.stayNotFree : `${room.units > 1 ? t.stayLeft.replace('{n}', n(free)) : t.stayFree} · ${t.stayNights.replace('{n}', n(nights))}${room.pricing ? '' : `: ${money(room.price * Math.max(1, qty) * nights)}`}`) : t.stayDatesFirst}
+                    {nights ? (soldOut ? t.stayNotFree : `${room.units > 1 ? t.stayLeft.replace('{n}', n(free)) : t.stayFree} · ${dayTrip ? t.dayTripStay : t.stayNights.replace('{n}', n(nights))}${room.pricing ? '' : `: ${money(room.price * Math.max(1, qty) * nights)}`}`) : t.stayDatesFirst}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

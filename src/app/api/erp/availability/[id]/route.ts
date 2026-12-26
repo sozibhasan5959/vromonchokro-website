@@ -57,7 +57,7 @@ function roomFrom(b: Record<string, any>) {
   return {
     name_bn: name_bn || name_en, name_en: name_en || null, sheet_label: cleanText(b.sheet_label, 160) || null,
     units: num(b.units || 1, 1, 500, 'Units')!, max_guests: num(b.max_guests, 1, 100, 'Max guests', true),
-    price_per_night: num(b.price_per_night, 0, 10_000_000, 'Price per night', true), note_bn: cleanText(b.note_bn, 255) || null,
+    price_per_night: num(b.price_per_night, 0, 10_000_000, 'Price per night', true), day_price: num(b.day_price, 0, 10_000_000, 'Day trip price', true) || null, note_bn: cleanText(b.note_bn, 255) || null,
     note_en: cleanText(b.note_en, 255) || null, is_active: b.is_active === false || b.is_active === 0 ? 0 : 1, sort_order: num(b.sort_order || 0, -1000, 1000, 'Order')!,
     media_json: roomMedia(b.media), description_bn: longText(b.description_bn), description_en: longText(b.description_en),
     amenities_bn: longText(b.amenities_bn, 2000), amenities_en: longText(b.amenities_en, 2000),

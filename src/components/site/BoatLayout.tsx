@@ -12,7 +12,7 @@ import { lowestOf } from './PersonRates';
 type Props = {
   decks: Deck[]; rooms: Room[]; locale: Locale; t: Dict;
   /** Nights of the chosen stay (empty = no dates yet). */
-  hasDates: boolean;
+  hasDates: boolean; dayTrip?: boolean;
   freeFor: (r: Room) => number; qty: Record<number, number>; onPick: (r: Room, n: number) => void; onView: (id: number) => void;
   /** Rooms priced per person and per night cannot be booked together: the other kind is locked once one is picked. */
   lockedKind: boolean | null; shareRoomId: number | null; money: (n: number) => string;
@@ -22,7 +22,7 @@ type Props = {
  * The boat drawn deck by deck: the bow at the top, cabins left and right of the walkway, live status for the chosen dates.
  * Tapping a cabin adds it to the booking (the "Your stay" card does the rest); "Details" opens the cabin popup.
  */
-export function BoatLayout({ decks, rooms, locale, t, hasDates, freeFor, qty, onPick, onView, lockedKind, shareRoomId, money }: Props) {
+export function BoatLayout({ decks, rooms, locale, t, hasDates, dayTrip, freeFor, qty, onPick, onView, lockedKind, shareRoomId, money }: Props) {
   const en = locale === 'en';
   const n = (x: number) => digits(x, locale);
   const plan = layoutOf(decks, rooms, { bn: t.hbMainDeck, en: 'Main deck' });
@@ -70,9 +70,9 @@ export function BoatLayout({ decks, rooms, locale, t, hasDates, freeFor, qty, on
           {r.pricing ? (
             <>
               <p className={cn('text-[13px] font-bold sm:text-[15px]', booked ? 'text-white/40' : 'text-amber-200')}>{money(lowestOf(r.pricing))}<span className="text-[10px] font-semibold text-white/60 sm:text-[11px]"> {t.ppPerPerson}</span></p>
-              <p className="text-[10px] leading-snug text-white/55">{t.hbSharing.replace('{n}', n(top[0]?.g || 1))}{small ? <span className="hidden sm:inline"> · {t.hbSmallGroup.replace('{n}', n(small.g)).replace('{price}', money(small.p))}</span> : null}</p>
+              <p className="text-[10px] leading-snug text-white/55">{r.pricing.day ? t.dayTripStay : t.hbSharing.replace('{n}', n(top[0]?.g || 1))}{small ? <span className="hidden sm:inline"> · {t.hbSmallGroup.replace('{n}', n(small.g)).replace('{price}', money(small.p))}</span> : null}</p>
             </>
-          ) : <p className={cn('text-[13px] font-bold sm:text-[15px]', booked ? 'text-white/40' : 'text-amber-200')}>{money(r.price)}<span className="text-[10px] font-semibold text-white/60 sm:text-[11px]"> {t.ppPerNight}</span></p>}
+          ) : <p className={cn('text-[13px] font-bold sm:text-[15px]', booked ? 'text-white/40' : 'text-amber-200')}>{money(r.price)}<span className="text-[10px] font-semibold text-white/60 sm:text-[11px]"> {dayTrip ? t.perDay : t.ppPerNight}</span></p>}
         </div>
         <div className="relative mt-auto flex items-center justify-between gap-1 pt-2">
           <span className={cn('pointer-events-none inline-flex items-center gap-1 text-[11px] font-bold',

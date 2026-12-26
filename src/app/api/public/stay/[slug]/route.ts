@@ -3,7 +3,7 @@ import { queryOne } from '@/lib/db';
 import { dhakaToday } from '@/lib/dates';
 import { addDays } from '@/lib/stay-parse';
 import { availability, maybeSync, roomPrice, shareFree } from '@/lib/server/availability';
-import { pricingOf, sharePrice } from '@/lib/room-pricing';
+import { dayRateOf, pricingOf, sharePrice } from '@/lib/room-pricing';
 import { rateLimit } from '@/lib/server/rate-limit';
 import { clientIp } from '@/lib/server/request';
 
@@ -48,7 +48,7 @@ export function GET(req: Request, { params }: { params: Promise<{ slug: string }
         bed_bn: r.bed_bn || null, bed_en: r.bed_en || r.bed_bn || null,
         description_bn: r.description_bn || null, description_en: r.description_en || r.description_bn || null,
         amenities_bn: lines(r.amenities_bn), amenities_en: lines(r.amenities_en || r.amenities_bn),
-        media: media(r.media_json), price: roomPrice({ price_per_night: r.price_per_night, p_price: p.price_from }),
+        media: media(r.media_json), price: roomPrice({ price_per_night: r.price_per_night, p_price: p.price_from }), day_price: dayRateOf(r),
         pricing: (() => {
           const pr = pricingOf(r);
           return pr.mode === 'person' ? {

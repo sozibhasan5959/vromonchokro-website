@@ -14,9 +14,12 @@ export const WRITE_TAB = 'Website bookings';
 /** True for our booking tab, and for a room-details tab (not a room-by-date availability grid that happens to be called "Rooms"). */
 export const isSpecialTab = (t: SheetTab) => t.title.trim().toLowerCase() === WRITE_TAB.toLowerCase() || !!(ROOMS_TAB.test(t.title) && headerOf(t));
 
-type Col = 'name' | 'name_en' | 'units' | 'price' | 'guests' | 'bed' | 'photos' | 'video' | 'description' | 'amenities';
+type Col = 'name' | 'name_en' | 'units' | 'day_price' | 'price' | 'guests' | 'bed' | 'photos' | 'video' | 'description' | 'amenities';
+/** "Day trip price", "Day rate", "ডে ট্রিপ ভাড়া". */
+const DAY_PRICE = /(day[\s-]*(trip|long|rate|price|use)|ডে[\s-]*(ট্রিপ|লং|রেট))/i;
 const HEAD: [Col, RegExp][] = [
   ['name_en', /(english|ইংরেজি)/i],
+  ['day_price', DAY_PRICE],
   ['photos', /(photo|image|picture|pic|img|ছবি)/i],
   ['video', /(video|ভিডিও)/i],
   ['units', /(unit|ইউনিট|qty|quantity|how many|number of rooms|count|সংখ্যা|কয়টি|কতটি)/i],
@@ -45,7 +48,7 @@ const looksDate = (v: unknown) => typeof v === 'number' ? v > 30000 && v < 80000
 function headerOf(t: SheetTab): { hi: number; cols: Partial<Record<Col, number>> & { photos_all: number[] } } | null {
   for (let i = 0; i < Math.min(5, t.values.length); i++) {
     const row = t.values[i] || [];
-    if (row.some((v) => looksDate(v) || DATE_HEAD.test(str(v)))) return null;
+    if (row.some((v) => looksDate(v) || (DATE_HEAD.test(str(v)) && !DAY_PRICE.test(str(v))))) return null;
     const found: Partial<Record<Col, number>> & { photos_all: number[] } = { photos_all: [] };
     row.forEach((v, c) => {
       const h = str(v);
@@ -88,6 +91,7 @@ export async function applyRoomsTab(propertyId: number, tabs: SheetTab[]): Promi
     const set: Record<string, string | number> = {};
     const units = num(get(r, 'units')); if (units) set.units = Math.min(500, Math.round(units));
     const price = num(get(r, 'price')); if (price) set.price_per_night = price;
+    const dayP = num(get(r, 'day_price')); if (dayP) set.day_price = dayP;
     const guests = num(get(r, 'guests')); if (guests) set.max_guests = Math.min(100, Math.round(guests));
     const bed = get(r, 'bed'); if (bed) set[/[a-z]/i.test(bed) ? 'bed_en' : 'bed_bn'] = bed.slice(0, 120);
     const desc = get(r, 'description'); if (desc) set[/[\u0980-\u09ff]/.test(desc) ? 'description_bn' : 'description_en'] = desc.slice(0, 4000);

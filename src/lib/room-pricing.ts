@@ -7,6 +7,7 @@
  *              e.g. 2 people 3,800 each … 8 people 2,300 each. Fewer people than the smallest tier pay as that tier
  *              (1 person in a "from 2" room pays for 2).
  * Children: up to `child_free_age` free, up to `child_reduced_age` pay `child_price` per night, older pay as adults.
+ * Day-long trip (same check-in and check-out): the room's day rate when it has one, else one night's price.
  * Shared room: a guest or a small party books seats in a room that strangers of the same group type share.
  */
 
@@ -18,6 +19,7 @@ export type PricingFields = {
   pricing_mode?: string | null; person_rates?: string | Rate[] | null; discount_pct?: number | string | null;
   child_free_age?: number | string | null; child_reduced_age?: number | string | null; child_price?: number | string | null;
   allow_share?: number | boolean | null; share_price?: number | string | null; share_kinds?: string | null; max_guests?: number | string | null;
+  day_price?: number | string | null;
 };
 
 /** Cleaned pricing of one room. */
@@ -57,6 +59,23 @@ export function pricingOf(r: PricingFields): Pricing {
     childFree, childReduced: childReduced !== null ? childReduced : null, childPrice: childReduced !== null && cp >= 0 && Number.isFinite(cp) && r.child_price !== null && r.child_price !== '' ? cp : null,
     share: mode === 'person' && !!Number(r.allow_share) && kinds.length > 0, sharePrice: sp > 0 ? sp : null, shareKinds: kinds,
   };
+}
+
+/** The room's day-trip rate (final price: per room, or per person), or null when it has none. */
+export const dayRateOf = (r: { day_price?: number | string | null }) => { const n = Number(r.day_price); return Number.isFinite(n) && n > 0 ? n : null; };
+
+/**
+ * Per-person pricing on a day-long trip: every paying guest pays the flat day rate, alone or in a group and in a shared
+ * room too. A child never pays more than an adult.
+ */
+export function forDay<T extends Pick<Pricing, 'rates' | 'discount' | 'childPrice' | 'sharePrice'>>(pr: T, day: number): T {
+  return { ...pr, rates: [{ g: 1, p: day }], discount: 0, sharePrice: day, childPrice: pr.childPrice === null ? null : Math.min(pr.childPrice, day) };
+}
+
+/** A room's pricing for a stay: the day rate applies on day trips only. */
+export function stayPricing(r: PricingFields, dayTrip: boolean): Pricing {
+  const pr = pricingOf(r), day = dayRateOf(r);
+  return dayTrip && day && pr.mode === 'person' ? forDay(pr, day) : pr;
 }
 
 /** Price after the room's discount, rounded to whole taka. */

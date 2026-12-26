@@ -69,7 +69,7 @@ Staff can be created with a PIN only (no email). PINs are bcrypt-hashed and must
 - Rooms: an online payment smaller than the suggested advance does not confirm the room by itself; staff confirm it.
 
 ## Day-long trips
-Check-in and check-out may be the same date. A room then blocks that one night and is charged as one night.
+Check-in and check-out may be the same date. A room then blocks that one night. Each room can have its own **Day trip price** (ERP > Rooms & photos > room, migration 024 `property_rooms.day_price`): per room, or a flat price per person when the room is priced per person (no group tiers or discount; a child never pays more than it). Empty = one night's price. The Google Sheet "Rooms" tab may have a "Day trip price" column.
 
 ## ERP > New booking
 "Package" takes a saved item or any typed text, for every type (tour, resort, houseboat, visa...). Typed items need a rate. Dates are always dd/mm/yyyy (`src/components/DateInput.tsx`).

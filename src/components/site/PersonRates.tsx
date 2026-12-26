@@ -6,6 +6,8 @@ import type { Dict } from '@/lib/dictionary';
 
 export type RoomPricingInfo = {
   rates: Rate[]; discount: number; child_free: number | null; child_reduced: number | null; child_price: number | null;
+  /** Flat day-trip rate instead of the group tiers. */
+  day?: boolean;
   share: { price: number; kinds: ('male' | 'female' | 'mixed')[]; seats: Record<string, number[]> } | null;
 };
 
@@ -23,6 +25,18 @@ export function PersonRates({ p, t, locale, money, maxGuests, compact }: { p: Ro
   const rows = [...p.rates].reverse();
   const top = rows[0]?.g;
   const min = p.rates[0]?.g || 1;
+  const kids = p.child_reduced !== null && p.child_price !== null ? (
+    <p className="mt-1 flex gap-1.5 text-xs text-ink-700"><Baby aria-hidden className="mt-0.5 size-3.5 shrink-0 text-forest-700" />
+      {t.ppChildren.replace('{free}', n(p.child_free ?? 0)).replace('{reduced}', n(p.child_reduced)).replace('{price}', money(p.child_price))}</p>
+  ) : null;
+  if (p.day) {
+    return (
+      <div className={cn('rounded-xl bg-sand-50 ring-1 ring-sand-200', compact ? 'p-3' : 'p-4')} data-testid="day-rates">
+        <p className="flex items-center gap-1.5 text-sm font-bold text-forest-950"><Users aria-hidden className="size-3.5 text-forest-700" />{t.dayRateEach.replace('{price}', money(p.rates[0].p))}</p>
+        {kids}
+      </div>
+    );
+  }
   return (
     <div className={cn('rounded-xl bg-sand-50 ring-1 ring-sand-200', compact ? 'p-3' : 'p-4')} data-testid="person-rates">
       <p className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-ink-500">
@@ -38,10 +52,7 @@ export function PersonRates({ p, t, locale, money, maxGuests, compact }: { p: Ro
         ))}
       </ul>
       <p className="mt-2 text-[11px] text-ink-500">{t.ppPerPerson} · {t.ppPerNight}{min > 1 ? ` · ${t.ppMinNote.replaceAll('{n}', n(min))}` : ''}</p>
-      {p.child_reduced !== null && p.child_price !== null ? (
-        <p className="mt-1 flex gap-1.5 text-xs text-ink-700"><Baby aria-hidden className="mt-0.5 size-3.5 shrink-0 text-forest-700" />
-          {t.ppChildren.replace('{free}', n(p.child_free ?? 0)).replace('{reduced}', n(p.child_reduced)).replace('{price}', money(p.child_price))}</p>
-      ) : null}
+      {kids}
     </div>
   );
 }

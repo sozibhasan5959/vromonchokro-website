@@ -1,5 +1,5 @@
 import 'server-only';
-import { discounted, pricingOf, sharePrice } from '../room-pricing';
+import { dayRateOf, discounted, pricingOf, sharePrice } from '../room-pricing';
 import { execute, query, queryOne, PUBLISHED } from '../db';
 import { lp, type Locale } from '../i18n';
 import { getSettings } from '../repos/content';
@@ -60,12 +60,13 @@ type Item = { kind: string; line: string; text: string; detail: string };
 
 /** Room price for the assistant: per night, or per person by group size with child prices and the shared-room seat price. */
 function roomPriceText(x: any) {
-  const pr = pricingOf(x);
-  if (pr.mode !== 'person') return tk(x.price_per_night) ? ` ${tk(x.price_per_night)}/night` : '';
+  const pr = pricingOf(x), day = dayRateOf(x);
+  const dayText = day ? `; day trip (same-day return) ${tk(day)} per ${pr.mode === 'person' ? 'person' : 'room'}` : '';
+  if (pr.mode !== 'person') return tk(x.price_per_night) ? ` ${tk(x.price_per_night)}/night${dayText}` : dayText.slice(1);
   const tiers = [...pr.rates].reverse().map((r) => `${r.g} people ${tk(discounted(r.p, pr.discount))} each`).join(', ');
   const kids = pr.childReduced !== null && pr.childPrice !== null ? `; children up to ${pr.childFree ?? 0} free, up to ${pr.childReduced} ${tk(pr.childPrice)}, older pay as adults` : '';
   const share = pr.share ? `; shared room seat ${tk(sharePrice(pr))} per person (${pr.shareKinds.join('/')} groups) for single guests` : '';
-  return ` price per person per night by how many share the room: ${tiers}${pr.rates[0].g > 1 ? ` (fewer than ${pr.rates[0].g} pay for ${pr.rates[0].g})` : ''}${kids}${share}`;
+  return ` price per person per night by how many share the room: ${tiers}${pr.rates[0].g > 1 ? ` (fewer than ${pr.rates[0].g} pay for ${pr.rates[0].g})` : ''}${kids}${share}${dayText}`;
 }
 
 async function catalog(locale: Locale): Promise<Item[]> {

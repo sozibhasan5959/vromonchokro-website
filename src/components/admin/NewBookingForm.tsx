@@ -12,7 +12,7 @@ import { btn, inputCls } from './ui';
 type Staff = { id: number; name: string; role: string; job_title?: string | null };
 type Option = { key: string; label: string; type: string; price: number | null };
 type CatalogItem = { id: number; kind: string; name: string; unit: string | null; price: number };
-type RoomRow = { id: number; name: string; units: number; max_guests: number | null; active: boolean; price: number; free: number | null };
+type RoomRow = { id: number; name: string; units: number; max_guests: number | null; active: boolean; price: number; day_rate?: boolean; free: number | null };
 type Line = { uid: number; kind: string; label: string; unit: string; qty: string; rate: string };
 
 const TYPES = [
@@ -171,7 +171,7 @@ export function NewBookingForm({ options, staff, me, catalog, canVerify }: { opt
             <F label="Adults"><input type="number" min={1} value={adults} onChange={(e) => setAdults(e.target.value)} className={inputCls} /></F>
             <F label="Children"><input type="number" min={0} value={children} onChange={(e) => setChildren(e.target.value)} className={inputCls} /></F>
           </div>
-          {dayTrip ? <p className="mt-2 text-sm font-semibold text-forest-800" data-testid="day-trip">Day-long trip{stay ? ' · charged as one night' : ''}</p> : nights ? <p className="mt-2 text-sm font-semibold text-forest-800">{nights} night{nights > 1 ? 's' : ''} · {nights + 1} day{nights ? 's' : ''}</p> : null}
+          {dayTrip ? <p className="mt-2 text-sm font-semibold text-forest-800" data-testid="day-trip">Day-long trip{stay ? rooms.some((r) => r.day_rate) ? ' · day rates applied where a room has one' : ' · charged as one night (no day rate set)' : ''}</p> : nights ? <p className="mt-2 text-sm font-semibold text-forest-800">{nights} night{nights > 1 ? 's' : ''} · {nights + 1} day{nights ? 's' : ''}</p> : null}
         </Section>
 
         {stay && item ? (
@@ -188,7 +188,7 @@ export function NewBookingForm({ options, staff, me, catalog, canVerify }: { opt
                         <p className="font-semibold text-ink-900">{r.name}{!r.active ? <span className="ml-2 rounded bg-ink-100 px-1.5 text-[11px] font-normal text-ink-500">hidden on site</span> : null}</p>
                         <p className="text-xs text-ink-500">{r.units} unit{r.units > 1 ? 's' : ''}{r.max_guests ? ` · up to ${r.max_guests} guests` : ''}{r.free !== null ? <> · <b className={r.free ? 'text-forest-700' : 'text-ember-700'}>{r.free} free</b></> : null}</p>
                       </div>
-                      <input aria-label={`Price per night ${r.name}`} inputMode="decimal" placeholder={String(r.price)} value={pick[r.id]?.price ?? ''} onChange={(e) => setPick((p) => ({ ...p, [r.id]: { qty: p[r.id]?.qty || 0, price: e.target.value } }))} className={cn(inputCls, 'py-1.5 text-right')} />
+                      <input aria-label={`${dayTrip ? 'Price for the day' : 'Price per night'} ${r.name}`} inputMode="decimal" placeholder={String(r.price)} value={pick[r.id]?.price ?? ''} onChange={(e) => setPick((p) => ({ ...p, [r.id]: { qty: p[r.id]?.qty || 0, price: e.target.value } }))} className={cn(inputCls, 'py-1.5 text-right')} />
                       <div className="flex items-center justify-end gap-1">
                         <button type="button" className={btn.ghost} onClick={() => setRoom(r, q - 1)} disabled={!q} aria-label={`Less ${r.name}`}><Minus className="size-4" /></button>
                         <span className="w-8 text-center font-bold" data-testid="erp-room-qty">{q}</span>

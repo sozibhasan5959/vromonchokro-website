@@ -7,7 +7,7 @@ import { a1, appendRow, connectionInfo, ensureTab, readAllTabs, readCells, readT
 import { applyRoomsTab, findRoomsTab, isSpecialTab, WRITE_TAB } from './room-sheet';
 import { addBookingNote, createBooking, getBooking, resolveBookable, type Booking } from './bookings';
 import { HttpError } from './api';
-import { pricingOf, quotePerson, quoteShare, type Pricing, type ShareKind } from '../room-pricing';
+import { dayRateOf, pricingOf, quotePerson, quoteShare, rateFor, stayPricing, type Pricing, type PricingFields, type ShareKind } from '../room-pricing';
 
 /**
  * Room availability for resorts and houseboats.
@@ -20,7 +20,7 @@ import { pricingOf, quotePerson, quoteShare, type Pricing, type ShareKind } from
 
 export type Room = {
   id: number; property_id: number; name_bn: string; name_en: string | null; sheet_label: string | null; units: number;
-  max_guests: number | null; price_per_night: string | null; note_bn: string | null; note_en: string | null; is_active: number; sort_order: number;
+  max_guests: number | null; price_per_night: string | null; day_price?: string | null; note_bn: string | null; note_en: string | null; is_active: number; sort_order: number;
   media_json?: string | null; description_bn?: string | null; description_en?: string | null; amenities_bn?: string | null; amenities_en?: string | null;
   bed_bn?: string | null; bed_en?: string | null;
   deck?: string | null; side?: string | null; row_no?: number | null; room_no?: string | null; badge_bn?: string | null; badge_en?: string | null;
@@ -344,7 +344,17 @@ export async function publicRoom(roomId: number) {
        FROM property_rooms r JOIN properties p ON p.id = r.property_id LEFT JOIN availability_sources s ON s.property_id = p.id
       WHERE r.id = ? AND r.is_active = 1 AND p.status = 'published'`, [roomId]);
 }
-export const roomPrice = (r: { price_per_night: string | null; p_price?: string | null }) => Number(r.price_per_night || r.p_price || 0);
+/** Price of one room for one night, or for the day on a day-long trip. */
+export const roomPrice = (r: { price_per_night: string | null; day_price?: string | null; p_price?: string | null }, dayTrip = false) =>
+  (dayTrip && dayRateOf(r)) || Number(r.price_per_night || r.p_price || 0);
+
+/** Whole-room price staff start from: rooms priced per person count as full, unless a whole-room price is set. */
+export function staffRoomPrice(r: PricingFields & { price_per_night: string | null; day_price?: string | null; p_price?: string | null }, dayTrip: boolean) {
+  const pr = stayPricing(r, dayTrip);
+  if (pr.mode !== 'person' || (r.price_per_night && !(dayTrip && dayRateOf(r)))) return roomPrice(r, dayTrip);
+  const q = rateFor(pr, pr.maxGuests || pricingOf(r).rates.slice(-1)[0].g);
+  return q.rate * q.billed;
+}
 
 /* ───────────────────────── Shared rooms ───────────────────────── */
 
@@ -443,9 +453,9 @@ const nameIn = (r: Room, locale: string) => (locale === 'en' ? r.name_en : r.nam
 const kindLabel = (k: string, locale: string) => (locale === 'en' ? { male: 'men only', female: 'women only', mixed: 'family / mixed' } : { male: 'শুধু পুরুষ', female: 'শুধু নারী', mixed: 'ফ্যামিলি / মিক্সড' })[k as ShareKind] || k;
 
 /** Children's fee as an invoice line, so the room lines still add up to the room price. */
-function childExtra(kids: number, price: number, nights: number, locale: string) {
+function childExtra(kids: number, price: number, nights: number, locale: string, dayTrip = false) {
   if (!kids || !price) return null;
-  return { kind: 'other', label: locale === 'en' ? `Children (${kids})` : `শিশু (${kids} জন)`, qty: kids * nights, rate: price, amount: kids * price * nights, unit: locale === 'en' ? 'child × night' : 'শিশু × রাত' };
+  return { kind: 'other', label: locale === 'en' ? `Children (${kids})` : `শিশু (${kids} জন)`, qty: kids * nights, rate: price, amount: kids * price * nights, unit: dayTrip ? (locale === 'en' ? 'child' : 'শিশু') : locale === 'en' ? 'child × night' : 'শিশু × রাত' };
 }
 
 /**
@@ -464,8 +474,8 @@ export async function holdStay(d: StayRequest): Promise<{ id: number; invoice_no
     if (!room) throw new HttpError(404, 'Not found');
     if (lines.length && room.property_id !== lines[0].room.property_id) throw new HttpError(422, 'formError', { rooms: 'required' });
     if (qty > Math.max(1, room.units)) throw new HttpError(409, 'roomTaken', { nights: nightsOf(d.checkIn, d.checkOut) });
-    const pr = pricingOf(room);
-    const price = pr.mode === 'person' ? 1 : roomPrice(room);
+    const pr = stayPricing(room, d.checkIn === d.checkOut);
+    const price = pr.mode === 'person' ? 1 : roomPrice(room, d.checkIn === d.checkOut);
     if (price <= 0) throw new HttpError(409, 'noPrice');
     lines.push({ room, qty, price, pr });
   }
@@ -487,9 +497,9 @@ export async function holdStay(d: StayRequest): Promise<{ id: number; invoice_no
       const mine = q.units.filter((u) => u.roomId === l.room.id);
       l.price = Math.round(mine.reduce((s, u) => s + u.amount, 0) / Math.max(1, mine.length));
     }
-    childFee = childExtra(q.kids, lines[0].pr.childPrice || 0, nights, d.locale);
+    childFee = childExtra(q.kids, lines[0].pr.childPrice || 0, nights, d.locale, d.checkIn === d.checkOut);
     detail = q.units.map((u) => `${u.people} ${u.people === 1 ? 'person' : 'people'} × ${u.rate}${u.billed > u.people ? ` (charged for ${u.billed})` : ''}`).join('; ')
-      + (q.kids ? `; ${q.kids} child × ${lines[0].pr.childPrice}` : '') + (infants ? `; ${infants} small child free` : '') + ' per night';
+      + (q.kids ? `; ${q.kids} child × ${lines[0].pr.childPrice}` : '') + (infants ? `; ${infants} small child free` : '') + (d.checkIn === d.checkOut ? ' for the day' : ' per night');
   }
   const first = lines[0].room;
   // Fresh look at the partner sheet first (best effort: a Google outage must not stop bookings that the last sync allows).
@@ -534,7 +544,7 @@ async function holdShare(d: StayRequest, share: { roomId: number; kind: ShareKin
   const nights = validateStay(d.checkIn, d.checkOut);
   const room = await publicRoom(share.roomId);
   if (!room) throw new HttpError(404, 'Not found');
-  const pr = pricingOf(room);
+  const pr = stayPricing(room, d.checkIn === d.checkOut);
   if (!pr.share || !pr.shareKinds.includes(share.kind)) throw new HttpError(422, 'formError', { rooms: 'required' });
   const q = quoteShare(pr, d.adults, d.children);
   if (!pr.maxGuests || q.seats > pr.maxGuests) throw new HttpError(422, 'formError', { adults: 'tooManyGuests' });
@@ -543,7 +553,7 @@ async function holdShare(d: StayRequest, share: { roomId: number; kind: ShareKin
   if (room.has_source) await syncProperty(room.property_id).catch(() => null);
   const item = await resolveBookable(`${room.p_type}:${room.p_slug}`, d.locale);
   if (!item) throw new HttpError(404, 'Not found');
-  const childFee = childExtra(q.kids, pr.childPrice || 0, nights, d.locale);
+  const childFee = childExtra(q.kids, pr.childPrice || 0, nights, d.locale, d.checkIn === d.checkOut);
   const label = d.locale === 'en' ? `${nameIn(room, d.locale)} (shared, ${kindLabel(share.kind, 'en')}, ${q.seats} seat${q.seats > 1 ? 's' : ''})`
     : `${nameIn(room, d.locale)} (শেয়ার্ড, ${kindLabel(share.kind, 'bn')}, ${q.seats} সিট)`;
   const total = q.roomsPerNight * nights + (childFee?.amount || 0);
@@ -569,7 +579,7 @@ async function holdShare(d: StayRequest, share: { roomId: number; kind: ShareKin
   }
   const c = created as unknown as { id: number; invoice_no: string; token: string };
   const s = seat as unknown as { slot: number; joined: boolean };
-  await addBookingNote(c.id, null, `Website shared-room booking: ${nameIn(room, 'en')}, ${q.seats} seat(s) in a ${kindLabel(share.kind, 'en')} group (${s.joined ? 'joined' : 'opened'} group #${s.slot}), ${q.rate} per person per night${q.kids ? `, ${q.kids} child × ${pr.childPrice}` : ''}${infants ? `, ${infants} small child free` : ''}, ${d.checkIn === d.checkOut ? 'day trip' : `${nights} night(s)`}. Held for ${HOLD_MINUTES} minutes for online payment.`).catch(() => {});
+  await addBookingNote(c.id, null, `Website shared-room booking: ${nameIn(room, 'en')}, ${q.seats} seat(s) in a ${kindLabel(share.kind, 'en')} group (${s.joined ? 'joined' : 'opened'} group #${s.slot}), ${q.rate} per person ${d.checkIn === d.checkOut ? 'for the day' : 'per night'}${q.kids ? `, ${q.kids} child × ${pr.childPrice}` : ''}${infants ? `, ${infants} small child free` : ''}, ${d.checkIn === d.checkOut ? 'day trip' : `${nights} night(s)`}. Held for ${HOLD_MINUTES} minutes for online payment.`).catch(() => {});
   return { ...c, total, nights };
 }
 
@@ -593,7 +603,7 @@ export async function reserveRoomsForBooking(bookingId: number, propertyId: numb
       'SELECT r.*, p.price_from AS p_price FROM property_rooms r JOIN properties p ON p.id = r.property_id WHERE r.id = ? AND r.property_id = ?', [roomId, propertyId]);
     if (!room) throw new HttpError(422, 'A chosen room does not belong to this property.');
     if (w.qty > Math.max(1, room.units)) throw new HttpError(409, `${room.name_en || room.name_bn} has only ${room.units} unit(s).`);
-    lines.push({ room, qty: w.qty, price: w.price !== undefined && w.price !== null && w.price >= 0 ? w.price : roomPrice(room) });
+    lines.push({ room, qty: w.qty, price: w.price !== undefined && w.price !== null && w.price >= 0 ? w.price : staffRoomPrice(room, ci === co) });
   }
   await transaction(async (conn) => {
     const ids = lines.map((l) => l.room.id).sort((a, b) => a - b);

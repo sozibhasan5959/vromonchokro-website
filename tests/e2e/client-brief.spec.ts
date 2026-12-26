@@ -146,6 +146,77 @@ test.describe('client brief', () => {
     expect(Number(b.total)).toBe(2000);
   });
 
+  test('a room has its own day rate: set in the ERP, shown and charged for a same-day trip only', async ({ page, browser }) => {
+    const [room] = await q("SELECT id, property_id FROM property_rooms WHERE name_en = 'E2E Brief Room'");
+    await q("DELETE FROM bookings WHERE name = 'E2E Brief Room Day'");
+    const ctx = await browser.newContext({ storageState: STATE, viewport: { width: 1440, height: 1000 } });
+    const erp = await ctx.newPage();
+    await erp.goto(`/erp/availability/${room.property_id}#room-${room.id}`);
+    const form = erp.locator(`#room-${room.id}`);
+    await form.getByTestId('day-price').fill('1200');
+    await form.getByRole('button', { name: 'Save room' }).click();
+    await expect(form).toContainText('day trip BDT 1,200');
+
+    await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '10.91.0.3' });
+    await page.goto('/resorts/tulip-garden-resort-sajek');
+    const card = page.getByTestId('stay-room').filter({ hasText: 'E2E Brief Room' });
+    await expect(card).toContainText('৳2,000');
+    await expect(card.getByTestId('day-rate')).toHaveText('Day trip ৳1,200');
+    const D = day(12);
+    await page.locator(`[data-day="${D}"]`).first().click();
+    await page.locator(`[data-day="${D}"]`).first().click();
+    await expect(card).toContainText('৳1,200');
+    await expect(card).toContainText('for the day');
+    await card.getByRole('button', { name: /^Add/ }).click();
+    await expect(page.getByTestId('stay-total')).toHaveText('৳1,200');
+    await page.locator('#st-name').fill('E2E Brief Day Rate');
+    await page.locator('#st-phone').fill('01712345678');
+    await page.waitForTimeout(2600);
+    await page.getByTestId('stay-form').locator('button:not([type])').click();
+    await page.waitForURL(/\/pay$/);
+    await expect(page.getByTestId('pay-total')).toContainText('1,200');
+    const [b] = await q("SELECT total FROM bookings WHERE name = 'E2E Brief Day Rate'");
+    expect(Number(b.total)).toBe(1200);
+
+    // Overnight stays keep the night price; staff get the day rate filled in too.
+    const url = (ci: string, co: string) => `/api/erp/bookings/rooms?item=resort:tulip-garden-resort-sajek&ci=${ci}&co=${co}`;
+    const price = async (ci: string, co: string) => (await (await admin.get(url(ci, co))).json()).rooms.find((r: { id: number }) => r.id === room.id).price;
+    expect(await price(day(20), day(21))).toBe(2000);
+    expect(await price(day(20), day(20))).toBe(1200);
+    const made = await admin.post('/api/erp/bookings', { data: { item: 'resort:tulip-garden-resort-sajek', name: 'E2E Brief Staff Day', phone: '01712345678', check_in: day(20), check_out: day(20), adults: 2, source: 'phone', room_lines: [{ room_id: room.id, qty: 1 }] } });
+    expect(made.ok(), await made.text()).toBeTruthy();
+    expect(Number((await q("SELECT total FROM bookings WHERE name = 'E2E Brief Staff Day'"))[0].total)).toBe(1200);
+    await ctx.close();
+  });
+
+  test('houseboat style rooms: a flat day rate per person, children never above it', async ({ page }) => {
+    const [room] = await q("SELECT id FROM property_rooms WHERE name_en = 'E2E Brief Room'");
+    await q(`UPDATE property_rooms SET pricing_mode = 'person', person_rates = '[{"g":2,"p":3800},{"g":4,"p":3000}]', discount_pct = 10, max_guests = 4, child_free_age = 3, child_reduced_age = 7,
+      child_price = 1000, allow_share = 1, share_kinds = 'mixed', day_price = 900 WHERE id = ?`, [room.id]);
+    const post = (n: number, extra: Record<string, unknown>) => page.request.post('/api/public/stay/book', { headers: { Origin: new URL(page.url()).origin, 'X-Forwarded-For': `10.92.0.${n}` },
+      data: { room_id: room.id, adults: 2, children: 1, name: `E2E Brief Person ${n}`, phone: '01712345678', locale: 'en', t: Date.now() - 5000, ...extra } });
+    await page.goto('/resorts/tulip-garden-resort-sajek');
+    const D = day(26);
+    const card = page.getByTestId('stay-room').filter({ hasText: 'E2E Brief Room' });
+    await expect(card.getByTestId('day-rate')).toHaveText('Day trip: ৳900 per person');
+    await page.locator(`[data-day="${D}"]`).first().click();
+    await page.locator(`[data-day="${D}"]`).first().click();
+    await expect(card.getByTestId('day-rates')).toContainText('৳900 per person');
+    await card.getByRole('button', { name: /^Add/ }).click();
+    await expect(page.getByTestId('stay-total')).toHaveText('৳1,800');
+    const total = async (n: number) => Number((await q('SELECT total FROM bookings WHERE name = ?', [`E2E Brief Person ${n}`]))[0].total);
+    // Day: 2 × 900 + a child at 900 (not 1,000). Night: 2 × 3,420 + 1,000. Shared day seat for one: 900.
+    let r = await post(1, { check_in: D, check_out: D });
+    expect(r.ok(), await r.text()).toBeTruthy();
+    expect(await total(1)).toBe(2700);
+    r = await post(2, { check_in: day(28), check_out: day(29) });
+    expect(r.ok(), await r.text()).toBeTruthy();
+    expect(await total(2)).toBe(7840);
+    r = await post(3, { check_in: day(31), check_out: day(31), adults: 1, children: 0, share: { room_id: room.id, kind: 'mixed' } });
+    expect(r.ok(), await r.text()).toBeTruthy();
+    expect(await total(3)).toBe(900);
+  });
+
   test('ERP new booking: any typed package, a same-day trip and a screenshot', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: STATE, viewport: { width: 1440, height: 1000 } });
     const page = await ctx.newPage();

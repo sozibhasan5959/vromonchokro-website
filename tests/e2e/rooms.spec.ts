@@ -137,9 +137,9 @@ test.describe.serial('rooms & photos', () => {
         Calendar: grid,
         Rooms: [
           ['Room details'],
-          ['Room', 'Units', 'Price', 'Guests', 'Bed', 'Amenities', 'Photo 1', 'Photo 2'],
-          ['E2E Garden Room', 2, 4200, 3, '1 queen bed', 'AC, Garden view', 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing', 'https://res.cloudinary.com/demo/image/upload/garden2.jpg'],
-          ['E2E Family Suite', 1, '৳ ৭,৮০০', 5, '২টি ডাবল বেড', 'এসি, বারান্দা', '', ''],
+          ['Room', 'Units', 'Price', 'Guests', 'Bed', 'Amenities', 'Photo 1', 'Photo 2', 'Day trip price'],
+          ['E2E Garden Room', 2, 4200, 3, '1 queen bed', 'AC, Garden view', 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing', 'https://res.cloudinary.com/demo/image/upload/garden2.jpg', 1500],
+          ['E2E Family Suite', 1, '৳ ৭,৮০০', 5, '২টি ডাবল বেড', 'এসি, বারান্দা', '', '', ''],
         ],
       },
     };
@@ -154,6 +154,7 @@ test.describe.serial('rooms & photos', () => {
     await conn.end();
     expect(rs.map((r) => r.name_bn)).toEqual(['E2E Garden Room', 'E2E Family Suite']);
     const [garden, suite] = rs;
+    expect([Number(garden.day_price), suite.day_price]).toEqual([1500, null]);
     expect([garden.units, Number(garden.price_per_night), garden.max_guests, garden.bed_en, garden.amenities_en]).toEqual([2, 4200, 3, '1 queen bed', 'AC\nGarden view']);
     expect(JSON.parse(garden.media_json)).toEqual([
       { type: 'image', url: 'https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUv=w1600' },

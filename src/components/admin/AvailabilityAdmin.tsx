@@ -104,7 +104,7 @@ export function GoogleConnection({ info, canEdit }: { info: Connection; canEdit:
 
 export type RoomRow = {
   id: number; name_bn: string; name_en: string | null; sheet_label: string | null; units: number; max_guests: number | null;
-  price_per_night: string | null; note_bn: string | null; note_en: string | null; is_active: number; sort_order: number;
+  price_per_night: string | null; day_price?: string | null; note_bn: string | null; note_en: string | null; is_active: number; sort_order: number;
   media_json?: string | null; description_bn?: string | null; description_en?: string | null; amenities_bn?: string | null; amenities_en?: string | null;
   bed_bn?: string | null; bed_en?: string | null;
   deck?: string | null; side?: string | null; row_no?: number | null; room_no?: string | null; badge_bn?: string | null; badge_en?: string | null;
@@ -294,7 +294,7 @@ function RoomForm({ r, url, canEdit, onDone, decks }: { r?: RoomRow; url: string
           {cover ? <img src={cover} alt="" className="size-12 shrink-0 rounded-md object-cover" /> : <span className="grid size-12 shrink-0 place-items-center rounded-md bg-sand-100 text-ink-400"><ImagePlus className="size-5" /></span>}
           <span className="min-w-0 flex-1">
             <b className="block truncate text-ink-900">{r.name_en || r.name_bn}</b>
-            <span className="text-xs text-ink-500">{r.units} unit{r.units === 1 ? '' : 's'} · {r.max_guests ? `${r.max_guests} guests · ` : ''}{r.pricing_mode === 'person' ? `per person from BDT ${lowestPerPerson(pricingOf(r)).toLocaleString()}${r.allow_share ? ' · shared' : ''}` : r.price_per_night ? `BDT ${Number(r.price_per_night).toLocaleString()}` : 'property price'} · {media.length} photo/video{r.is_active ? '' : ' · hidden'}</span>
+            <span className="text-xs text-ink-500">{r.units} unit{r.units === 1 ? '' : 's'} · {r.max_guests ? `${r.max_guests} guests · ` : ''}{r.pricing_mode === 'person' ? `per person from BDT ${lowestPerPerson(pricingOf(r)).toLocaleString()}${r.allow_share ? ' · shared' : ''}` : r.price_per_night ? `BDT ${Number(r.price_per_night).toLocaleString()}` : 'property price'}{Number(r.day_price) ? ` · day trip BDT ${Number(r.day_price).toLocaleString()}` : ''} · {media.length} photo/video{r.is_active ? '' : ' · hidden'}</span>
           </span>
           <ChevronDown className={cn('size-5 text-ink-400 transition', open && 'rotate-180')} />
         </button>
@@ -305,7 +305,8 @@ function RoomForm({ r, url, canEdit, onDone, decks }: { r?: RoomRow; url: string
         <label className="sm:col-span-3"><Label>Name in sheet</Label><input name="sheet_label" className={inputCls} defaultValue={r?.sheet_label || ''} maxLength={160} placeholder="Same as English name" /></label>
         <label className="sm:col-span-1"><Label>Units</Label><input name="units" type="number" min={1} max={500} className={inputCls} defaultValue={r?.units ?? 1} /></label>
         <label className="sm:col-span-2"><Label>Max guests</Label><input name="max_guests" type="number" min={1} max={100} className={inputCls} defaultValue={r?.max_guests ?? ''} onChange={(e) => setMaxG(Number(e.target.value) || 0)} /></label>
-        <label className="sm:col-span-3"><Label hint={mode === 'person' ? 'for staff bookings' : undefined}>{mode === 'person' ? 'Whole room price / night' : 'Price per night (BDT)'}</Label><input name="price_per_night" type="number" min={0} step="0.01" className={inputCls} defaultValue={r?.price_per_night ? Number(r.price_per_night) : ''} placeholder="Property price if empty" /></label>
+        <label className="sm:col-span-3"><Label hint={mode === 'person' ? 'for staff bookings' : 'overnight stay'}>{mode === 'person' ? 'Whole room price / night' : 'Price per night (BDT)'}</Label><input name="price_per_night" type="number" min={0} step="0.01" className={inputCls} defaultValue={r?.price_per_night ? Number(r.price_per_night) : ''} placeholder="Property price if empty" /></label>
+        <label className="sm:col-span-3"><Label hint={mode === 'person' ? 'per person, same-day return' : 'per room, same-day return'}>Day trip price</Label><input name="day_price" type="number" min={0} step="0.01" className={inputCls} defaultValue={r?.day_price ? Number(r.day_price) : ''} placeholder="One night's price if empty" data-testid="day-price" /></label>
         <RoomPricingEditor r={r} mode={mode} onMode={setMode} maxGuests={maxG} />
         <label className="sm:col-span-3"><Label>Bed (Bangla)</Label><input name="bed_bn" className={inputCls} defaultValue={r?.bed_bn || ''} maxLength={120} placeholder="১টি কিং বেড" /></label>
         <label className="sm:col-span-3"><Label>Bed (English)</Label><input name="bed_en" className={inputCls} defaultValue={r?.bed_en || ''} maxLength={120} placeholder="1 king bed" /></label>

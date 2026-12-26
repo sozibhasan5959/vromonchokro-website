@@ -23,6 +23,14 @@ const prOf = (r: Room): Pricing | null => r.pricing ? {
   mode: 'person', rates: r.pricing.rates, discount: r.pricing.discount, maxGuests: r.max_guests, childFree: r.pricing.child_free,
   childReduced: r.pricing.child_reduced, childPrice: r.pricing.child_price, share: !!r.pricing.share, sharePrice: null, shareKinds: r.pricing.share?.kinds || [],
 } : null;
+/** The room as a day-long trip sees it: its day rate replaces the night price (the server charges the same). */
+const dayRoom = (r: Room): Room => {
+  const day = r.day_price;
+  if (!day) return r;
+  const p = r.pricing;
+  if (!p) return { ...r, price: day };
+  return { ...r, pricing: { ...p, day: true, rates: [{ g: 1, p: day }], discount: 0, child_price: p.child_price === null ? null : Math.min(p.child_price, day), share: p.share ? { ...p.share, price: day } : null } };
+};
 const KIND_KEY: Record<ShareKind, 'shareKindMale' | 'shareKindFemale' | 'shareKindMixed'> = { male: 'shareKindMale', female: 'shareKindFemale', mixed: 'shareKindMixed' };
 
 type Payload = { from: string; today: string; updated: string | null; connected: boolean; rooms: Room[] };
@@ -43,7 +51,7 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
   const [month, setMonth] = useState<string | null>(null);
   const [today, setToday] = useState('');
   const [free, setFree] = useState<Record<number, Record<string, number>>>({});
-  const [rooms, setRooms] = useState<Room[]>([]);
+  const [allRooms, setRooms] = useState<Room[]>([]);
   const [updated, setUpdated] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -113,6 +121,8 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
   }, [guestsOpen]);
 
   const nights = ci && co ? nightsBetween(ci, co) : [];
+  const dayTrip = !!ci && ci === co;
+  const rooms = dayTrip ? allRooms.map(dayRoom) : allRooms;
   /** Free units of a room on a day; undefined = not loaded yet. */
   const freeOn = (id: number, d: string) => free[id]?.[d];
   /** Units of a room free on every night of the stay (all units when no dates yet). */
@@ -207,12 +217,14 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
   const weekdays = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 0, 3 + i)).toLocaleDateString(en ? 'en-GB' : 'bn-BD', { weekday: 'narrow', timeZone: 'UTC' })), [en]);
   const fe = (k: string) => (state.fields?.[k] ? (t as Record<string, string>)[state.fields[k]] || t.required : undefined);
   const n = (x: number) => digits(x, locale);
-  const dayTrip = !!ci && ci === co;
   const nightsText = dayTrip ? t.dayTripStay : t.stayNights.replace('{n}', n(nights.length));
   const viewing = rooms.find((r) => r.id === view) || null;
   const kidsLabel = policy ? t.ppKids.replace('{a}', n((policy.child_free ?? 0) + 1)).replace('{b}', n(policy.child_reduced!)) : t.children;
   const infantsLabel = policy ? t.ppInfants.replace('{b}', n(policy.child_free ?? 0)) : '';
   const guestText = `${n(adults)} ${t.adults}${children ? ` · ${n(children)} ${t.children}` : ''}${policy && infants ? ` · ${n(infants)} ${infantsLabel.split(' (')[0]}` : ''}`;
+
+  /** Shown next to the night price, so guests know the day rate before they pick dates. */
+  const dayLine = (r: Room) => (!dayTrip && r.day_price ? <span className="mt-1 block text-[11px] font-semibold text-forest-800" data-testid="day-rate">{(r.pricing ? t.dayRateEach : t.dayRateLine).replace('{price}', money(r.day_price))}</span> : null);
 
   if (!loading && !failed && !rooms.length) return null;
 
@@ -320,7 +332,7 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
         <div className="min-w-0">
           {boat ? (
             <div className="mb-10">
-              <BoatLayout decks={boat.decks} rooms={rooms} locale={locale} t={t} hasDates={nights.length > 0} freeFor={freeFor} qty={qty}
+              <BoatLayout decks={boat.decks} rooms={rooms} locale={locale} t={t} hasDates={nights.length > 0} dayTrip={dayTrip} freeFor={freeFor} qty={qty}
                 onPick={setRoom} onView={setView} lockedKind={perPersonPicked} shareRoomId={share?.roomId ?? null} money={money} />
             </div>
           ) : null}
@@ -358,8 +370,8 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
                             {r.max_guests ? <span className="inline-flex items-center gap-1"><Users aria-hidden className="size-3.5 text-forest-700" />{t.stayMaxGuests.replace('{n}', n(r.max_guests))}</span> : null}
                           </p>
                         </div>
-                        {r.pricing ? <p className="text-right"><span className="block text-[11px] text-ink-500">{t.stayFrom}</span><b className="whitespace-nowrap text-xl text-ember-700" data-testid="room-from">{money(lowestOf(r.pricing))}</b><span className="block text-[11px] text-ink-500">{t.ppPerPerson} · {t.ppPerNight}</span></p>
-                          : <p className="whitespace-nowrap text-right"><b className="text-xl text-ember-700">{money(r.price)}</b><span className="block text-[11px] text-ink-500">{t.perNight}</span></p>}
+                        {r.pricing ? <p className="text-right"><span className="block text-[11px] text-ink-500">{t.stayFrom}</span><b className="whitespace-nowrap text-xl text-ember-700" data-testid="room-from">{money(lowestOf(r.pricing))}</b><span className="block text-[11px] text-ink-500">{t.ppPerPerson} · {dayTrip ? t.perDay : t.ppPerNight}</span>{dayLine(r)}</p>
+                          : <p className="whitespace-nowrap text-right"><b className="text-xl text-ember-700">{money(r.price)}</b><span className="block text-[11px] text-ink-500">{dayTrip ? t.perDay : t.perNight}</span>{dayLine(r)}</p>}
                       </div>
                       {note ? <p className="text-sm text-ink-700">{note}</p> : null}
                       {r.pricing && rateKey(r) !== commonKey ? <PersonRates p={r.pricing} t={t} locale={locale} money={money} maxGuests={r.max_guests} compact /> : null}
@@ -513,7 +525,7 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
         </div>
       ) : null}
 
-      <RoomDialog room={viewing} onClose={() => setView(null)} locale={locale} t={t} nights={nights.length}
+      <RoomDialog room={viewing} onClose={() => setView(null)} locale={locale} t={t} nights={nights.length} dayTrip={dayTrip}
         free={viewing ? freeFor(viewing) : 0} qty={viewing ? qty[viewing.id] || 0 : 0} onQty={(v) => viewing && setRoom(viewing, v)} money={money} />
     </section>
   );

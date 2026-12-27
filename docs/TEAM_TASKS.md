@@ -55,3 +55,11 @@ works over HTTPS, and only the owner/admin and the person see the map link.
 - `staff_status`: one row per update (presence, location, note, task, optional lat/lng). The board
   shows the latest row per person; older rows are the history.
 - New columns: `users.avatar`, `bookings.trip_plan`.
+
+## Assigning, updates and office attendance (migration 025)
+- Enquiries and bookings are given to a person from the list or the detail page. That person gets a popup and a phone notification and sees the work on the dashboard.
+- Task updates (note and percentage) can be added any number of times by the person doing the task, the person who gave it and admins. The newest one shows in every task list.
+- Attendance > **Office location** (admins): paste a Google Maps link or coordinates and set the range in metres. Until it is set, clocking in works from anywhere.
+  - Inside the range: counted at once. Outside: saved in red as "Outside" and not counted; the person can clock in again at the office the same day.
+  - While someone is clocked in and the ERP is open, their distance is checked every 5 minutes. More than 60 minutes outside clocks them out at the time they left (server check every minute). A browser cannot report a location while the ERP is closed.
+  - A GPS reading worse than 500 m is refused; up to 50 m of its error margin is given to the person.

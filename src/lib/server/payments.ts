@@ -211,11 +211,14 @@ export async function settleOnlinePayment(ref: string, extra: { valId?: string }
   try { v = await verifyGatewayPayment(g, ref, extra); }
   catch (e) { v = { ok: false, amount: 0, currency: 'BDT', raw: { error: (e as Error).message } }; }
   const amountOk = v.ok && v.amount + 0.01 >= Number(p.amount) && (v.currency || 'BDT').toUpperCase() === 'BDT';
-  await execute(
+  const upd = await execute(
     `UPDATE booking_payments SET status = ?, gateway_data = ?, trx_id = COALESCE(?, trx_id), confirmed_at = IF(? = 'verified', NOW(), confirmed_at) WHERE id = ? AND status <> 'verified'`,
     [amountOk ? 'verified' : 'failed', JSON.stringify(v.raw).slice(0, 4000), String((v.raw as any)?.bank_tran_id || (v.raw as any)?.TransactionId || '') || null, amountOk ? 'verified' : 'failed', p.id],
   );
-  const { recalcBooking } = await import('./bookings');
+  const { getBooking, recalcBooking } = await import('./bookings');
+  const wasDraft = Number((await getBooking(p.booking_id))?.awaiting_payment) === 1;
   await recalcBooking(p.booking_id);
+  // The first payment announces the booking itself; later ones get their own message.
+  if (amountOk && upd.affectedRows && !wasDraft) (await import('./booking-alerts')).queuePaymentAlert(p.booking_id, p.id);
   return { token: p.token, ok: amountOk };
 }

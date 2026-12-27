@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { request as pwRequest, type APIRequestContext } from '@playwright/test';
 import type { RowDataPacket } from 'mysql2';
 import { expect, test } from './fixtures';
-import { db, STATE } from './db';
+import { db, proofForm, STATE } from './db';
 
 /**
  * Booking → payment → pending. A priced website booking is a draft (awaiting_payment = 1) until the guest pays
@@ -74,7 +74,7 @@ test.describe.serial('pay-first booking flow', () => {
 
   test('reporting a payment turns the draft into a pending booking', async () => {
     const token = tokenOf(await book('E2E Flow Report'));
-    const res = await pub.post(`/api/public/booking/${token}/payment`, { headers: ip(), data: { method: 'bkash', amount: 4800, trx_id: `E2EFLOW${Date.now().toString(36)}`, t: Date.now() - 5000 } });
+    const res = await pub.post(`/api/public/booking/${token}/payment`, { headers: ip(), multipart: proofForm({ amount: 4800 }) });
     expect(res.ok(), await res.text()).toBeTruthy();
     expect((await res.json()).url).toMatch(new RegExp(`/booking/${token}\\?new=1$`));
     const b = await row(token);

@@ -3,7 +3,7 @@ import { handle, HttpError, json } from '@/lib/server/api';
 import { publicFormGuard } from '@/lib/server/public-forms';
 import { getBookingByToken } from '@/lib/server/bookings';
 import { loadGateway, newGatewayRef, startGatewayPayment } from '@/lib/server/payments';
-import { payableAmounts, paySettings } from '@/lib/server/booking-pay';
+import { payableOnline, paySettings } from '@/lib/server/booking-pay';
 import { publicOrigin } from '@/lib/server/request';
 import { getSettings } from '@/lib/repos/content';
 import { execute } from '@/lib/db';
@@ -20,12 +20,12 @@ export async function POST(req: Request) {
     if (!b) throw new HttpError(404, 'Not found');
     // Room bookings: make sure the partner did not fill the room since the guest booked.
     if (b.room_id) await recheckStay(b);
-    const amounts = payableAmounts(b, paySettings((await getSettings()).booking));
+    const amounts = await payableOnline(b, paySettings((await getSettings()).booking));
     if (!amounts) throw new HttpError(409, 'Online payment is not available for this booking yet');
     // The guest types how much to pay (older pages send a plan). Gateways do not take less than ৳10.
     const asked = p.data.amount ?? (p.data.plan === 'advance' && amounts.advance ? amounts.advance : amounts.full);
     const amount = Math.round(asked * 100) / 100;
-    if (!(amount >= Math.min(10, amounts.open ? 10 : amounts.full)) || (!amounts.open && amount > amounts.full)) throw new HttpError(422, 'payAmountErr');
+    if (!(amount >= amounts.min) || (!amounts.open && amount > amounts.full)) throw new HttpError(422, amounts.minPercent && amount < amounts.min ? 'payAmountMin' : 'payAmountErr');
     const g = await loadGateway(p.data.method);
     if (!g) throw new HttpError(409, 'This payment method is not available');
 

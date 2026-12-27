@@ -1,5 +1,6 @@
 import { cleanExtras, parseExtras, type Extra } from '@/lib/server/bookings';
-import { execute } from '@/lib/db';
+import { execute, queryOne } from '@/lib/db';
+import { notifyPerson } from '@/lib/server/booking-alerts';
 import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, confirmPassword, logActivity } from '@/lib/server/auth';
 import { parseId, readJson } from '@/lib/server/admin-resource';
@@ -9,7 +10,7 @@ import { cleanText } from '@/lib/server/sanitize';
 import { TEMPLATES } from '@/components/invoice/Invoice';
 
 const PRICE_FIELDS = ['unit_price', 'quantity', 'discount', 'extras', 'total', 'price_confirmed'];
-const DETAIL_FIELDS = ['name', 'phone', 'email', 'address', 'check_in', 'check_out', 'adults', 'children', 'rooms', 'item_title', 'destination'];
+const DETAIL_FIELDS = ['name', 'phone', 'email', 'address', 'check_in', 'check_out', 'adults', 'children', 'rooms', 'item_title', 'destination', 'min_pay_percent'];
 
 export function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => {
@@ -28,7 +29,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
     if (b.status !== undefined && b.status !== old.status) {
       if (!(BOOKING_STATUSES as readonly string[]).includes(b.status)) throw new HttpError(422, 'Invalid status');
       set('status', b.status);
-      if (b.status === 'confirmed' || b.status === 'completed') set('awaiting_payment', 0);
+      if (b.status === 'confirmed' || b.status === 'completed') { set('awaiting_payment', 0); if (Number(old.awaiting_payment)) sets.push('submitted_at = NOW()', 'telegram_at = COALESCE(telegram_at, NOW())', 'alerted_at = COALESCE(alerted_at, NOW())'); }
       if (b.status === 'confirmed') {
         const by = (await staffId(b.confirmed_by)) ?? user.id;
         set('confirmed_by', by); sets.push('confirmed_at = NOW()');
@@ -37,7 +38,22 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
       notes.push(`Status changed: ${old.status} → ${b.status}${b.cancelled_reason ? ` (${cleanText(b.cancelled_reason, 255)})` : ''}`);
     }
     if (b.confirmed_by !== undefined && b.status === undefined) { set('confirmed_by', await staffId(b.confirmed_by)); notes.push('Confirmed-by staff changed'); }
-    if (b.assigned_to !== undefined) { set('assigned_to', await staffId(b.assigned_to)); notes.push('Handling staff changed'); }
+    const given: { to: number; what: string }[] = [];
+    for (const [k, what, off] of [['assigned_to', 'Assigned to', 'No longer assigned to anyone'], ['checkout_staff', 'Check-out given to', 'Check-out no longer given to anyone']] as const) {
+      if (b[k] === undefined) continue;
+      const to = await staffId(b[k]);
+      if (to === (old[k] ?? null)) continue;
+      set(k, to);
+      const who = to ? (await queryOne<{ name: string }>('SELECT name FROM users WHERE id = ?', [to]))?.name : null;
+      notes.push(who ? `${what} ${who}` : off);
+      if (to) given.push({ to, what: k === 'assigned_to' ? 'বুকিং আপনাকে দেওয়া হয়েছে' : 'চেক-আউট করার দায়িত্ব আপনার' });
+    }
+    if (b.min_pay_percent !== undefined) {
+      const v = b.min_pay_percent === '' || b.min_pay_percent === null ? null : Number(b.min_pay_percent);
+      if (v !== null && (!Number.isInteger(v) || v < 0 || v > 100)) throw new HttpError(422, 'Smallest payment: 0 to 100 percent');
+      set('min_pay_percent', v);
+      if (v !== (old.min_pay_percent ?? null)) notes.push(v === null ? 'Smallest payment: automatic' : `Smallest first payment: ${v}%`);
+    }
     if (b.received_by !== undefined) { set('received_by', await staffId(b.received_by)); notes.push('Received-by staff changed'); }
 
     // Details
@@ -82,6 +98,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
       if (newStatus === 'confirmed' && old.status === 'pending') await settleStay(id, 'confirmed');
     }
     for (const n of notes) await addBookingNote(id, user.id, n);
+    for (const g of given) await notifyPerson(g.to, user.id, { kind: 'assign', title: g.what, body: [old.name, old.item_title || old.destination, old.invoice_no].filter(Boolean).join(' · '), url: `/erp/bookings/${id}`, booking_id: id });
     await logActivity(user.id, 'update', 'booking', String(id), Object.keys(b));
     return json({ ok: true });
   });

@@ -11,7 +11,7 @@ const num = (min: number, max: number) => z.union([z.literal(''), z.coerce.numbe
 const schema = z.object({
   item: z.string().max(200).optional(),
   /** Any service typed by staff when it is not one of the saved packages, resorts, houseboats or visas. */
-  item_type: z.enum(['tour', 'event', 'visa', 'resort', 'houseboat', 'custom']).optional(), item_title: z.string().trim().max(200).optional(),
+  item_type: z.enum(['tour', 'event', 'visa', 'resort', 'houseboat', 'ticket', 'custom']).optional(), item_title: z.string().trim().max(200).optional(),
   destination: z.string().trim().max(160).optional(),
   name: z.string().trim().min(2).max(120), phone: z.string().trim().min(6).max(30), email: z.string().trim().max(190).optional(), address: z.string().trim().max(255).optional(),
   check_in: z.string().optional(), check_out: z.string().optional(),

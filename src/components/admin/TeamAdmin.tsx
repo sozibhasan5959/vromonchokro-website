@@ -3,7 +3,7 @@
 import { DateInput } from '@/components/DateInput';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Check, Loader2, LocateFixed, MapPin, Plus, Send, Trash2, X } from 'lucide-react';
+import { Camera, Check, Loader2, LocateFixed, MapPin, MessageSquarePlus, Plus, Send, Trash2, X } from 'lucide-react';
 import { useAdmin } from './AdminProvider';
 import { btn, inputCls } from './ui';
 import { cn } from '@/lib/cn';
@@ -106,13 +106,28 @@ export function TaskEditor({ id, users, value, canAssign, me }: { id: number; us
   );
 }
 
-export function TaskNote({ id }: { id: number }) {
+/** Progress update on a task: how far it is and what happened. Can be given as often as needed; every update is kept. */
+export function TaskUpdate({ id, progress, compact }: { id: number; progress: number; compact?: boolean }) {
   const { busy, run } = useRun();
+  const [open, setOpen] = useState(!compact);
   const [v, setV] = useState('');
+  const [pct, setPct] = useState(progress);
+  if (!open) return <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-forest-800 underline-offset-2 hover:underline" onClick={() => { setPct(progress); setOpen(true); }} data-testid="give-update"><MessageSquarePlus className="size-4" />Give update</button>;
+  const send = async (done: boolean) => {
+    if (await run(done ? 'd' : 'c', `/api/erp/tasks/${id}/comments`, { method: 'POST', body: { body: v, progress: done ? 100 : pct, done } }, done ? 'Task done' : 'Update saved')) { setV(''); if (compact) setOpen(false); }
+  };
   return (
-    <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (v.trim() && (await run('c', `/api/erp/tasks/${id}/comments`, { method: 'POST', body: { body: v } }, 'Note added'))) setV(''); }}>
-      <input id="task-note" value={v} onChange={(e) => setV(e.target.value)} placeholder="Progress note, e.g. Guest paid advance, waiting for hotel reply" className={inputCls} aria-label="Progress note" />
-      <button className={btn.primary} disabled={busy === 'c' || !v.trim()}>{busy === 'c' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Add</button>
+    <form className={cn('grid gap-3', compact && 'rounded-lg bg-sand-100/70 p-3')} data-testid="task-update" onSubmit={(e) => { e.preventDefault(); void send(false); }}>
+      <div>
+        <label htmlFor={`pct-${id}`} className="flex justify-between text-sm font-medium text-ink-700"><span>How far is it</span><b className="tabular-nums text-forest-900">{pct}%</b></label>
+        <input id={`pct-${id}`} type="range" min={0} max={100} step={10} value={pct} onChange={(e) => setPct(Number(e.target.value))} className="mt-1 w-full accent-forest-700" />
+      </div>
+      <textarea id={compact ? `task-note-${id}` : 'task-note'} rows={2} value={v} onChange={(e) => setV(e.target.value)} placeholder="What happened, e.g. guest paid the advance, waiting for the hotel to reply" className={inputCls} aria-label="Progress note" />
+      <div className="flex flex-wrap gap-2">
+        <button className={btn.primary} disabled={!!busy || (!v.trim() && pct === progress)}>{busy === 'c' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Save update</button>
+        <button type="button" className={btn.secondary} disabled={!!busy} onClick={() => send(true)}>{busy === 'd' ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Finished</button>
+        {compact ? <button type="button" className={btn.ghost} onClick={() => setOpen(false)} aria-label="Close"><X className="size-4" /></button> : null}
+      </div>
     </form>
   );
 }

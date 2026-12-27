@@ -65,6 +65,7 @@ export function dayState(day: string, s?: StatusRow, a?: { check_in: string; che
   const fresh = !!s && String(s.created_at).slice(0, 10) === day;
   const since = a && a.status !== 'leave' && a.status !== 'absent' ? `In ${hm(a.check_in)}${a.status === 'late' ? ' (late)' : ''}${a.check_out ? ` · out ${hm(a.check_out)}` : ''}` : undefined;
   if (a?.status === 'leave' || (fresh && s!.presence === 'leave')) return { group: 'away', presence: 'leave', label: 'On leave', fresh };
+  if (a?.status === 'outside' && !fresh) return { group: 'away', label: a.check_out ? 'Outside, clocked out' : 'Clocked in outside the office', since, fresh };
   if (a?.status === 'absent') return { group: 'out', label: 'Absent today', fresh };
   if (a?.check_out && !(fresh && String(s!.created_at) > a.check_out)) return { group: 'out', presence: 'off', label: 'Finished for today', since, fresh };
   if (fresh) {
@@ -90,8 +91,8 @@ export async function workload(): Promise<Map<number, { tasks: number; overdue: 
   return m;
 }
 
-export const taskComment = (taskId: number, userId: number | null, body: string, kind: 'comment' | 'status' | 'assign' = 'comment') =>
-  execute('INSERT INTO task_comments (task_id, user_id, body, kind) VALUES (?, ?, ?, ?)', [taskId, userId, body.slice(0, 4000), kind]);
+export const taskComment = (taskId: number, userId: number | null, body: string, kind: 'comment' | 'status' | 'assign' = 'comment', progress: number | null = null) =>
+  execute('INSERT INTO task_comments (task_id, user_id, body, kind, progress) VALUES (?, ?, ?, ?, ?)', [taskId, userId, body.slice(0, 4000), kind, progress]);
 
 /** "12 min ago" style, from a Dhaka-time 'YYYY-MM-DD HH:MM:SS' string. */
 export function ago(v: string | null | undefined): string {

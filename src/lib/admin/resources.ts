@@ -56,6 +56,8 @@ const SEO: Field[] = [
   { name: 'og_image', label: 'Social share image', type: 'image', group: 'seo' },
 ];
 const CURRENCY: Field = { name: 'currency', label: 'Currency', type: 'select', group: 'side', default: 'BDT', options: [{ value: 'BDT', label: 'BDT (৳)' }, { value: 'USD', label: 'USD ($)' }] };
+/** Smallest first payment. Empty = the house rules (foreign packages 50%, tickets full, others any amount). */
+const MIN_PAY: Field = { name: 'min_pay_percent', label: 'Smallest first payment', type: 'select', group: 'side', help: 'Automatic: international packages at least 50% (Settings > Booking & payments), everything else any amount.', options: [{ value: '', label: 'Automatic' }, { value: '0', label: 'Any amount' }, { value: '30', label: 'At least 30%' }, { value: '50', label: 'At least 50%' }, { value: '100', label: 'Full payment (tickets)' }] };
 const DEST: Field = { name: 'destination_id', label: 'Destination', type: 'relation', group: 'side', relation: { table: 'destinations', label: 'name_en' } };
 export const SERVICE_KINDS = [
   { value: 'service', label: 'Service' }, { value: 'food', label: 'Food' }, { value: 'transport', label: 'Transport' }, { value: 'ticket', label: 'Ticket / activity' }, { value: 'other', label: 'Other' },
@@ -89,6 +91,7 @@ export const RESOURCES: Resource[] = [
       DEST,
       { name: 'cover_image', label: 'Cover image', type: 'image', group: 'side' },
       { name: 'price_from', label: 'Price from', type: 'money', group: 'side', help: 'Leave empty to show "Price on request".' },
+      MIN_PAY,
       CURRENCY,
       { name: 'price_note', label: 'Price note', type: 'text', i18n: true, max: 255, group: 'side', help: 'e.g. per person, from Dhaka' },
       { name: 'duration', label: 'Duration', type: 'text', i18n: true, max: 100, group: 'side' },
@@ -115,6 +118,7 @@ export const RESOURCES: Resource[] = [
       DEST,
       { name: 'cover_image', label: 'Cover image', type: 'image', group: 'side' },
       { name: 'price_from', label: 'Price from', type: 'money', group: 'side' },
+      MIN_PAY,
       CURRENCY,
       { name: 'price_note', label: 'Price note', type: 'text', i18n: true, max: 255, group: 'side' },
       { name: 'duration', label: 'Duration', type: 'text', i18n: true, max: 100, group: 'side' },
@@ -152,6 +156,7 @@ export const RESOURCES: Resource[] = [
       { name: 'content', label: 'Details', type: 'richtext', i18n: true },
       { name: 'processing_time', label: 'Processing time', type: 'text', i18n: true, max: 120, group: 'side' },
       { name: 'fee', label: 'Service fee', type: 'money', group: 'side', help: 'Leave empty to show "Contact for fee".' },
+      MIN_PAY,
       CURRENCY,
       { name: 'fee_note', label: 'Fee note', type: 'text', i18n: true, max: 255, group: 'side' },
       { name: 'cover_image', label: 'Cover image', type: 'image', group: 'side' },
@@ -177,6 +182,7 @@ export const RESOURCES: Resource[] = [
       { name: 'cover_image', label: 'Cover image', type: 'image', group: 'side' },
       { name: 'location', label: 'Location', type: 'text', i18n: true, max: 160, group: 'side' },
       { name: 'price_from', label: 'Price from', type: 'money', group: 'side' },
+      MIN_PAY,
       CURRENCY,
       { name: 'price_note', label: 'Price note', type: 'text', i18n: true, max: 255, group: 'side' },
       { name: 'check_in', label: 'Check-in', type: 'text', max: 30, group: 'side' },

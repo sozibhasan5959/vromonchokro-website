@@ -17,15 +17,16 @@ type Props = {
 
 /**
  * Sticky price + booking panel on detail pages: "Book now" form on top, "Booking enquiry" below it.
- * Visa services keep the enquiry form only. On mobile it renders inline below the content, with a fixed action bar.
+ * Visa services without a fee keep the enquiry form only. On mobile it renders inline below the content, with a fixed action bar.
  */
 export async function BookingAside({ locale, t, price, currency = 'BDT', priceNote, priceLabel, itemType, itemSlug, itemTitle, phone, whatsapp, kind = 'booking', closed, showTravelDetails = true }: Props) {
   const money = formatMoney(price as number, currency, locale);
   const wa = `https://wa.me/${whatsapp}?text=${encodeURIComponent(itemTitle)}`;
-  const bookable = itemType !== 'visa';
+  const n = Number(price);
+  // A visa service with a fee is booked and paid like everything else; without one it stays an enquiry.
+  const bookable = itemType !== 'visa' || n > 0;
   const methods = bookable && !closed ? await publicMethods(locale) : [];
   const ps = paySettings((await getSettings()).booking);
-  const n = Number(price);
   const enquiry = <EnquiryForm locale={locale} t={t} kind={kind} itemType={itemType} itemSlug={itemSlug} itemTitle={itemTitle} whatsapp={whatsapp} showTravelDetails={showTravelDetails} />;
   return (
     <>

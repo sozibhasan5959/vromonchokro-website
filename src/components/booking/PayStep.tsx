@@ -14,6 +14,8 @@ type Props = {
   token: string; t: Dict; currencyFmt: { locale: string; currency: string };
   /** Suggested advance (a quick button only), and what is still to pay. `open`: no price yet, any amount is fine. */
   advance: number | null; full: number; advancePercent: number; open?: boolean;
+  /** Smallest payment taken now, and the rule behind it in % (0 = any amount, 100 = tickets: the full price). */
+  min: number; minPercent: number;
   online: { code: string; title: string }[];
   manual: Manual[];
 };
@@ -25,6 +27,8 @@ const TONE: Record<string, { chip: string; ring: string; soft: string }> = {
   rocket: { chip: 'bg-[#8c3494]', ring: 'border-[#8c3494] bg-[#f8f0f9]', soft: 'from-[#8c3494] to-[#64206b]' },
 };
 const BASE = { chip: 'bg-forest-800', ring: 'border-forest-800 bg-forest-50', soft: 'from-forest-800 to-forest-950' };
+/** Bengali keyboards type Bengali digits. */
+const latin = (v: string) => v.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
 const SHOT_TYPES = 'image/jpeg,image/png,image/webp,application/pdf';
 
 function Head({ n, title, hint }: { n: string; title: string; hint?: string }) {
@@ -40,7 +44,7 @@ function Head({ n, title, hint }: { n: string; title: string; hint?: string }) {
  * The payment step of a booking: the guest types how much to pay, picks a method, and either goes to the secure card page
  * or sends the money and shows it with a screenshot or the transaction ID.
  */
-export function PayStep({ token, t, currencyFmt, advance, full, advancePercent, open, online, manual }: Props) {
+export function PayStep({ token, t, currencyFmt, advance, full, advancePercent, open, min, minPercent, online, manual }: Props) {
   const router = useRouter();
   const locale = currencyFmt.locale as Locale;
   const money = (n: number) => formatMoney(n, currencyFmt.currency, locale);
@@ -48,7 +52,7 @@ export function PayStep({ token, t, currencyFmt, advance, full, advancePercent, 
   const wallets = manual.filter((m) => m.code !== 'cash');
   const choices = [...wallets.map((m) => ({ key: m.code, kind: 'manual' as const, title: m.title })), ...online.map((g) => ({ key: g.code, kind: 'online' as const, title: g.title }))];
   const [method, setMethod] = useState(choices[0]?.key || '');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(full > 0 && min >= full ? String(full) : '');
   const [trx, setTrx] = useState('');
   const [sender, setSender] = useState('');
   const [shot, setShot] = useState<File | null>(null);
@@ -61,13 +65,16 @@ export function PayStep({ token, t, currencyFmt, advance, full, advancePercent, 
   const openedAt = useRef(0);
   const file = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
+  const shotRef = useRef<HTMLButtonElement>(null);
   const choice = choices.find((c) => c.key === method);
   const wallet = wallets.find((w) => w.code === method);
   const tone = TONE[method] || BASE;
   const tx = t as Record<string, string>;
   const pay = Number(amount) || 0;
   const over = !open && full > 0 && pay > full;
-  const fe = (k: string) => (fields[k] ? tx[fields[k]] || t.required : undefined);
+  const fullOnly = !open && full > 0 && min >= full;
+  const fe = (k: string) => (fields[k] ? (tx[fields[k]] || t.required).replace('{amount}', money(min)) : undefined);
+  const bank = /bank/i.test(method);
 
   useEffect(() => { openedAt.current = Date.now(); }, []);
   useEffect(() => {
@@ -78,12 +85,12 @@ export function PayStep({ token, t, currencyFmt, advance, full, advancePercent, 
   }, [shot]);
 
   const quick = open || full <= 0 ? [] : [
-    advance ? { l: num(t.payAdvanceLabel.replace('{pct}', String(advancePercent))), v: advance } : null,
-    advancePercent !== 50 && Math.ceil(full / 2) !== advance ? { l: t.payHalf, v: Math.ceil(full / 2) } : null,
+    fullOnly ? null : min > 10 ? { l: num(t.payAdvanceLabel.replace('{pct}', String(minPercent))), v: min } : advance ? { l: num(t.payAdvanceLabel.replace('{pct}', String(advancePercent))), v: advance } : null,
+    !fullOnly && Math.ceil(full / 2) > min && (min > 10 || Math.ceil(full / 2) !== advance) ? { l: t.payHalf, v: Math.ceil(full / 2) } : null,
     { l: t.payFullLabel, v: full },
   ].filter((x): x is { l: string; v: number } => !!x);
 
-  function setPay(v: string) { setAmount(v.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/[^\d.]/g, '').slice(0, 10)); setFields((f) => ({ ...f, amount: '' })); }
+  function setPay(v: string) { setAmount(latin(v).replace(/[^\d.]/g, '').slice(0, 10)); setFields((f) => ({ ...f, amount: '' })); }
   function takeShot(f: File | undefined | null) {
     if (!f) return;
     if (f.size > 10 * 1048576) { setFields((x) => ({ ...x, proof: 'docTooLarge' })); return; }
@@ -91,8 +98,8 @@ export function PayStep({ token, t, currencyFmt, advance, full, advancePercent, 
     setShot(f); setFields((x) => ({ ...x, proof: '' }));
   }
   function amountOk() {
-    if (pay >= Math.min(10, open || full <= 0 ? 10 : full)) return true;
-    setFields((f) => ({ ...f, amount: 'payAmountErr' }));
+    if (pay >= min) return true;
+    setFields((f) => ({ ...f, amount: pay > 0 && min > 10 ? 'payAmountMin' : 'payAmountErr' }));
     amountRef.current?.focus();
     return false;
   }
@@ -112,8 +119,15 @@ export function PayStep({ token, t, currencyFmt, advance, full, advancePercent, 
   async function payManual(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErr('');
-    if (!amountOk()) return;
-    if (!shot && trx.length < 4) { setFields(trx ? { trx_id: 'required' } : { proof: 'payProofErr' }); return; }
+    if (!amountOk() || over) { amountRef.current?.focus(); return; }
+    const missing: Record<string, string> = {
+      ...(/^[A-Z0-9][A-Z0-9./_-]{5,59}$/.test(trx) ? {} : { trx_id: 'trxNeeded' }), ...(sender.trim().length < (bank ? 4 : 11) ? { sender: 'senderNeeded' } : {}), ...(shot ? {} : { proof: 'payProofErr' }),
+    };
+    if (Object.keys(missing).length) {
+      setFields(missing);
+      if (missing.trx_id) document.getElementById('pay-trx')?.focus(); else if (missing.sender) document.getElementById('pay-sender')?.focus(); else shotRef.current?.focus();
+      return;
+    }
     const fd = new FormData();
     fd.set('method', method); fd.set('amount', String(pay)); fd.set('trx_id', trx); fd.set('sender', sender);
     fd.set('website', String(new FormData(e.currentTarget).get('website') || '')); fd.set('t', String(openedAt.current));
@@ -135,14 +149,14 @@ export function PayStep({ token, t, currencyFmt, advance, full, advancePercent, 
     <div className="space-y-8" data-testid="pay-step">
       {/* 1. Amount */}
       <section>
-        <Head n={num('1')} title={t.payAmountLabel} hint={open ? t.payOpenHint : t.payAmountHint} />
+        <Head n={num('1')} title={t.payAmountLabel} hint={open ? t.payOpenHint : fullOnly ? t.payFullHint : min > 10 ? num(t.payMinHint.replace('{pct}', String(minPercent))).replace('{amount}', money(min)) : t.payAmountHint} />
         <div className={cn('flex items-center gap-2 rounded-2xl border-2 bg-white px-4 transition focus-within:border-forest-800 focus-within:shadow-[0_0_0_4px_rgba(39,44,87,.1)]', fields.amount || over ? 'border-ember-600' : 'border-sand-300')}>
           <span aria-hidden className="font-display text-3xl font-bold text-ink-300">৳</span>
-          <input id="pay-amount" ref={amountRef} aria-label={t.payAmountLabel} aria-invalid={!!fields.amount || over} aria-describedby="pay-amount-note" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setPay(e.target.value)} placeholder={t.payAmountPh}
+          <input id="pay-amount" ref={amountRef} aria-label={t.payAmountLabel} aria-invalid={!!fields.amount || over} aria-describedby="pay-amount-note" inputMode="decimal" autoComplete="off" value={amount} readOnly={fullOnly} onChange={(e) => setPay(e.target.value)} placeholder={t.payAmountPh}
             className="h-16 w-full min-w-0 bg-transparent font-display text-3xl font-bold tabular-nums text-forest-950 outline-none placeholder:font-sans placeholder:text-lg placeholder:font-normal placeholder:text-ink-300" />
-          {amount ? <button type="button" aria-label={t.remove} onClick={() => { setPay(''); amountRef.current?.focus(); }} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-sand-100"><X aria-hidden className="size-4" /></button> : null}
+          {amount && !fullOnly ? <button type="button" aria-label={t.remove} onClick={() => { setPay(''); amountRef.current?.focus(); }} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-sand-100"><X aria-hidden className="size-4" /></button> : null}
         </div>
-        {quick.length ? (
+        {quick.length && !fullOnly ? (
           <div className="mt-2.5 flex flex-wrap gap-2" data-testid="pay-quick">
             {quick.map((x) => (
               <button key={x.l} type="button" onClick={() => setPay(String(x.v))} aria-pressed={pay === x.v}
@@ -218,6 +232,14 @@ export function PayStep({ token, t, currencyFmt, advance, full, advancePercent, 
 
           <section>
             <Head n={num('4')} title={t.payProofTitle} hint={t.payProofHint} />
+            <div className="mb-4 grid gap-3 sm:grid-cols-2">
+              <Field label={t.trxOptional} htmlFor="pay-trx" error={fe('trx_id')}>
+                <input id="pay-trx" value={trx} onChange={(e) => { setTrx(latin(e.target.value).toUpperCase().replace(/[^A-Z0-9./_-]/g, '')); setFields((f) => ({ ...f, trx_id: '' })); }} autoComplete="off" placeholder="8N7A6B5C4D" className={`${inputCls(fe('trx_id'))} font-mono`} aria-invalid={!!fe('trx_id')} />
+              </Field>
+              <Field label={bank ? t.senderBank : t.senderOptional} htmlFor="pay-sender" error={fe('sender')}>
+                <input id="pay-sender" inputMode={bank ? 'text' : 'tel'} value={sender} onChange={(e) => { setSender(latin(e.target.value)); setFields((f) => ({ ...f, sender: '' })); }} placeholder={bank ? '' : '01XXXXXXXXX'} className={inputCls(fe('sender'))} aria-invalid={!!fe('sender')} />
+              </Field>
+            </div>
             <input ref={file} type="file" accept={SHOT_TYPES} className="sr-only" tabIndex={-1} aria-label={t.payShotAdd} data-testid="pay-shot" onChange={(e) => { takeShot(e.target.files?.[0]); e.target.value = ''; }} />
             {shot ? (
               <div className="flex items-center gap-4 rounded-2xl border-2 border-forest-700 bg-forest-50 p-3" data-testid="pay-shot-chosen">
@@ -228,22 +250,14 @@ export function PayStep({ token, t, currencyFmt, advance, full, advancePercent, 
                 <button type="button" aria-label={t.remove} onClick={() => setShot(null)} className="grid size-9 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-white"><X aria-hidden className="size-4" /></button>
               </div>
             ) : (
-              <button type="button" onClick={() => file.current?.click()} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); takeShot(e.dataTransfer.files?.[0]); }}
+              <button type="button" ref={shotRef} aria-invalid={!!fields.proof} onClick={() => file.current?.click()} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); takeShot(e.dataTransfer.files?.[0]); }}
                 className={cn('flex w-full items-center gap-4 rounded-2xl border-2 border-dashed px-5 py-5 text-left transition', drag ? 'border-forest-800 bg-forest-50' : fields.proof ? 'border-ember-600 bg-ember-50' : 'border-sand-300 bg-sand-50 hover:border-forest-600 hover:bg-forest-50')}>
                 <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white text-forest-800 shadow-sm ring-1 ring-sand-200"><ImageUp aria-hidden className="size-6" /></span>
                 <span><b className="block text-forest-950">{t.payShotAdd}</b><span className="text-sm text-ink-500">{t.payShotHint}</span></span>
               </button>
             )}
             {fe('proof') ? <p role="alert" className="mt-2 text-sm font-medium text-ember-700" data-testid="pay-proof-error">{fe('proof')}</p> : null}
-            <p aria-hidden className="my-4 flex items-center gap-3 text-xs font-semibold uppercase text-ink-500 before:h-px before:flex-1 before:bg-sand-200 after:h-px after:flex-1 after:bg-sand-200">{t.payOr}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t.trxOptional} htmlFor="pay-trx" error={fe('trx_id')}>
-                <input id="pay-trx" value={trx} onChange={(e) => { setTrx(e.target.value.toUpperCase().replace(/\s/g, '')); setFields((f) => ({ ...f, trx_id: '', proof: '' })); }} autoComplete="off" placeholder="8N7A6B5C4D" className={`${inputCls(fe('trx_id'))} font-mono`} aria-invalid={!!fe('trx_id')} />
-              </Field>
-              <Field label={t.senderOptional} htmlFor="pay-sender">
-                <input id="pay-sender" inputMode="tel" value={sender} onChange={(e) => setSender(e.target.value)} placeholder="01XXXXXXXXX" className={inputCls()} />
-              </Field>
-            </div>
+            <p className="mt-4 flex items-start gap-2 text-sm text-ink-700"><ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-forest-700" />{t.payMatchNote}</p>
           </section>
 
           <div>

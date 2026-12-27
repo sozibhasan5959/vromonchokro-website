@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { STATE } from './db';
+import { STATE, fillProof } from './db';
 
 const PIN = `e2E-${Date.now().toString(36)}-pin`;
 const staffName = `E2E Staff ${Date.now().toString(36)}`;
@@ -72,17 +72,21 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await page.goto(bookingUrl + '/pay');
     await page.locator('#pay-trx').fill('e2e trx 12345');
     await expect(page.locator('#pay-trx')).toHaveValue('E2ETRX12345');
+    await fillProof(page, 'E2ETRX12345');
     await page.locator('#pay-amount').fill('5000');
     await page.waitForTimeout(2600);
     await page.getByTestId('pay-submit').click();
     await page.waitForURL(/\/booking\/[a-f0-9]{32}\?new=1$/);
     await expect(page.getByTestId('thank-you')).toHaveText('Thank you, E2E!');
-    await expect(page.getByTestId('booking-status')).toContainText('Pending');
+    // No invoice yet: the guest only sees that the payment is being checked.
+    await expect(page.getByTestId('invoice-ready')).toHaveCount(0);
+    await expect(page.getByTestId('pdf-button')).toHaveCount(0);
     await expect(page.getByTestId('payment-pending')).toContainText('E2ETRX12345');
     await expect(page.getByTestId('payment-pending')).toContainText('5,000');
     // Paid forms are real bookings now: the payment page sends back to the status page.
     await page.goto(bookingUrl + '/pay');
     await page.waitForURL(new RegExp(`${bookingUrl}$`));
+    await expect(page.getByTestId('booking-status')).toContainText('Pending');
   });
 
   test('invoice number + phone finds the booking', async ({ page }) => {
@@ -109,12 +113,11 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await page.waitForURL(/\/bn\/booking\/[a-f0-9]{32}\/pay$/);
     await expect(page.getByTestId('pay-manual')).toContainText('01700000000');
     await page.locator('#pay-amount').fill('২০০০'); // Bengali digits work
-    await page.locator('#pay-trx').fill('E2EBN777');
+    await fillProof(page, 'E2EBN777');
     await page.waitForTimeout(2600);
     await page.getByTestId('pay-submit').click();
     await page.waitForURL(/\/bn\/booking\/[a-f0-9]{32}\?new=1$/);
     await expect(page.getByTestId('thank-you')).toContainText('ধন্যবাদ');
-    await expect(page.getByTestId('booking-status')).toContainText('পেন্ডিং');
     await expect(page.getByTestId('payment-pending')).toContainText('E2EBN777');
   });
 
@@ -128,7 +131,7 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await form.getByRole('button', { name: 'Continue to payment' }).click();
     await page.waitForURL(/\/pay$/);
     await page.locator('#pay-amount').fill('২০০০'); // Bengali digits work
-    await page.locator('#pay-trx').fill('E2EBN777');
+    await fillProof(page, 'E2EBN777');
     await page.waitForTimeout(2600);
     await page.getByTestId('pay-submit').click();
     await expect(page.getByTestId('pay-manual').getByRole('alert')).toContainText('This transaction ID has already been submitted');
@@ -155,7 +158,11 @@ test.describe.serial('booking, invoice and payment flow', () => {
     await expect(page.getByText(/Price updated/)).toBeVisible();
     await page.getByRole('group', { name: 'Booking status' }).getByRole('button', { name: 'Confirmed' }).click();
     await expect(page.getByText('Status changed: pending → confirmed')).toBeVisible();
-    await page.getByRole('button', { name: 'Verify' }).click();
+    await page.getByTestId('check-payment').first().click();
+    const ver = page.getByTestId('verify-dialog');
+    await expect(ver.getByRole('button', { name: /^Verify/ })).toBeDisabled(); // staff type what really arrived
+    await ver.getByTestId('received-same').click();
+    await ver.getByRole('button', { name: /^Verify/ }).click();
     await expect(page.getByText(/Payment 5000\.00 via bkash verified by/)).toBeVisible();
     await expect(page.getByTestId('erp-due')).toHaveText('৳10,998');
 

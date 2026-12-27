@@ -11,7 +11,7 @@
 ## Customer flow
 
 - Detail pages (tours, events, resorts, houseboats) show **Book now** (form on top) and **Booking enquiry** (below).
-  Visa pages keep the enquiry form only. `/book` is a standalone booking page with a package selector.
+  Visas with a fee can be booked too (travel date only). `/book` is a standalone booking page with a package selector.
 - A booking gets a sequential invoice number `VC-YYMM-00001` and a random 32-character token.
   The customer page is `/booking/<token>` (`/bn/booking/<token>` in Bengali): thank-you message, status tracker,
   compact receipt, payment options and print (A4 customer copy). `/booking/track` finds it by invoice number + phone.
@@ -64,8 +64,8 @@ Staff can be created with a PIN only (no email). PINs are bcrypt-hashed and must
 
 ## Payment page (migration 023)
 - A website booking is a draft until the guest pays or sends proof of a payment. `/booking/<token>` sends an unpaid guest back to `/booking/<token>/pay`; staff see drafts under "Not paid yet". This also holds for bookings without a price. If no payment method is switched on, the booking goes straight in.
-- The guest types any amount (minimum 10 taka, maximum the amount due). The percentage in Settings > Booking & payments is only a quick button.
-- Proof: a screenshot (JPG, PNG, WebP, PDF up to 10 MB) or the transaction ID; one is enough. Screenshots are private files, opened by staff from the payment row ("Screenshot").
+- Smallest first payment, in this order: set on the booking, set on the package, tickets 100%, international packages 50% (Settings > Booking & payments), everything else any amount from 10 taka. Never more than the amount still open; payments waiting for a check count as paid.
+- Proof (migration 025): transaction ID, the number it was sent from **and** a screenshot (JPG, PNG, WebP, PDF up to 10 MB). Screenshots are private files, opened by staff from the payment row ("Screenshot").
 - Rooms: an online payment smaller than the suggested advance does not confirm the room by itself; staff confirm it.
 
 ## Day-long trips
@@ -73,3 +73,11 @@ Check-in and check-out may be the same date. A room then blocks that one night. 
 
 ## ERP > New booking
 "Package" takes a saved item or any typed text, for every type (tour, resort, houseboat, visa...). Typed items need a rate. Dates are always dd/mm/yyyy (`src/components/DateInput.tsx`).
+
+## Payment check, invoice, check-in and check-out (migration 025)
+- Staff hear about a booking once: when the guest submits the first payment (Telegram, ERP popup, phone push). Reaching the payment page sends nothing. A later payment on the same booking sends one message of its own.
+- After submitting, the guest sees a thank-you page. There is no invoice there, whatever amount was typed.
+- **Check & verify**: staff type the amount that really arrived. Only that amount counts; what the guest typed is kept (`booking_payments.claimed_amount`).
+- Fully paid: the guest's link says the payment was successful and has no payment form. **Show invoice to customer** (accounts, admin, reservations) puts the PDF on that page; possible only with nothing due. With an e-mail address on the booking and a mailbox set in ERP > Notifications, one e-mail is sent, never more.
+- **Check in / Check out** on the booking and on the dashboard ("Bookings given to me"). Allowed for reservations, admins and the staff member the booking (or its check-out) was given to. Check-out finishes the booking and shows the invoice when nothing is due; with money due it follows by itself when the rest is verified.
+- Confirming a booking sends the guest nothing; their link shows "booking confirmed".

@@ -324,6 +324,8 @@ export type StayRequest = {
   /** Seats in a shared room instead of whole rooms. */
   share?: { roomId: number; kind: ShareKind } | null;
   note?: string; locale: string; ip?: string; userAgent?: string;
+  /** Unpaid website booking: staff hear about it once the guest paid. */
+  draft?: boolean;
 };
 
 export function validateStay(checkIn: string, checkOut: string) {
@@ -520,7 +522,7 @@ export async function holdStay(d: StayRequest): Promise<{ id: number; invoice_no
       created = await createBooking({
         item: { ...item, title: `${item.title} · ${roomNames}` }, name: d.name, phone: d.phone, email: d.email,
         check_in: d.checkIn, check_out: d.checkOut, adults: d.adults, children: d.children + Math.max(0, Math.floor(d.infants || 0)), rooms: units,
-        customer_note: d.note, locale: d.locale, ip: d.ip, user_agent: d.userAgent, source: 'website',
+        customer_note: d.note, locale: d.locale, ip: d.ip, user_agent: d.userAgent, source: 'website', draft: d.draft,
         unit_price: perNight, quantity: nights, total, price_confirmed: true,
       });
       await conn.query(`UPDATE bookings SET room_id = ?, infants = ?, extras_json = ?, hold_expires_at = NOW() + INTERVAL ${HOLD_MINUTES} MINUTE WHERE id = ?`,
@@ -565,7 +567,7 @@ async function holdShare(d: StayRequest, share: { roomId: number; kind: ShareKin
       created = await createBooking({
         item: { ...item, title: `${item.title} · ${label}` }, name: d.name, phone: d.phone, email: d.email,
         check_in: d.checkIn, check_out: d.checkOut, adults: d.adults, children: d.children + infants, rooms: 1,
-        customer_note: d.note, locale: d.locale, ip: d.ip, user_agent: d.userAgent, source: 'website',
+        customer_note: d.note, locale: d.locale, ip: d.ip, user_agent: d.userAgent, source: 'website', draft: d.draft,
         unit_price: q.roomsPerNight, quantity: nights, total, price_confirmed: true,
       });
       await conn.query(`UPDATE bookings SET room_id = ?, infants = ?, share_kind = ?, extras_json = ?, hold_expires_at = NOW() + INTERVAL ${HOLD_MINUTES} MINUTE WHERE id = ?`,
@@ -673,12 +675,12 @@ export async function settleStay(bookingId: number, reason: 'paid' | 'confirmed'
   if (reason === 'paid' && Number(b.paid_amount) <= 0) return;
   // The guest chooses how much to pay online. Less than the suggested advance keeps the room held, but a person confirms it.
   if (reason === 'paid' && b.status === 'pending') {
-    const manual = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM booking_payments WHERE booking_id = ? AND status = 'verified' AND channel = 'manual'", [b.id]);
+    const manual = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM booking_payments WHERE booking_id = ? AND status = 'verified' AND channel = 'manual' AND (claimed_amount IS NULL OR claimed_amount <= amount)", [b.id]);
     const { paySettings } = await import('./booking-pay');
     const { getSettings } = await import('../repos/content');
     const target = Math.ceil((Number(b.total) * paySettings((await getSettings()).booking).advancePercent) / 100);
     if (!Number(manual?.n) && Number(b.paid_amount) < target) {
-      await addBookingNote(b.id, null, `Guest paid ${Number(b.paid_amount).toFixed(0)} online, less than the suggested advance (${target}). The room stays held. Check and press Confirm.`);
+      await addBookingNote(b.id, null, `Guest paid ${Number(b.paid_amount).toFixed(0)}, less than the suggested advance (${target}). The room stays held. Check and press Confirm.`);
       return;
     }
   }

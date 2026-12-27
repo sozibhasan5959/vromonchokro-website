@@ -3,6 +3,7 @@ import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
 import { readJson } from '@/lib/server/admin-resource';
 import { PRIORITIES, taskComment } from '@/lib/server/team';
+import { notifyPerson } from '@/lib/server/booking-alerts';
 import { cleanText } from '@/lib/server/sanitize';
 
 /** Create a task. Head team (owner/admin) can give tasks to anyone; others only to themselves. */
@@ -28,6 +29,7 @@ export function POST(req: Request) {
       'INSERT INTO tasks (title, details, assigned_to, created_by, priority, due_date, link_type, link_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [title, b.details ? cleanText(String(b.details), 4000) : null, to, user.id, priority, due, linkType, linkId]);
     await taskComment(res.insertId, user.id, 'Task created', 'assign');
+    await notifyPerson(to, user.id, { kind: 'task', title: 'নতুন টাস্ক', body: `${title} · ${user.name} দিয়েছেন`, url: `/erp/tasks/${res.insertId}` });
     await logActivity(user.id, 'create', 'task', String(res.insertId), { title, assigned_to: to });
     return json({ ok: true, id: res.insertId });
   });

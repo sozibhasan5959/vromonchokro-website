@@ -176,7 +176,7 @@ test.describe.serial('rooms & photos', () => {
     const [pay] = await c2.execute("INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, submitted_by) VALUES (?, 5000, 'bkash', 'manual', 'pending', ?, 'customer')",
       [b.id, `E2E${crypto.randomBytes(5).toString('hex')}`]);
     await c2.end();
-    const v = await admin.fetch(`/api/erp/payments/${(pay as { insertId: number }).insertId}`, { method: 'PATCH', data: { action: 'verify' } });
+    const v = await admin.fetch(`/api/erp/payments/${(pay as { insertId: number }).insertId}`, { method: 'PATCH', data: { action: 'verify', received: 5000 } });
     expect(v.ok(), await v.text()).toBeTruthy();
     const tab = books[SHEET].tabs['Website bookings'];
     expect(tab?.[0]?.slice(0, 5)).toEqual(['Time', 'Invoice', 'Room', 'Check-in', 'Check-out']);

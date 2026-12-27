@@ -63,7 +63,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       {Number(counts[0]?.overdue) && view === 'mine' ? <p className="mb-3 rounded-lg bg-ember-50 px-4 py-2 text-sm font-semibold text-ember-700">{counts[0].overdue} of your tasks are overdue.</p> : null}
       {rows?.length ? (
         <ul className="overflow-hidden rounded-xl border border-ink-100 bg-white" data-testid="task-list">
-          {rows.map((t) => <TaskLine key={t.id} t={t} today={today} showAssignee={view !== 'mine'} />)}
+          {rows.map((t) => <TaskLine key={t.id} t={t} today={today} showAssignee={view !== 'mine'} canUpdate={head || t.assigned_to === me.id || view === 'given'} />)}
         </ul>
       ) : rows ? <Empty>{state === 'open' ? 'No open tasks here.' : 'Nothing here yet.'}</Empty> : null}
     </>

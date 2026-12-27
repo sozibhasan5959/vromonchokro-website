@@ -11,6 +11,9 @@ import { lp } from '@/lib/i18n';
 import { BookingNoteForm, BookingWorkflow, DetailsForm, InternalNote, PaymentActions, PaymentForm, PricingForm, ShareLink, TripPlanForm, DeleteBooking } from '@/components/admin/BookingAdmin';
 import { Badge, Card, btn, fmtDate } from '@/components/admin/ui';
 import { fmtDay, isDayTrip, nights } from '@/components/invoice/Invoice';
+import { BookingDesk, MinPaySelect } from '@/components/admin/BookingDesk';
+import { minPercent, paySettings } from '@/lib/server/booking-pay';
+import { getSettings } from '@/lib/repos/content';
 import { LinkedTasks } from '@/components/admin/LinkedTasks';
 import { SheetBadge, SheetRetry } from '@/components/admin/AvailabilityAdmin';
 import { BookingDocs } from '@/components/admin/BookingDocs';
@@ -42,6 +45,8 @@ export default async function BookingDetail({ params, searchParams }: { params: 
   const [docItems, docs] = await Promise.all([checklistFor(b).catch(() => []), listDocs(id).then((x) => x.filter((d) => d.item_key !== PROOF_KEY)).catch(() => [])]);
   const extraKeys = new Set(parseDocItems(b.doc_items, 'x').map((x) => x.key));
   const tot = invoiceTotals(b, await bookingRoomLines(b, 'en'));
+  const nameOf = (uid: number | null) => (uid ? staff.find((s) => s.id === Number(uid))?.name ?? null : null);
+  const autoMin = await minPercent({ ...b, min_pay_percent: null } as typeof b, paySettings((await getSettings()).booking));
   const canEdit = can.editBookings(me.role);
   const canVerify = can.verifyPayments(me.role);
   const n = nights(b.check_in, b.check_out);
@@ -77,8 +82,12 @@ export default async function BookingDetail({ params, searchParams }: { params: 
           <Link href={`/erp/bookings/${id}/invoice`} className={btn.primary}><FileText className="size-4" />Invoice (print / PDF)</Link>
         </div>
       </div>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="space-y-6">
+      <BookingDesk staff={staff} canEdit={canEdit} canRelease={canEdit || canVerify} canAssign={can.manageBookings(me.role)} total={tot.total} due={tot.due} waiting={payments.filter((p) => p.status === 'pending').length}
+        b={{ id, status: b.status, assigned_to: b.assigned_to ?? null, checkout_staff: b.checkout_staff ?? null, email: b.email ?? null,
+          checked_in_at: b.checked_in_at, in_at: fmtDate(b.checked_in_at, true), in_by: nameOf(b.checked_in_by), checked_out_at: b.checked_out_at, out_at: fmtDate(b.checked_out_at, true), out_by: nameOf(b.checked_out_by),
+          invoice_released_at: b.invoice_released_at, released_at: fmtDate(b.invoice_released_at, true), released_by: nameOf(b.invoice_released_by), invoice_mailed_at: b.invoice_mailed_at }} />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-6">
           <Card title="Guest">
             <p className="text-xl font-semibold">{b.name}</p>
             <div className="mt-1 space-y-0.5 text-sm text-ink-700"><p>{b.phone}</p>{b.email ? <p>{b.email}</p> : null}{b.address ? <p>{b.address}</p> : null}</div>
@@ -105,18 +114,17 @@ export default async function BookingDetail({ params, searchParams }: { params: 
               <div className="rounded-lg bg-ember-50 p-3"><p className="text-xs text-ink-500">Due</p><p className="font-bold tabular-nums text-ember-700" data-testid="erp-due">{tk(tot.due)}</p></div>
             </div>
             {payments.length ? (
-              <div className="mb-5 overflow-x-auto">
-                <table className="w-full min-w-[640px] text-sm">
-                  <thead className="text-left text-xs uppercase text-ink-500"><tr><th className="py-2">Date</th><th>Method / trx</th><th className="text-right">Amount</th><th className="px-2">Status</th><th>Staff</th><th /></tr></thead>
+              <div className="relative mb-5 overflow-x-auto">
+                <table className="w-full min-w-[540px] text-sm">
+                  <thead className="text-left text-xs uppercase text-ink-500"><tr><th className="py-2">Date</th><th>Method / trx</th><th className="text-right">Amount</th><th className="px-3">Status</th><th>Staff</th></tr></thead>
                   <tbody>
                     {payments.map((p) => (
                       <tr key={p.id} className="border-t border-ink-100 align-top">
                         <td className="py-2 pr-2 text-xs">{fmtDate(p.created_at, true)}<div className="text-ink-500">{p.submitted_by}</div></td>
                         <td className="pr-2"><span className="font-semibold capitalize">{p.method}</span>{p.trx_id ? <div className="font-mono text-xs">{p.trx_id}</div> : null}{p.sender ? <div className="text-xs text-ink-500">from {p.sender}</div> : null}{p.proof_doc_id ? <a href={`/api/erp/bookings/${id}/documents/${p.proof_doc_id}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-forest-800 underline" data-testid="proof-link">Screenshot</a> : null}{p.note ? <div className="text-xs text-ink-500">{p.note}</div> : null}</td>
-                        <td className="text-right font-semibold tabular-nums">{tk(p.amount)}</td>
-                        <td className="px-2"><Badge value={p.status} /></td>
+                        <td className="text-right font-semibold tabular-nums">{tk(p.amount)}{p.claimed_amount !== null && Number(p.claimed_amount) !== Number(p.amount) ? <div className="text-xs font-semibold text-ember-700" data-testid="claimed">wrote {tk(p.claimed_amount)}</div> : null}</td>
+                        <td className="px-3 py-2"><Badge value={p.status} /><div className="mt-1.5"><PaymentActions p={p} staff={staff} me={me.id} canVerify={canVerify} /></div></td>
                         <td className="text-xs text-ink-700">{p.recorded_name ? <div>Recorded: {p.recorded_name}</div> : null}{p.confirmed_name ? <div>Confirmed: {p.confirmed_name}</div> : null}</td>
-                        <td className="py-2"><PaymentActions p={p} staff={staff} me={me.id} canVerify={canVerify} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -155,9 +163,9 @@ export default async function BookingDetail({ params, searchParams }: { params: 
               </div>
             </Card>
           ) : null}
-          <Card title="Workflow & staff"><BookingWorkflow id={id} status={b.status} staff={staff} me={me.id} assignedTo={b.assigned_to} receivedBy={b.received_by} confirmedBy={b.confirmed_by} canEdit={canEdit} /></Card>
-          <Card title="Price">{b.promo_code ? <p className="mb-3 rounded-md bg-forest-50 px-3 py-2 text-sm text-forest-900" data-testid="booking-promo">Promo code <b className="font-mono">{b.promo_code}</b>{Number(b.discount) ? ' applied to the discount below.' : ' used. Add the discount when you confirm the price.'}</p> : null}<PricingForm id={id} unit={b.unit_price === null ? null : Number(b.unit_price)} qty={Number(b.quantity || 1)} discount={Number(b.discount || 0)} extras={extras} currency={b.currency} priceConfirmed={!!Number(b.price_confirmed)} canEdit={canEdit} /></Card>
-          <Card title="Customer link"><p className="mb-2 text-xs text-ink-500">The guest sees status, invoice and payment options here. Anyone with the link can see this booking, so send it only to the guest.</p><ShareLink url={link} phone={b.phone} text={`${b.name}, your booking ${b.invoice_no}:`} /></Card>
+          <Card title="Workflow & staff"><BookingWorkflow id={id} status={b.status} staff={staff} me={me.id} receivedBy={b.received_by} confirmedBy={b.confirmed_by} canEdit={canEdit} /></Card>
+          <Card title="Price">{b.promo_code ? <p className="mb-3 rounded-md bg-forest-50 px-3 py-2 text-sm text-forest-900" data-testid="booking-promo">Promo code <b className="font-mono">{b.promo_code}</b>{Number(b.discount) ? ' applied to the discount below.' : ' used. Add the discount when you confirm the price.'}</p> : null}<PricingForm id={id} unit={b.unit_price === null ? null : Number(b.unit_price)} qty={Number(b.quantity || 1)} discount={Number(b.discount || 0)} extras={extras} currency={b.currency} priceConfirmed={!!Number(b.price_confirmed)} canEdit={canEdit} /><MinPaySelect id={id} value={b.min_pay_percent ?? null} auto={autoMin} canEdit={canEdit} /></Card>
+          <Card title="Customer link"><p className="mb-2 text-xs text-ink-500">The guest sees the booking status and payment options here, and the invoice once you show it. Anyone with the link can see this booking, so send it only to the guest.</p><ShareLink url={link} phone={b.phone} text={`${b.name}, your booking ${b.invoice_no}:`} /></Card>
           <Card title="Trip plan for the guest"><TripPlanForm id={id} value={b.trip_plan || ''} /><Link href={`/erp/bookings/${id}/invoice?copies=customer&trip=1`} className="mt-3 inline-block text-sm font-semibold text-forest-800 underline">Preview / download trip PDF</Link></Card>
           <Card title="Office note"><InternalNote id={id} value={b.internal_note || ''} canEdit={canEdit} /></Card>
           <Card title="Technical"><p className="break-all text-xs text-ink-500">IP {b.ip || '–'}<br />{b.user_agent || ''}</p></Card>

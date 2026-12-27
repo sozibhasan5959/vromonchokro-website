@@ -7,6 +7,8 @@ export async function register() {
     await moveOldUploads().catch(() => {});
     // Telegram messages that did not go out (network trouble, a restart) are tried again.
     const { sweepTelegram } = await import('./lib/server/booking-alerts');
-    setInterval(() => { sweepTelegram().catch(() => {}); }, 60_000).unref?.();
+    // Staff who left the office range more than an hour ago are clocked out.
+    const { closeOutside } = await import('./lib/server/attendance');
+    setInterval(() => { closeOutside().catch(() => {}); sweepTelegram().catch(() => {}); }, 60_000).unref?.();
   }
 }

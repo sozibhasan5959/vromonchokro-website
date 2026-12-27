@@ -4,7 +4,7 @@ import type http from 'node:http';
 import { request as pwRequest, type APIRequestContext } from '@playwright/test';
 import type { RowDataPacket } from 'mysql2';
 import { expect, test } from './fixtures';
-import { db, E2E_EMAIL, STATE } from './db';
+import { db, E2E_EMAIL, STATE, proofForm } from './db';
 import { CERT, makeDevice, pushGot, startPush, startTelegram, tg, TG_TOKEN } from './mock-notify';
 
 /**
@@ -41,9 +41,17 @@ test.describe.serial('booking alerts', () => {
     const res = await pub.post('/api/public/booking', { headers: ip(), data: {
       item: 'tour:sreemangal-tour', check_in: '2030-03-12', adults: 2, children: 1, name, phone: '01712345678', locale: 'bn', message: 'E2E note', t: Date.now() - 5000 } });
     expect(res.ok(), await res.text()).toBeTruthy();
-    const [b] = await q<{ id: number; invoice_no: string }>('SELECT id, invoice_no FROM bookings WHERE name = ? ORDER BY id DESC LIMIT 1', [name]);
+    const [b] = await q<{ id: number; invoice_no: string; token: string }>('SELECT id, invoice_no, token FROM bookings WHERE name = ? ORDER BY id DESC LIMIT 1', [name]);
     return b;
   };
+  const payFor = async (token: string, amount: number) => {
+    const form = proofForm({ amount });
+    const res = await pub.post(`/api/public/booking/${token}/payment`, { headers: ip(), multipart: form });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return form.trx_id as string;
+  };
+  /** Staff hear about a booking only when the guest has sent the payment. */
+  const bookPaid = async (name: string) => { const b = await book(name); return { ...b, trx: await payFor(b.token, 500) }; };
   const erp = (data: Record<string, unknown>) => admin.post('/api/erp/notify/telegram', { data });
 
   test.beforeAll(async ({ baseURL }) => {
@@ -87,7 +95,7 @@ test.describe.serial('booking alerts', () => {
     pushServer?.close();
   });
 
-  test('Telegram: set up in the ERP, test message, then every booking is sent', async ({ page }) => {
+  test('Telegram: set up in the ERP, test message, then a booking is sent once the guest has paid', async ({ page }) => {
     await page.goto('/erp/notifications');
     await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
     const box = page.getByTestId('telegram-setup');
@@ -143,6 +151,11 @@ test.describe.serial('booking alerts', () => {
     // A website booking reaches Telegram within seconds, with everything staff need.
     tg.sent.length = 0;
     const b = await book('E2E Alert Rahim');
+    // Reaching the payment page is not news.
+    await page.waitForTimeout(4500);
+    expect(tg.sent.length).toBe(0);
+    expect((await q('SELECT id FROM staff_alerts WHERE booking_id = ?', [b.id])).length).toBe(0);
+    const trx1 = await payFor(b.token, 2000);
     await expect.poll(() => tg.sent.length, { timeout: 15_000 }).toBe(1);
     const msg = tg.sent[0].text;
     expect(msg).toContain('নতুন বুকিং');
@@ -152,6 +165,9 @@ test.describe.serial('booking alerts', () => {
     expect(msg).toContain('12/03/2030');
     expect(msg).toContain('2 জন বড়, 1 শিশু');
     expect(msg).toContain('E2E note');
+    expect(msg).toContain('৳2,000');
+    expect(msg).toContain(trx1);
+    expect(msg).toContain('01711111111');
     const [row] = await q<{ alerted_at: string | null }>('SELECT alerted_at FROM bookings WHERE id = ?', [b.id]);
     expect(row.alerted_at).toBeTruthy();
     // Sent once only, even when asked again.
@@ -161,7 +177,7 @@ test.describe.serial('booking alerts', () => {
     // Telegram was down when a booking came: it is sent again by itself, once.
     tg.down = true;
     tg.sent.length = 0;
-    const late = await book('E2E Alert Retry');
+    const late = await bookPaid('E2E Alert Retry');
     await expect.poll(async () => Number((await q<{ telegram_tries: number }>('SELECT telegram_tries FROM bookings WHERE id = ?', [late.id]))[0].telegram_tries), { timeout: 20_000 }).toBeGreaterThan(0);
     expect(tg.sent.length).toBe(0);
     tg.down = false;
@@ -172,7 +188,7 @@ test.describe.serial('booking alerts', () => {
     // Telegram refuses the formatting: the booking still arrives, as plain text.
     tg.refuseHtml = true;
     tg.sent.length = 0;
-    await book('E2E Alert Plain');
+    await bookPaid('E2E Alert Plain');
     await expect.poll(() => tg.sent.length, { timeout: 15_000 }).toBe(1);
     expect(tg.sent[0].text).toContain('E2E Alert Plain');
     expect(tg.sent[0].text).not.toContain('<b>');
@@ -182,7 +198,7 @@ test.describe.serial('booking alerts', () => {
     const save = await erp({ action: 'save', enabled: true, chat_ids: '555000111, 999', staff_bookings: true });
     expect(save.ok()).toBeTruthy();
     tg.sent.length = 0;
-    await book('E2E Alert Karim');
+    await bookPaid('E2E Alert Karim');
     await expect.poll(() => tg.sent.length, { timeout: 15_000 }).toBe(1);
     await page.reload();
     await expect(page.getByTestId('tg-status')).toContainText('Chat not found');
@@ -226,7 +242,7 @@ test.describe.serial('booking alerts', () => {
     expect((await q('SELECT endpoint FROM push_subscriptions WHERE user_id = ?', [adminId])).length).toBe(1);
 
     pushGot.length = 0;
-    const b = await book('E2E Alert Push');
+    const b = await bookPaid('E2E Alert Push');
     await expect.poll(() => pushGot.filter((x) => x.path.endsWith('/phone1')).length, { timeout: 15_000 }).toBe(1);
     const p = pushGot.find((x) => x.path.endsWith('/phone1'))!.payload!;
     expect(p.title).toContain('নতুন বুকিং');
@@ -234,14 +250,10 @@ test.describe.serial('booking alerts', () => {
     expect(p.url).toBe(`/erp/bookings/${b.id}`);
     expect(p.tag).toBe(`booking-${b.id}`);
 
-    // A guest reporting a bKash payment also notifies (and goes to Telegram).
-    const [bk] = await q<{ token: string; total: string }>('SELECT token, total FROM bookings WHERE id = ?', [b.id]);
-    const [m] = await q<{ code: string }>("SELECT code FROM payment_methods WHERE kind = 'manual' AND is_enabled = 1 AND code <> 'cash' LIMIT 1");
+    // A second payment on the same booking gets its own message (and goes to Telegram).
     pushGot.length = 0;
     tg.sent.length = 0;
-    const trx = `E2E${Date.now()}`;
-    const pay = await pub.post(`/api/public/booking/${bk.token}/payment`, { headers: ip(), data: { method: m.code, amount: 500, trx_id: trx, sender: '01711111111', t: Date.now() - 5000 } });
-    expect(pay.ok(), await pay.text()).toBeTruthy();
+    const trx = await payFor(b.token, 700);
     await expect.poll(() => pushGot.filter((x) => x.payload?.tag?.startsWith('payment-')).length, { timeout: 10_000 }).toBe(1);
     expect(pushGot.find((x) => x.payload?.tag?.startsWith('payment-'))!.payload!.body).toContain(trx);
     await expect.poll(() => tg.sent.filter((x) => x.text.includes('পেমেন্ট জমা হয়েছে')).length, { timeout: 10_000 }).toBe(1);
@@ -259,16 +271,16 @@ test.describe.serial('booking alerts', () => {
       const orig = AudioContext.prototype.createOscillator;
       AudioContext.prototype.createOscillator = function (this: AudioContext) { w.__osc++; return orig.call(this); };
     });
-    const [{ m }] = await q<{ m: number }>('SELECT COALESCE(MAX(id), 0) AS m FROM bookings');
-    await q('UPDATE users SET notify_seen_id = ? WHERE id = ?', [m, adminId]);
+    const [{ m }] = await q<{ m: number }>('SELECT COALESCE(MAX(id), 0) AS m FROM staff_alerts');
+    await q('UPDATE users SET alert_seen_id = ? WHERE id = ?', [m, adminId]);
     // Three bookings come in "overnight" while nobody has the ERP open.
-    for (const n of ['E2E Alert Night 1', 'E2E Alert Night 2', 'E2E Alert Night 3']) await book(n);
+    for (const n of ['E2E Alert Night 1', 'E2E Alert Night 2', 'E2E Alert Night 3']) await bookPaid(n);
     await page.waitForTimeout(3600); // the feed waits until a booking is 2 s old (rooms and payment saved); created_at is rounded to the second
 
     await page.goto('/erp/bookings');
     const pop = page.getByTestId('booking-alert');
     await expect(pop).toBeVisible();
-    await expect(pop).toContainText('আপনি না থাকাকালীন ৩টি নতুন বুকিং এসেছে');
+    await expect(pop).toContainText('আপনি না থাকাকালীন ৩টি নতুন বুকিং');
     await expect(pop.getByTestId('booking-alert-item')).toHaveCount(3);
     await expect(pop.getByTestId('booking-alert-item').first()).toContainText('E2E Alert Night 3');
     // Browsers play sound only after a tap. Either it played already, or one tap plays all three chimes.
@@ -280,8 +292,8 @@ test.describe.serial('booking alerts', () => {
     }
     await expect.poll(() => page.evaluate(() => (window as unknown as { __osc: number }).__osc)).toBe(3 * 3 * 4);
     // Shown = seen: reopening does not chime the same bookings again.
-    const [last] = await q<{ id: number }>("SELECT MAX(id) AS id FROM bookings WHERE name LIKE 'E2E Alert Night%'");
-    await expect.poll(async () => (await q<{ s: number }>('SELECT notify_seen_id AS s FROM users WHERE id = ?', [adminId]))[0].s).toBe(last.id);
+    const [last] = await q<{ id: number }>("SELECT MAX(a.id) AS id FROM staff_alerts a JOIN bookings b ON b.id = a.booking_id WHERE b.name LIKE 'E2E Alert Night%'");
+    await expect.poll(async () => (await q<{ s: number }>('SELECT alert_seen_id AS s FROM users WHERE id = ?', [adminId]))[0].s).toBe(last.id);
     await pop.getByTestId('booking-alert-close').click();
     await expect(pop).toHaveCount(0);
     await page.reload();
@@ -291,7 +303,7 @@ test.describe.serial('booking alerts', () => {
     // While the ERP is open: a new booking chimes and pops up within one check (15 s).
     await page.mouse.click(5, 450);
     const before = await page.evaluate(() => (window as unknown as { __osc: number }).__osc);
-    await book('E2E Alert Live');
+    await bookPaid('E2E Alert Live');
     await expect(page.getByTestId('booking-alert')).toContainText('নতুন বুকিং এসেছে', { timeout: 25_000 });
     await expect(page.getByTestId('booking-alert-item')).toContainText('E2E Alert Live');
     await expect.poll(() => page.evaluate(() => (window as unknown as { __osc: number }).__osc)).toBe(before + 12);
@@ -316,9 +328,9 @@ test.describe.serial('booking alerts', () => {
       const orig = AudioContext.prototype.createOscillator;
       AudioContext.prototype.createOscillator = function (this: AudioContext) { w.__osc++; return orig.call(this); };
     });
-    const m = Number((await q<{ m: number }>('SELECT COALESCE(MAX(id), 0) AS m FROM bookings'))[0].m);
-    await q('UPDATE users SET notify_seen_id = ? WHERE id = ?', [m, adminId]);
-    for (const n of ['E2E Alert Tap 1', 'E2E Alert Tap 2', 'E2E Alert Tap 3', 'E2E Alert Tap 4', 'E2E Alert Tap 5', 'E2E Alert Tap 6']) await book(n);
+    const m = Number((await q<{ m: number }>('SELECT COALESCE(MAX(id), 0) AS m FROM staff_alerts'))[0].m);
+    await q('UPDATE users SET alert_seen_id = ? WHERE id = ?', [m, adminId]);
+    for (const n of ['E2E Alert Tap 1', 'E2E Alert Tap 2', 'E2E Alert Tap 3', 'E2E Alert Tap 4', 'E2E Alert Tap 5', 'E2E Alert Tap 6']) await bookPaid(n);
     await page.waitForTimeout(3600); // the feed waits until a booking is 2 s old (rooms and payment saved); created_at is rounded to the second
     await page.goto('/erp');
     const pop = page.getByTestId('booking-alert');
@@ -327,13 +339,13 @@ test.describe.serial('booking alerts', () => {
     await expect(page).toHaveTitle(/^\(6\) /);
     expect(await page.evaluate(() => (window as unknown as { __osc: number }).__osc)).toBe(0);
     // Not shown with sound yet: still unseen, so it would chime again on the next open.
-    expect((await q<{ s: number }>('SELECT notify_seen_id AS s FROM users WHERE id = ?', [adminId]))[0].s).toBe(m);
+    expect((await q<{ s: number }>('SELECT alert_seen_id AS s FROM users WHERE id = ?', [adminId]))[0].s).toBe(m);
     await page.mouse.click(5, 450);
     // Six bookings, at most five chimes in a row.
     await expect.poll(() => page.evaluate(() => (window as unknown as { __osc: number }).__osc)).toBe(5 * 12);
     await expect(pop.getByTestId('booking-alert-tap')).toHaveCount(0);
     await expect(page).not.toHaveTitle(/^\(/);
-    await expect.poll(async () => (await q<{ s: number }>('SELECT notify_seen_id AS s FROM users WHERE id = ?', [adminId]))[0].s).toBeGreaterThan(m);
+    await expect.poll(async () => (await q<{ s: number }>('SELECT alert_seen_id AS s FROM users WHERE id = ?', [adminId]))[0].s).toBeGreaterThan(m);
   });
 
   test('installable app: manifest, service worker, works offline', async ({ page, context }) => {

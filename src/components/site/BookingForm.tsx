@@ -101,6 +101,7 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
   }, [defaults?.date, defaults?.adults, defaults?.children]);
   const selected = fixed || options.find((o) => o.key === item);
   const isProperty = selected ? ['resort', 'houseboat'].includes(selected.type) : !!showRooms;
+  const isVisa = selected?.type === 'visa';
   const cur = selected?.currency || 'BDT';
   const gross = selected?.price ? selected.price * Math.max(1, adults) : null;
   const estimate = gross ? Math.max(0, gross - (promo?.discount || 0)) : null;
@@ -257,13 +258,13 @@ export function BookingForm({ locale, t, options = [], fixed, methods, payMode =
           </Field>
         ) : null}
         <div className="grid items-end gap-4 sm:grid-cols-2">
-          <Field label={t.bkCheckIn} htmlFor={`${id}-in`} error={err('check_in')}>
+          <Field label={isVisa ? t.travelDate : t.bkCheckIn} htmlFor={`${id}-in`} error={err('check_in')}>
             <DateInput id={`${id}-in`} min={today} value={checkIn} lang={locale} onChange={(v) => { setCheckIn(v); if (checkOut && (dayTrip || v > checkOut)) setCheckOut(dayTrip ? v : ''); }} className={inputCls(err('check_in'))} />
           </Field>
-          <Field label={t.bkCheckOut} htmlFor={`${id}-out`} error={err('check_out')}>
+          {isVisa ? null : <Field label={t.bkCheckOut} htmlFor={`${id}-out`} error={err('check_out')}>
             <DateInput id={`${id}-out`} min={checkIn || today} value={checkOut} lang={locale} onChange={setCheckOut} quick={checkIn ? [{ label: t.dayTripBtn, value: checkIn }] : undefined} className={inputCls(err('check_out'))} aria-invalid={!!err('check_out')} />
-          </Field>
-          {checkIn ? (
+          </Field>}
+          {checkIn && !isVisa ? (
             <button type="button" aria-pressed={dayTrip} onClick={() => setCheckOut(dayTrip ? '' : checkIn)} data-testid="day-trip-toggle"
               className={cn('-mt-1 inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ring-1 transition sm:col-span-2', dayTrip ? 'bg-forest-800 text-white ring-forest-800' : 'bg-forest-50 text-forest-900 ring-forest-100 hover:ring-forest-600')}>
               {dayTrip ? <Check aria-hidden className="size-4" /> : <Sun aria-hidden className="size-4" />}{t.dayTripBtn}

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Loader2, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useAdmin } from './AdminProvider';
+import { AssignPicker } from './BookingDesk';
 import { btn, inputCls } from './ui';
 
 const STATUS_LABEL: Record<string, string> = { new: 'New', contacted: 'Contacted', follow_up: 'Follow-up', confirmed: 'Confirmed', cancelled: 'Cancelled' };
@@ -33,11 +34,8 @@ export function EnquiryControls({ id, status, assignedTo, users }: { id: number;
         </div>
       </div>
       <div>
-        <label htmlFor="assign" className="mb-2 block text-sm font-medium text-ink-700">Assigned to</label>
-        <select id="assign" disabled={busy} value={assignedTo ?? ''} onChange={(e) => patch({ assigned_to: e.target.value || null }, 'Assignment saved')} className={inputCls}>
-          <option value="">Unassigned</option>
-          {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-        </select>
+        <label htmlFor="assign" className="mb-2 block text-sm font-medium text-ink-700">Given to</label>
+        <AssignPicker id="assign" wide path={`/api/erp/enquiries/${id}`} value={assignedTo} users={users} />
       </div>
     </div>
   );
@@ -85,21 +83,4 @@ export function RowButton({ path, method, body, label, confirmText, danger, clas
 export function DeleteIcon() { return <Trash2 className="size-4" />; }
 
 /** Quick "who handles this" picker on the enquiry list. */
-export function AssignSelect({ id, assignedTo, users }: { id: number; assignedTo: number | null; users: { id: number; name: string }[] }) {
-  const { api, toast } = useAdmin();
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  return (
-    <select aria-label="Assign to" disabled={busy} value={assignedTo ?? ''} data-testid="assign-select"
-      onChange={async (e) => {
-        setBusy(true);
-        try { await api(`/api/erp/enquiries/${id}`, { method: 'PATCH', body: { assigned_to: e.target.value || null } }); toast(e.target.value ? 'Assigned' : 'Unassigned'); router.refresh(); }
-        catch (err) { toast((err as Error).message, 'error'); }
-        finally { setBusy(false); }
-      }}
-      className={cn(inputCls, 'w-40 py-1 text-sm', !assignedTo && 'border-amber-300 bg-amber-50')}>
-      <option value="">Not assigned</option>
-      {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-    </select>
-  );
-}
+export const AssignSelect = ({ id, assignedTo, users }: { id: number; assignedTo: number | null; users: { id: number; name: string }[] }) => <AssignPicker path={`/api/erp/enquiries/${id}`} value={assignedTo} users={users} />;

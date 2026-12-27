@@ -70,7 +70,7 @@ export function DeviceNotifications({ devices }: { devices: number }) {
             <span className={cn('grid size-10 shrink-0 place-items-center rounded-full', state === 'on' ? 'bg-forest-100 text-forest-800' : 'bg-sand-200 text-ink-700')}><BellRing className="size-5" /></span>
             <div className="text-sm">
               {state === 'loading' && <p className="text-ink-500">Checking…</p>}
-              {state === 'on' && <><p className="font-semibold text-forest-900">On: this device gets a notification for every new booking, even when the ERP is closed.</p><p className="mt-1 text-ink-500">The notification uses this phone&apos;s own notification sound.</p></>}
+              {state === 'on' && <><p className="font-semibold text-forest-900">On: this device gets a notification for every paid booking and for work given to you, even when the ERP is closed.</p><p className="mt-1 text-ink-500">The notification uses this phone&apos;s own notification sound.</p></>}
               {state === 'off' && <><p className="font-semibold text-ink-900">Off on this device.</p><p className="mt-1 text-ink-500">Turn on to get new bookings on this phone or computer even when the ERP is closed. The browser will ask you to allow it.</p></>}
               {state === 'denied' && <><p className="font-semibold text-ember-700">Blocked in this browser.</p><p className="mt-1 text-ink-500">Open the site settings (the lock icon next to the address, or phone Settings › Notifications), allow notifications for this site, then reload.</p></>}
               {state === 'ios-install' && <><p className="font-semibold text-ink-900">iPhone: add the ERP to your Home Screen first.</p><p className="mt-1 text-ink-500">Apple allows notifications only for apps opened from the Home Screen (iOS 16.4 or newer). Follow the steps on the right, open the app from the Home Screen, then come back to this page.</p></>}
@@ -198,7 +198,7 @@ export function TelegramSetup({ initial }: { initial: TgState }) {
   return (
     <Card title="Telegram booking messages">
       <div data-testid="telegram-setup" className="space-y-6">
-        <p className="text-sm text-ink-500">Every new booking (website, AI chat, enquiry and staff entries) is sent to your Telegram at once: guest, phone, dates, rooms, amount and TrxID, with a button to open it in the ERP.</p>
+        <p className="text-sm text-ink-500">One Telegram message per booking, sent when the guest has submitted the payment (bookings staff enter are sent at once): guest, phone, dates, rooms, amount and TrxID, with a button to open it in the ERP.</p>
         {(() => {
           const norm = (v: string | null) => (v || '').split(/[\s,;]+/).filter(Boolean).join(',');
           const live = s.has_token && !!s.telegram_enabled && !!norm(s.telegram_chat_ids) && norm(s.telegram_chat_ids) !== s.bot_id;
@@ -274,6 +274,42 @@ export function TelegramSetup({ initial }: { initial: TgState }) {
           </div>
         )}
       </div>
+    </Card>
+  );
+}
+
+type MailState = { on: boolean; host: string; port: string; user: string; from_name: string };
+
+/** Admins: the mailbox the invoice link is sent from. One e-mail per booking, when the invoice is shown to the guest. */
+export function MailSetup({ initial }: { initial: MailState }) {
+  const { api, toast } = useAdmin();
+  const [s, setS] = useState(initial);
+  const [pass, setPass] = useState('');
+  const [busy, setBusy] = useState('');
+  const act = async (action: string, body: Record<string, unknown>, msg: string) => {
+    setBusy(action);
+    try { const r = await api('/api/erp/notify/email', { body: { action, ...body } }); if (r.host) setS(r); setPass(''); toast(r.to ? `${msg} ${r.to}` : msg); } catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(''); }
+  };
+  const f = (k: 'host' | 'port' | 'user' | 'from_name', label: string, ph: string) => (
+    <label className="text-sm font-medium text-ink-700">{label}<input value={s[k]} onChange={(e) => setS({ ...s, [k]: e.target.value })} placeholder={ph} autoComplete="off" className={cn(inputCls, 'mt-1')} name={`mail-${k}`} /></label>
+  );
+  return (
+    <Card title="E-mail to the customer (optional)">
+      <form data-testid="mail-setup" className="space-y-4" onSubmit={(e) => { e.preventDefault(); void act('save', { ...s, pass }, 'Mailbox checked and saved'); }}>
+        <p className="text-sm text-ink-700">{s.on ? <b className="text-forest-800">On. </b> : <b>Off. </b>}When you press &ldquo;Show invoice to customer&rdquo;, guests who gave an e-mail address get one message with the link to their invoice. Nothing else is ever e-mailed.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {f('user', 'E-mail address', 'info@vromonchokro.com')}
+          <label className="text-sm font-medium text-ink-700">Mailbox password<input type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" placeholder={s.on ? 'Saved. Type only to change it' : ''} className={cn(inputCls, 'mt-1')} name="mail-pass" /></label>
+          {f('host', 'Mail server (SMTP)', 'smtp.hostinger.com')}
+          {f('port', 'Port', '465')}
+          {f('from_name', 'Sender name', 'VromonChokro')}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button className={btn.primary} disabled={!!busy}>{busy === 'save' ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}Check and save</button>
+          {s.on ? <button type="button" className={btn.secondary} disabled={!!busy} onClick={() => act('test', {}, 'Test sent to')}><Send className="size-4" />Send a test to this mailbox</button> : null}
+          {s.on ? <button type="button" className={btn.secondary} disabled={!!busy} onClick={() => { if (confirm('Turn e-mail off and forget the password?')) void act('remove', {}, 'E-mail is off'); }}><Trash2 className="size-4" />Turn off</button> : null}
+        </div>
+      </form>
     </Card>
   );
 }

@@ -3,6 +3,7 @@ import { DateInput } from '@/components/DateInput';
 import Link from 'next/link';
 import { Download, Eye, Pencil, Plus, Printer } from 'lucide-react';
 import { DeleteBooking } from '@/components/admin/BookingAdmin';
+import { AssignPicker } from '@/components/admin/BookingDesk';
 import { query } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
 import { BOOKING_STATUSES, PAYMENT_STATUSES, listBookings, staffList } from '@/lib/server/bookings';
@@ -61,18 +62,18 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         {sp.stage ? <input type="hidden" name="stage" value={sp.stage} /> : null}
         <input name="q" defaultValue={sp.q} placeholder="Invoice no., name, phone, trx ID…" aria-label="Search bookings" className={`${inputCls} max-w-xs`} />
         <select name="pay" defaultValue={sp.pay || ''} aria-label="Payment" className={`${inputCls} w-auto`}><option value="">Any payment</option>{PAYMENT_STATUSES.map((p) => <option key={p} value={p}>{p}</option>)}</select>
-        <select name="staff" defaultValue={sp.staff || ''} aria-label="Staff" className={`${inputCls} w-auto`}><option value="">Any staff</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        <select name="staff" defaultValue={sp.staff || ''} aria-label="Staff" className={`${inputCls} w-auto`}><option value="">Any staff</option><option value="none">Not assigned yet</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         <label className="text-xs text-ink-500">From<span className="block w-40"><DateInput name="from" defaultValue={sp.from} className={inputCls} /></span></label>
         <label className="text-xs text-ink-500">To<span className="block w-40"><DateInput name="to" defaultValue={sp.to} className={inputCls} /></span></label>
-        <label className="flex items-center gap-2 px-2 py-2 text-sm"><input type="checkbox" name="mine" value="1" defaultChecked={!!sp.mine} className="accent-forest-700" />Mine</label>
+        <label className="flex items-center gap-2 px-2 py-2 text-sm"><input type="checkbox" name="mine" value="1" defaultChecked={!!sp.mine} className="accent-forest-700" />Assigned to me</label>
         <button className={btn.secondary}>Filter</button>
         <Link href="/erp/bookings" className={btn.ghost}>Clear</Link>
       </form>
       {data.rows.length ? (
-        <div className="overflow-x-auto rounded-xl border border-ink-100 bg-white">
+        <div className="relative overflow-x-auto rounded-xl border border-ink-100 bg-white">
           <table className="w-full min-w-[900px] text-sm">
             <thead className="border-b border-ink-100 bg-sand-100/60 text-left text-xs font-semibold uppercase tracking-wide text-ink-500">
-              <tr><th className="px-4 py-3">Invoice</th><th className="px-3 py-3">Guest</th><th className="px-3 py-3">Booking</th><th className="px-3 py-3">Dates</th><th className="px-3 py-3 text-right">Total / due</th><th className="px-3 py-3">Staff</th><th className="px-4 py-3">Status</th><th className="px-3 py-3"><span className="sr-only">Actions</span></th></tr>
+              <tr><th className="px-4 py-3">Invoice</th><th className="px-3 py-3">Guest</th><th className="px-3 py-3">Booking</th><th className="px-3 py-3">Dates</th><th className="px-3 py-3 text-right">Total / due</th><th className="px-3 py-3">Assigned to</th><th className="px-4 py-3">Status</th><th className="px-3 py-3"><span className="sr-only">Actions</span></th></tr>
             </thead>
             <tbody>
               {data.rows.map((b) => (
@@ -82,8 +83,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                   <td className="max-w-[240px] px-3 py-3"><span className="line-clamp-2">{b.item_title || b.destination}</span><div className="text-xs capitalize text-ink-500">{b.item_type} · {b.adults}+{b.children}</div></td>
                   <td className="whitespace-nowrap px-3 py-3">{b.check_in ? dmy(b.check_in) : '–'}{b.check_out ? <div className="text-xs text-ink-500">{b.check_out === b.check_in ? 'Day trip' : `→ ${dmy(b.check_out)}`}</div> : null}</td>
                   <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{Number(b.total) ? tk(b.total) : '–'}<div className="text-xs text-ember-700">{Number(b.total) - Number(b.paid_amount) > 0 ? `due ${tk(Number(b.total) - Number(b.paid_amount))}` : ''}</div></td>
-                  <td className="px-3 py-3 text-xs text-ink-700">{b.assignee || b.receiver || (b.source === 'ai_assistant' ? <span className="rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-800">AI assistant</span> : '–')}</td>
-                  <td className="px-4 py-3"><div className="flex flex-wrap gap-1">{Number(b.awaiting_payment) ? <Badge value="not paid yet" /> : <Badge value={b.status} />}<PayStatusButton bookingId={Number(b.id)} invoiceNo={b.invoice_no} status={b.payment_status} total={Number(b.total)} paid={Number(b.paid_amount)} payments={paysOf(Number(b.id))} />{Number(b.pending_payments) ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{b.pending_payments} to verify</span> : null}{b.sheet_status === 'conflict' ? <span className="rounded-full bg-ember-600 px-2 py-0.5 text-xs font-semibold text-white">Room conflict</span> : b.sheet_status === 'failed' ? <span className="rounded-full bg-ember-50 px-2 py-0.5 text-xs font-semibold text-ember-700">Sheet write failed</span> : null}</div></td>
+                  <td className="px-3 py-3 text-xs text-ink-700"><AssignPicker path={`/api/erp/bookings/${b.id}`} value={b.assigned_to ?? null} users={staff} label={`Assign ${b.invoice_no} to`} />{b.receiver ? <div className="mt-1 text-ink-500">Received by {b.receiver}</div> : (b.source === 'ai_assistant' ? <span className="rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-800">AI assistant</span> : null)}</td>
+                  <td className="px-4 py-3"><div className="flex flex-wrap gap-1">{Number(b.awaiting_payment) ? <Badge value="not paid yet" /> : <Badge value={b.status} />}{b.checked_in_at && !b.checked_out_at ? <Badge value="checked in" /> : null}<PayStatusButton bookingId={Number(b.id)} invoiceNo={b.invoice_no} status={b.payment_status} total={Number(b.total)} paid={Number(b.paid_amount)} payments={paysOf(Number(b.id))} />{Number(b.pending_payments) ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{b.pending_payments} to verify</span> : null}{b.sheet_status === 'conflict' ? <span className="rounded-full bg-ember-600 px-2 py-0.5 text-xs font-semibold text-white">Room conflict</span> : b.sheet_status === 'failed' ? <span className="rounded-full bg-ember-50 px-2 py-0.5 text-xs font-semibold text-ember-700">Sheet write failed</span> : null}</div></td>
                   <td className="whitespace-nowrap px-3 py-3"><div className="flex gap-1">
                     <Link href={`/erp/bookings/${b.id}`} className={btn.ghost} title="View" aria-label={`View ${b.invoice_no}`}><Eye className="size-4" /></Link>
                     {can.editBookings(me.role) ? <Link href={`/erp/bookings/${b.id}?edit=1#edit`} className={btn.ghost} title="Edit" aria-label={`Edit ${b.invoice_no}`} data-testid={`edit-booking-${b.id}`}><Pencil className="size-4" /></Link> : null}

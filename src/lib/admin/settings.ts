@@ -102,6 +102,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
     fields: [
       { key: 'payment_at_booking', label: 'Payment step in the booking form', type: 'select', half: true, options: [{ v: 'optional', l: 'On: guest pays first, then gets the confirmation page' }, { v: 'off', l: 'Off: no payment step, pay after confirmation' }], help: 'Needs at least one manual method (bKash, Nagad, Rocket or bank) turned on in Payment methods.' },
       { key: 'advance_percent', label: 'Suggested advance (% of total)', type: 'pattern', pattern: '^(100|[1-9]?[0-9])$', half: true, help: 'Only a quick button on the payment page, e.g. 30. Guests type any amount they like.' },
+      { key: 'foreign_min_percent', label: 'Foreign packages: smallest first payment (%)', type: 'pattern', pattern: '^(100|[1-9]?[0-9])$', half: true, help: 'Used for every international tour and event. Empty = 50. A package or a single booking can have its own rule. Tickets are always paid in full.' },
       { key: 'online_pay_before_confirm', label: 'Allow online payment before staff confirm the booking (only when the price is already confirmed)', type: 'checkbox' },
     ],
   },

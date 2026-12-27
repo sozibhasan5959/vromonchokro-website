@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import type { RowDataPacket } from 'mysql2/promise';
 import { expect, test } from './fixtures';
-import { STATE, db } from './db';
+import { STATE, db, fillProof } from './db';
 
 const CODE = 'E2E-SAVE10';
 const YT = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';
@@ -50,7 +50,7 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
     if (/\/pay$/.test(page.url())) {
       await expect(page.getByTestId('pay-total')).toContainText('15,498');
       await page.locator('#pay-amount').fill('3000');
-      await page.locator('#pay-trx').fill(`E2EPROMO${Date.now().toString(36).toUpperCase()}`);
+      await fillProof(page);
       await page.waitForTimeout(2600);
       await page.getByTestId('pay-submit').click();
       await page.waitForURL(/\/booking\/[a-f0-9]{32}\?new=1$/);

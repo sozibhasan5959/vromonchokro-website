@@ -2,10 +2,11 @@ import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
 import { readJson } from '@/lib/server/admin-resource';
 import { clientIp } from '@/lib/server/request';
-import { checkIn, checkOut, clearDay, setDay, type AttStatus } from '@/lib/server/attendance';
+import { checkIn, checkOut, clearDay, coordsFrom, officePlace, ping, readPos, setDay, setOfficePlace, type AttStatus } from '@/lib/server/attendance';
 
 /**
- * POST { action: 'in' | 'out' }: any signed-in staff member, for themselves only.
+ * POST { action: 'in' | 'out' | 'ping', pos: { lat, lng, accuracy } }: any signed-in staff member, for themselves only.
+ * POST { action: 'office', place, radius }: admins set where the office is.
  * POST { action: 'set' | 'clear', user_id, day, ... }: admins correct the record (leave, absent, times).
  */
 export function POST(req: Request) {
@@ -14,11 +15,23 @@ export function POST(req: Request) {
     const b = await readJson(req);
     switch (b.action) {
       case 'in': {
-        const row = await checkIn(user.id, await clientIp());
+        const row = await checkIn(user.id, await clientIp(), readPos(b.pos));
         await logActivity(user.id, 'check_in', 'attendance', String(row?.id));
         return json({ ok: true, row });
       }
-      case 'out': return json({ ok: true, row: await checkOut(user.id) });
+      case 'out': return json({ ok: true, row: await checkOut(user.id, readPos(b.pos)) });
+      case 'ping': return json({ ok: true, ...(await ping(user.id, readPos(b.pos))) });
+      case 'office': {
+        if (!can.assignTasks(user.role)) throw new HttpError(403, 'Only admins can set the office location');
+        if (b.remove) { await setOfficePlace(null); await logActivity(user.id, 'delete', 'office_location'); return json({ ok: true, office: null }); }
+        const radius = Number(b.radius);
+        if (!Number.isInteger(radius) || radius < 30 || radius > 5000) throw new HttpError(422, 'Range: 30 to 5000 metres');
+        const c = await coordsFrom(String(b.place || '').slice(0, 2000));
+        if (!c || Math.abs(c.lat) > 90 || Math.abs(c.lng) > 180) throw new HttpError(422, 'No location found in that. In Google Maps press and hold on the office, copy the numbers (like 23.7298, 90.4126) and paste them here.');
+        await setOfficePlace({ ...c, radius });
+        await logActivity(user.id, 'update', 'office_location', undefined, { ...c, radius });
+        return json({ ok: true, office: await officePlace() });
+      }
       case 'set':
       case 'clear': {
         if (!can.assignTasks(user.role)) throw new HttpError(403, 'Only admins can change attendance');

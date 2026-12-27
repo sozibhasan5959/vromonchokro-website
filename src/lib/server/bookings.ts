@@ -6,16 +6,16 @@ import { HttpError } from './api';
 
 export const BOOKING_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled'] as const;
 export const PAYMENT_STATUSES = ['unpaid', 'partial', 'paid', 'refunded'] as const;
-export const ITEM_TYPES = ['tour', 'event', 'resort', 'houseboat', 'visa', 'custom'] as const;
+export const ITEM_TYPES = ['tour', 'event', 'resort', 'houseboat', 'visa', 'ticket', 'custom'] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 export type Booking = Record<string, any>;
 
 export type Bookable = {
-  key: string; type: Exclude<ItemType, 'custom'>; id: number; slug: string; title: string; title_bn: string; title_en: string;
+  key: string; type: Exclude<ItemType, 'custom' | 'ticket'>; id: number; slug: string; title: string; title_bn: string; title_en: string;
   price: number | null; currency: string; location: string | null; duration: string | null;
 };
 
-const SOURCES: Record<Exclude<ItemType, 'custom'>, string> = {
+const SOURCES: Record<Exclude<ItemType, 'custom' | 'ticket'>, string> = {
   tour: `SELECT id, slug, title_bn, title_en, price_from AS price, currency, location_bn, location_en, duration_bn, duration_en, sort_order
            FROM tours WHERE status = 'published' OR (status = 'scheduled' AND publish_at <= NOW())`,
   event: `SELECT id, slug, title_bn, title_en, price_from AS price, currency, location_bn, location_en, duration_bn, duration_en, 0 AS sort_order
@@ -28,7 +28,7 @@ const SOURCES: Record<Exclude<ItemType, 'custom'>, string> = {
            FROM visas WHERE status = 'published'`,
 };
 
-function toBookable(type: Exclude<ItemType, 'custom'>, r: Record<string, any>, locale: string): Bookable {
+function toBookable(type: Exclude<ItemType, 'custom' | 'ticket'>, r: Record<string, any>, locale: string): Bookable {
   const en = locale === 'en';
   return {
     key: `${type}:${r.slug}`, type, id: r.id, slug: r.slug, title_bn: r.title_bn, title_en: r.title_en || r.title_bn,
@@ -53,15 +53,15 @@ export async function listBookables(locale: string, opts: { visa?: boolean } = {
 export async function resolveBookable(key: string | undefined, locale: string): Promise<Bookable | null> {
   const m = /^(tour|event|resort|houseboat|visa):([\wঀ-৿-]{1,160})$/.exec(key || '');
   if (!m) return null;
-  const type = m[1] as Exclude<ItemType, 'custom'>;
+  const type = m[1] as Exclude<ItemType, 'custom' | 'ticket'>;
   const row = await queryOne<Record<string, any>>(`SELECT * FROM (${SOURCES[type]}) x WHERE slug = ? LIMIT 1`, [m[2]]);
   return row ? toBookable(type, row, locale) : null;
 }
 
 /** Item details for invoices (location, duration), looked up live so edits in the ERP show up. */
 export async function bookingItem(b: Booking, locale: string): Promise<Bookable | null> {
-  if (!b.item_type || !b.item_slug || b.item_type === 'custom') return null;
-  const t = b.item_type as Exclude<ItemType, 'custom'>;
+  if (!b.item_type || !b.item_slug || b.item_type === 'custom' || b.item_type === 'ticket') return null;
+  const t = b.item_type as Exclude<ItemType, 'custom' | 'ticket'>;
   if (!SOURCES[t]) return null;
   const tables: Record<string, string> = { tour: 'tours', event: 'events', resort: 'properties', houseboat: 'properties', visa: 'visas' };
   const cols: Record<string, string> = {
@@ -94,6 +94,8 @@ export type NewBooking = {
   ip?: string; user_agent?: string; created_by?: number | null; received_by?: number | null; enquiry_id?: number | null;
   unit_price?: number | null; quantity?: number; discount?: number; total?: number; price_confirmed?: boolean;
   promo_code?: string | null;
+  /** The guest still has to pay: staff do not hear about it until then. */
+  draft?: boolean; min_pay_percent?: number | null;
 };
 
 /** Create a booking with a sequential invoice number and an unguessable customer token. */
@@ -105,24 +107,26 @@ export async function createBooking(d: NewBooking): Promise<{ id: number; invoic
   const res = await execute(
     `INSERT INTO bookings (token, item_type, item_id, item_title, item_slug, destination, name, phone, email, address, check_in, check_out,
        adults, children, rooms, unit_price, quantity, discount, total, currency, price_confirmed, preferred_payment, customer_note, source, locale,
-       enquiry_id, received_by, created_by, ip, user_agent)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       enquiry_id, received_by, created_by, ip, user_agent, awaiting_payment, submitted_at, min_pay_percent)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, IF(? = 1, NULL, NOW()), ?)`,
     [token, d.item?.type ?? d.item_type ?? 'custom', d.item?.id ?? null, d.item?.title ?? (d.item_title ? cleanText(d.item_title, 200) : null), d.item?.slug ?? null,
       d.destination ? cleanText(d.destination, 160) : d.item?.location ?? null,
       cleanText(d.name, 120), d.phone, d.email || null, d.address ? cleanText(d.address, 255) : null,
       d.check_in || null, d.check_out || null, d.adults, d.children, d.rooms ?? null, unit, qty, d.discount || 0, total,
       d.item?.currency || 'BDT', d.price_confirmed ? 1 : 0, d.preferred_payment || null,
       d.customer_note ? cleanText(d.customer_note, 3000) : null, d.source || 'website', d.locale,
-      d.enquiry_id ?? null, d.received_by ?? null, d.created_by ?? null, d.ip ?? null, d.user_agent?.slice(0, 255) ?? null],
+      d.enquiry_id ?? null, d.received_by ?? null, d.created_by ?? null, d.ip ?? null, d.user_agent?.slice(0, 255) ?? null, d.draft ? 1 : 0, d.draft ? 1 : 0, d.min_pay_percent ?? null],
   );
   const id = res.insertId;
   const invoice_no = formatInvoiceNo(id);
   await execute('UPDATE bookings SET invoice_no = ? WHERE id = ?', [invoice_no, id]);
   // Column added by migration 006; only touched when a promo code was used.
   if (d.promo_code) await execute('UPDATE bookings SET promo_code = ? WHERE id = ?', [d.promo_code, id]);
-  // Telegram + phone notifications a moment later, once rooms and payment are saved.
-  const { queueBookingAlert } = await import('./booking-alerts');
-  queueBookingAlert(id);
+  // Telegram + phone notifications a moment later, once rooms and payment are saved. Unpaid forms stay silent.
+  if (!d.draft) {
+    const { queueBookingAlert } = await import('./booking-alerts');
+    queueBookingAlert(id);
+  }
   return { id, invoice_no, token };
 }
 
@@ -136,7 +140,16 @@ export async function recalcBooking(id: number) {
   const paid = Number(row.paid || 0) - Number(row.refunded || 0);
   const total = Number(row.total || 0);
   const status = paid <= 0 ? (Number(row.refunded) > 0 ? 'refunded' : 'unpaid') : total > 0 && paid >= total ? 'paid' : 'partial';
-  await execute(`UPDATE bookings SET paid_amount = ?, payment_status = ?${paid > 0 ? ', awaiting_payment = 0' : ''} WHERE id = ?`, [Math.max(0, paid), status, id]);
+  await execute(`UPDATE bookings SET paid_amount = ?, payment_status = ? WHERE id = ?`, [Math.max(0, paid), status, id]);
+  if (paid > 0) {
+    const { submitBooking } = await import('./booking-pay');
+    await submitBooking(id);
+  }
+  // The guest already left and the last money just came in: the invoice is theirs now.
+  if (status === 'paid') {
+    const b = await getBooking(id);
+    if (b?.checked_out_at && !b.invoice_released_at) await (await import('./booking-stay')).releaseInvoice(id, null).catch((e) => console.error('release invoice', (e as Error).message));
+  }
   // Room bookings: once money is in, confirm and write the booking into the partner's sheet (runs once).
   if (paid > 0) {
     const { settleStay } = await import('./availability');
@@ -233,7 +246,8 @@ export function bookingWhere(f: BookingFilter) {
     where.push('(b.invoice_no LIKE ? OR b.name LIKE ? OR b.phone LIKE ? OR b.email LIKE ? OR b.item_title LIKE ? OR b.id IN (SELECT booking_id FROM booking_payments WHERE trx_id LIKE ?))');
     for (let i = 0; i < 6; i++) params.push(`%${q}%`);
   }
-  if (/^\d+$/.test(f.staff || '')) { where.push('(b.assigned_to = ? OR b.received_by = ? OR b.confirmed_by = ?)'); params.push(Number(f.staff), Number(f.staff), Number(f.staff)); }
+  if (f.staff === 'none') where.push("b.assigned_to IS NULL AND b.status IN ('pending','confirmed')");
+  if (/^\d+$/.test(f.staff || '')) { where.push('(b.assigned_to = ? OR b.checkout_staff = ? OR b.received_by = ? OR b.confirmed_by = ?)'); params.push(Number(f.staff), Number(f.staff), Number(f.staff), Number(f.staff)); }
   if (f.from && /^\d{4}-\d{2}-\d{2}$/.test(f.from)) { where.push('b.created_at >= ?'); params.push(`${f.from} 00:00:00`); }
   if (f.to && /^\d{4}-\d{2}-\d{2}$/.test(f.to)) { where.push('b.created_at <= ?'); params.push(`${f.to} 23:59:59`); }
   return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
@@ -247,7 +261,7 @@ export async function listBookings(f: BookingFilter, page: number) {
     `SELECT b.*, a.name AS assignee, r.name AS receiver,
             (SELECT COUNT(*) FROM booking_payments p WHERE p.booking_id = b.id AND p.status = 'pending') AS pending_payments
        FROM bookings b LEFT JOIN users a ON a.id = b.assigned_to LEFT JOIN users r ON r.id = b.received_by
-       ${w.sql} ORDER BY b.id DESC LIMIT 30 OFFSET ${(Math.max(1, page) - 1) * 30}`, w.params);
+       ${w.sql} ORDER BY COALESCE(b.submitted_at, b.created_at) DESC, b.id DESC LIMIT 30 OFFSET ${(Math.max(1, page) - 1) * 30}`, w.params);
   return { rows, total: Number(n), page, pages: Math.max(1, Math.ceil(Number(n) / 30)) };
 }
 

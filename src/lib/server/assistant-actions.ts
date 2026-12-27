@@ -3,9 +3,9 @@ import { execute, query, queryOne } from '../db';
 import { lp, type Locale } from '../i18n';
 import { getSettings } from '../repos/content';
 import { cleanText } from './sanitize';
-import { addBookingNote, createBooking, resolveBookable, type Bookable } from './bookings';
-import { paySettings, startsAsDraft } from './booking-pay';
-import { paymentAccounts, today, type AssistantSettings, type ChatState } from './assistant';
+import { addBookingNote, createBooking, getBooking, resolveBookable, type Bookable } from './bookings';
+import { minPercent, paySettings, startsAsDraft } from './booking-pay';
+import { today, type AssistantSettings, type ChatState } from './assistant';
 
 /**
  * The model asks for an action with a command line such as [[BOOKING {...}]]. Only the server acts on it, after
@@ -126,66 +126,46 @@ export async function runAction(a: Action, c: Ctx): Promise<ActionResult | null>
     if (blocked) return { action: 'blocked', note: en ? 'Sorry, I cannot take this booking here. Please call our hotline.' : 'দুঃখিত, এখানে এই বুকিংটি নেওয়া যাচ্ছে না। অনুগ্রহ করে হটলাইনে কল করুন।' };
 
     const note = cleanText(String(a.data.note || ''), 1000);
+    const ps = paySettings((await getSettings()).booking);
+    // Same rule as the website form: staff hear about it once the guest has paid on the payment page.
+    const draft = await startsAsDraft(ps);
     const bk = await createBooking({
-      item, name, phone: phone!, check_in: date || undefined, check_out: end || undefined, adults, children, rooms: null,
+      draft, item, name, phone: phone!, check_in: date || undefined, check_out: end || undefined, adults, children, rooms: null,
       customer_note: `Booked through the website AI chat (#${c.chat.id}).${note ? ` Guest wishes: ${note}` : ''}`,
       locale: c.locale, ip: c.ip, user_agent: c.ua, source: 'ai_assistant',
     } as Parameters<typeof createBooking>[0]);
     const row = await queryOne<{ total: string; token: string }>('SELECT total, token FROM bookings WHERE id = ?', [bk.id]);
     const total = Number(row?.total || 0);
-    const ps = paySettings((await getSettings()).booking);
-    if (total > 0 && await startsAsDraft(ps)) await execute('UPDATE bookings SET awaiting_payment = 1 WHERE id = ?', [bk.id]);
     await execute('UPDATE ai_chats SET booking_id = ?, guest_name = ?, guest_phone = ? WHERE id = ?', [bk.id, name, phone, c.chat.id]);
     await addBookingNote(bk.id, null, `Created by the AI assistant from website chat #${c.chat.id}. Check the details with the guest before confirming.`);
 
-    const advance = total ? Math.ceil((total * ps.advancePercent) / 100) : 0;
-    const accounts = await paymentAccounts(c.locale);
-    const link = lp(c.locale, `/booking/${row?.token}`);
-    const pay = accounts.map((x) => `- ${x.title}: ${x.details}`).join('\n');
+    const min = total ? Math.ceil((total * (await minPercent((await getBooking(bk.id))!, ps))) / 100) : 0;
+    const link = lp(c.locale, `/booking/${row?.token}${draft ? '/pay' : ''}`);
     const money = total
-      ? (en ? `Estimated total ${tk(total)} (starting price; staff confirm the final price). Suggested advance: ${tk(advance)} (you can send any amount that suits you).` : `আনুমানিক মোট ${tk(total)} (শুরুর দাম; চূড়ান্ত দাম স্টাফ জানাবেন)। প্রস্তাবিত অগ্রিম: ${tk(advance)} (সুবিধামতো যেকোনো পরিমাণ দিতে পারেন)।`)
-      : (en ? 'Our team will tell you the price by phone.' : 'দাম আমাদের টিম ফোনে জানিয়ে দেবে।');
+      ? (en ? `Estimated total ${tk(total)} (starting price; staff confirm the final price).${min >= total ? ' This booking is paid in full.' : min ? ` At least ${tk(min)} is paid now to book.` : ` Suggested advance: ${tk(Math.ceil((total * ps.advancePercent) / 100))} (any amount that suits you is fine).`}`
+        : `আনুমানিক মোট ${tk(total)} (শুরুর দাম; চূড়ান্ত দাম স্টাফ জানাবেন)।${min >= total ? ' এই বুকিংয়ে পুরো টাকা একসাথে দিতে হয়।' : min ? ` বুকিং করতে এখন কমপক্ষে ${tk(min)} দিতে হবে।` : ` প্রস্তাবিত অগ্রিম: ${tk(Math.ceil((total * ps.advancePercent) / 100))} (সুবিধামতো যেকোনো পরিমাণ দিতে পারেন)।`}`)
+      : (en ? 'Our team will tell you the final price by phone.' : 'চূড়ান্ত দাম আমাদের টিম ফোনে জানিয়ে দেবে।');
     return {
       action: 'booking',
-      note: en
-        ? `Booking request created: ${bk.invoice_no} for ${item!.title}.\n${money}${accounts.length && total ? `\nSend the advance (Send Money) to:\n${pay}\nThen write here the method, the transaction ID (TrxID), the amount and the number you paid from.` : ''}\nYour booking page: ${link}\nOur team checks the payment and confirms by phone.`
-        : `বুকিং রিকোয়েস্ট তৈরি হয়েছে: ${bk.invoice_no}, ${item!.title}।\n${money}${accounts.length && total ? `\nঅগ্রিম পাঠান (Send Money):\n${pay}\nপাঠানোর পর এখানে লিখুন: কোন মাধ্যমে, ট্রানজ্যাকশন আইডি (TrxID), টাকার পরিমাণ এবং যে নম্বর থেকে পাঠিয়েছেন।` : ''}\nআপনার বুকিং পেজ: ${link}\nআমাদের টিম পেমেন্ট যাচাই করে ফোনে কনফার্ম করবে।`,
+      note: draft
+        ? (en ? `Your booking form is ready: ${bk.invoice_no} for ${item!.title}.\n${money}\nComplete the payment here, with the transaction ID, the number you paid from and a screenshot: ${link}\nThe booking reaches our team as soon as you submit the payment.`
+          : `আপনার বুকিং ফর্ম তৈরি: ${bk.invoice_no}, ${item!.title}।\n${money}\nএখানে পেমেন্ট সম্পন্ন করুন; ট্রানজেকশন আইডি, যে নম্বর থেকে পাঠিয়েছেন এবং স্ক্রিনশট লাগবে: ${link}\nপেমেন্ট জমা দিলেই বুকিংটি আমাদের টিমের কাছে যাবে।`)
+        : (en ? `Booking request created: ${bk.invoice_no} for ${item!.title}.\n${money}\nYour booking page: ${link}\nOur team will call you to confirm.`
+          : `বুকিং রিকোয়েস্ট তৈরি হয়েছে: ${bk.invoice_no}, ${item!.title}।\n${money}\nআপনার বুকিং পেজ: ${link}\nআমাদের টিম ফোন করে কনফার্ম করবে।`),
     };
   }
 
+  // A payment needs a screenshot, which the chat cannot take: the guest finishes it on the booking's own page.
   if (a.kind === 'PAYMENT') {
     if (!c.chat.booking_id) return { action: 'payment-nobooking', note: en ? 'Please make the booking first; then send the payment.' : 'আগে বুকিংটি করে নিন, তারপর পেমেন্ট পাঠান।' };
-    const b = await queryOne<{ id: number; total: string; token: string; status: string; invoice_no: string }>('SELECT id, total, token, status, invoice_no FROM bookings WHERE id = ?', [c.chat.booking_id]);
+    const b = await queryOne<{ token: string; status: string; invoice_no: string }>('SELECT token, status, invoice_no FROM bookings WHERE id = ?', [c.chat.booking_id]);
     if (!b || b.status === 'cancelled') return { action: 'payment-nobooking', note: en ? 'This booking is no longer open. Please call our hotline.' : 'এই বুকিংটি আর চালু নেই। অনুগ্রহ করে হটলাইনে কল করুন।' };
-    const accounts = await paymentAccounts(c.locale);
-    const method = accounts.find((x) => x.code === String(a.data.method || '').toLowerCase().trim()) || (accounts.length === 1 ? accounts[0] : null);
-    const trx = String(a.data.trx_id || '').trim().toUpperCase();
-    const amount = Math.round(Number(a.data.amount) * 100) / 100;
-    const sender = normPhone(a.data.sender);
-    const problems: string[] = [];
-    if (!method) problems.push(en ? `the method (${accounts.map((x) => x.title).join(' / ')})` : `কোন মাধ্যমে পাঠিয়েছেন (${accounts.map((x) => x.title).join(' / ')})`);
-    if (!/^[A-Z0-9]{6,30}$/.test(trx)) problems.push(en ? 'the transaction ID (TrxID) exactly as in the SMS' : 'SMS-এ যেমন আছে ঠিক তেমন ট্রানজ্যাকশন আইডি (TrxID)');
-    const total = Number(b.total || 0);
-    if (!(amount > 0) || amount > (total > 0 ? total * 1.2 : 2_000_000)) problems.push(en ? 'the amount you sent' : 'কত টাকা পাঠিয়েছেন');
-    if (problems.length) return { action: 'payment-missing', note: en ? `To pass your payment to our team I need: ${problems.join(', ')}.` : `পেমেন্টটি টিমের কাছে পাঠাতে দরকার: ${problems.join(', ')}।` };
-    const used = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM booking_payments WHERE method = ? AND trx_id = ? AND status IN ('pending','verified')", [method!.code, trx]);
-    if (Number(used?.n)) {
-      await execute('UPDATE ai_chats SET strikes = strikes + 1, flag_reason = ? WHERE id = ?', ['Transaction ID already used', c.chat.id]);
-      return { action: 'payment-used', note: en ? 'This transaction ID was already used for a payment. Please check it again.' : 'এই ট্রানজ্যাকশন আইডি দিয়ে আগেই একটি পেমেন্ট জমা হয়েছে। অনুগ্রহ করে আবার মিলিয়ে দেখুন।' };
-    }
-    const pend = await queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM booking_payments WHERE booking_id = ? AND status = 'pending'", [b.id]);
-    if (Number(pend?.n) >= 3) return { action: 'payment-limit', note: en ? 'Several payments are already waiting for our team to check. They will call you soon.' : 'কয়েকটি পেমেন্ট ইতিমধ্যে যাচাইয়ের অপেক্ষায় আছে। আমাদের টিম শীঘ্রই কল করবে।' };
-    await execute(
-      "INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, sender, note, submitted_by) VALUES (?, ?, ?, 'manual', 'pending', ?, ?, ?, 'customer')",
-      [b.id, amount, method!.code, trx, sender, `Reported in the website AI chat #${c.chat.id}`]);
-    await execute('UPDATE bookings SET awaiting_payment = 0 WHERE id = ?', [b.id]);
-    await addBookingNote(b.id, null, `AI assistant: guest reported ${method!.code} payment ${tk(amount)}, TrxID ${trx}. Verify before confirming.`);
     const link = lp(c.locale, `/booking/${b.token}`);
     return {
       action: 'payment',
       note: en
-        ? `Thank you! Payment of ${tk(amount)} by ${method!.title} (TrxID ${trx}) is sent to our team for checking. Your booking ${b.invoice_no} is pending; we will confirm by phone after checking. Status: ${link}`
-        : `ধন্যবাদ! ${method!.title}-এ ${tk(amount)} পেমেন্ট (TrxID ${trx}) যাচাইয়ের জন্য টিমের কাছে পাঠানো হয়েছে। আপনার বুকিং ${b.invoice_no} এখন পেন্ডিং; যাচাইয়ের পর ফোনে কনফার্ম করা হবে। স্ট্যাটাস: ${link}`,
+        ? `To submit the payment for ${b.invoice_no}, open your booking page and add the transaction ID, the number you paid from and a screenshot: ${link}\nOur team checks it and confirms by phone.`
+        : `${b.invoice_no} বুকিংয়ের পেমেন্ট জমা দিতে আপনার বুকিং পেজে ট্রানজেকশন আইডি, যে নম্বর থেকে পাঠিয়েছেন এবং স্ক্রিনশট দিন: ${link}\nআমাদের টিম যাচাই করে ফোনে কনফার্ম করবে।`,
     };
   }
   return null;

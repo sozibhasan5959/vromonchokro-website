@@ -3,14 +3,13 @@ import fs from 'node:fs';
 import { request as pwRequest, test as raw, type APIRequestContext } from '@playwright/test';
 import type { RowDataPacket } from 'mysql2';
 import { expect, test } from './fixtures';
-import { db, STATE } from './db';
+import { db, STATE, fillProof, SHOT } from './db';
 
 /**
  * The client's brief: nobody passes the payment page without paying, any advance amount, screenshot or TrxID,
  * day-long trips (same check-in and check-out), dd/mm/yyyy dates, free-typed packages in the ERP,
  * highlighted packages on entry, and YouTube / TikTok links.
  */
-const SHOT = 'public/brand/logo-dark.png';
 const dmy = (iso: string) => iso.split('-').reverse().join('/');
 const day = (n: number) => new Date(Date.now() + n * 864e5 + 6 * 36e5).toISOString().slice(0, 10);
 const q = async <T = RowDataPacket>(sql: string, args: unknown[] = []) => {
@@ -95,8 +94,13 @@ test.describe('client brief', () => {
     await page.getByTestId('pay-submit').click();
     await expect(page.getByTestId('pay-proof-error')).toBeVisible();
     await expect(page).toHaveURL(/\/pay$/);
-    // A screenshot alone is enough, the transaction ID is optional.
+    // The transaction ID, the sender's number and the screenshot are all needed.
+    await expect(page.locator('#pay-trx')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#pay-sender')).toHaveAttribute('aria-invalid', 'true');
     await page.getByTestId('pay-shot').setInputFiles(SHOT);
+    await page.getByTestId('pay-submit').click();
+    await expect(page).toHaveURL(/\/pay$/);
+    await fillProof(page, 'E2EBRIEFDAY1');
     await expect(page.getByTestId('pay-shot-chosen')).toBeVisible();
     await page.getByTestId('pay-submit').click();
     await page.waitForURL(/\/booking\/[a-f0-9]{32}\?new=1$/);
@@ -104,7 +108,7 @@ test.describe('client brief', () => {
     await expect(page.getByTestId('payment-pending')).toContainText('750');
 
     const [p] = await q("SELECT p.*, b.id AS bid, b.token, b.check_in, b.check_out, b.awaiting_payment FROM booking_payments p JOIN bookings b ON b.id = p.booking_id WHERE b.name = 'E2E Brief Day'");
-    expect(p).toMatchObject({ trx_id: null, awaiting_payment: 0, check_in: '2030-02-10', check_out: '2030-02-10' });
+    expect(p).toMatchObject({ trx_id: 'E2EBRIEFDAY1', sender: '01711111111', awaiting_payment: 0, check_in: '2030-02-10', check_out: '2030-02-10' });
     expect(Number(p.amount)).toBe(750);
     expect(p.proof_doc_id).toBeTruthy();
 

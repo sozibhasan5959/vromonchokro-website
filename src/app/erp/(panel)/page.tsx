@@ -7,7 +7,7 @@ import { Badge, Card, PageTitle, btn, fmtDate, inputCls } from '@/components/adm
 import { Search } from 'lucide-react';
 import { TeamToday } from '@/components/admin/TeamToday';
 import { AttendanceCard } from '@/components/admin/Attendance';
-import { officeRules, today as attendanceToday } from '@/lib/server/attendance';
+import { officePlace, officeRules, today as attendanceToday } from '@/lib/server/attendance';
 
 export const metadata = { title: 'Dashboard' };
 
@@ -161,6 +161,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 }
 
 async function AttendanceToday({ userId }: { userId: number }) {
-  const [row, rules] = await Promise.all([attendanceToday(userId).catch(() => null), officeRules()]);
-  return <AttendanceCard row={row} start={rules.start} />;
+  const [row, rules, office] = await Promise.all([attendanceToday(userId).catch(() => null), officeRules(), officePlace().catch(() => null)]);
+  return <AttendanceCard row={row} start={rules.start} office={office} />;
 }

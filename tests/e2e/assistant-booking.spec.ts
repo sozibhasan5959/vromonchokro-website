@@ -4,7 +4,7 @@ import http from 'node:http';
 import { request as pwRequest, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import type { RowDataPacket } from 'mysql2';
 import { expect, test } from './fixtures';
-import { db, STATE } from './db';
+import { db, STATE, proofForm } from './db';
 
 /**
  * A scripted "model" on port 3997 that behaves like an assistant following the system prompt:
@@ -112,17 +112,16 @@ test.describe.serial('AI assistant takes bookings, hands over to staff and stops
     await ctx.close();
   });
 
-  test('a guest books in the chat, sends the TrxID, and staff see a pending booking taken by the AI', async ({ browser }) => {
+  test('a guest books in the chat, is sent to the payment page to pay, and staff see a booking taken by the AI', async ({ browser }) => {
     const { ctx, page } = await guest(browser);
     // Missing or wrong details are asked again by the website itself.
     const bad = await say(page, 'bad phone please', 1);
     await expect(bad).toContainText('valid Bangladeshi mobile number');
 
     const r = await say(page, 'book it please', 2);
-    await expect(r).toContainText('Booking request created: VC-');
-    await expect(r).toContainText('01700000000');
+    await expect(r).toContainText('Your booking form is ready: VC-');
     await expect(r).not.toContainText('[[');
-    await expect(r.locator('a[href^="/booking/"]')).toHaveAttribute('href', /^\/booking\/[a-f0-9]{32}$/);
+    await expect(r.locator('a[href^="/booking/"]')).toHaveAttribute('href', /^\/booking\/[a-f0-9]{32}\/pay$/);
 
     const conn = await db();
     const [[b]] = await conn.query<RowDataPacket[]>("SELECT * FROM bookings WHERE name = 'E2E Chat Guest' ORDER BY id DESC LIMIT 1");
@@ -137,9 +136,12 @@ test.describe.serial('AI assistant takes bookings, hands over to staff and stops
     await expect(again).toContainText('already made in this chat');
 
     const pay = await say(page, 'paid, trx 8N7A6B5C4D', 4);
-    await expect(pay).toContainText('Payment of ৳1,000 by bKash (TrxID 8N7A6B5C4D) is sent to our team');
-    const [[p]] = await conn.query<RowDataPacket[]>('SELECT * FROM booking_payments WHERE booking_id = ?', [b.id]);
-    expect([p.status, p.method, p.trx_id, Number(p.amount)]).toEqual(['pending', 'bkash', '8N7A6B5C4D', 1000]);
+    // The chat cannot take a screenshot: it sends the guest to the payment page and records nothing itself.
+    await expect(pay).toContainText('add the transaction ID, the number you paid from and a screenshot');
+    const [[{ n }]] = await conn.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM booking_payments WHERE booking_id = ?', [b.id]);
+    expect(Number(n)).toBe(0);
+    const res = await page.request.post(`/api/public/booking/${b.token}/payment`, { headers: { Origin: new URL(page.url()).origin }, multipart: proofForm({ amount: 1000, trx_id: '8N7A6B5C4D' }) });
+    expect(res.ok(), await res.text()).toBeTruthy();
     const [[b2]] = await conn.query<RowDataPacket[]>('SELECT awaiting_payment, status FROM bookings WHERE id = ?', [b.id]);
     expect([b2.awaiting_payment, b2.status]).toEqual([0, 'pending']);
     await conn.end();
@@ -158,15 +160,15 @@ test.describe.serial('AI assistant takes bookings, hands over to staff and stops
     await staff.close();
   });
 
-  test('a reused transaction ID is refused and counts as a strike', async ({ browser }) => {
+  test('a reused transaction ID is refused on the payment page', async ({ browser }) => {
     const { ctx, page } = await guest(browser);
     await say(page, 'book it please', 1);
-    const r = await say(page, 'trx 8N7A6B5C4D', 2);
-    await expect(r).toContainText('already used');
     const conn = await db();
-    const [[c]] = await conn.query<RowDataPacket[]>("SELECT strikes FROM ai_chats ORDER BY id DESC LIMIT 1");
-    expect(Number(c.strikes)).toBe(1);
+    const [[b]] = await conn.query<RowDataPacket[]>("SELECT token FROM bookings WHERE name = 'E2E Chat Guest' ORDER BY id DESC LIMIT 1");
     await conn.end();
+    const res = await page.request.post(`/api/public/booking/${b.token}/payment`, { headers: { Origin: new URL(page.url()).origin }, multipart: proofForm({ amount: 1000, trx_id: '8N7A6B5C4D' }) });
+    expect(res.status()).toBe(409);
+    expect((await res.json()).error).toBe('trxUsed');
     await ctx.close();
   });
 

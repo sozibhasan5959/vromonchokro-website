@@ -5,7 +5,7 @@ import { ctx } from '@/lib/page';
 import { digits, formatMoney, lp } from '@/lib/i18n';
 import { bookingItem, bookingRoomLines, getBookingByToken, invoiceTotals } from '@/lib/server/bookings';
 import { publicMethods } from '@/lib/server/payments';
-import { payableAmounts, paySettings } from '@/lib/server/booking-pay';
+import { payable, paySettings } from '@/lib/server/booking-pay';
 import { fmtDay, isDayTrip, nights } from '@/components/invoice/Invoice';
 import { PayStep } from '@/components/booking/PayStep';
 import { queryOne } from '@/lib/db';
@@ -27,7 +27,8 @@ export default async function PayPage({ params, searchParams }: Props) {
   const ps = paySettings(settings.booking);
   const [item, methods, roomLines] = await Promise.all([bookingItem(b, locale), publicMethods(locale), bookingRoomLines(b, locale)]);
   const tot = invoiceTotals(b, roomLines);
-  const amounts = payableAmounts(b, ps);
+  const amounts = await payable(b, ps);
+  if (!amounts) redirect(lp(locale, `/booking/${token}`));
   const cur = b.currency || 'BDT';
   const m = (n: number) => formatMoney(n, cur, locale);
   const n = nights(b.check_in, b.check_out);
@@ -67,7 +68,7 @@ export default async function PayPage({ params, searchParams }: Props) {
               </p>
             ) : null}
             <PayStep token={b.token} t={t} currencyFmt={{ locale, currency: cur }}
-              advance={amounts?.advance ?? null} full={amounts?.full ?? tot.due} advancePercent={ps.advancePercent} open={amounts?.open}
+              advance={amounts.advance} full={amounts.full} min={amounts.min} minPercent={amounts.minPercent} advancePercent={ps.advancePercent} open={amounts.open}
               online={methods.filter((x) => x.kind === 'online').map((g) => ({ code: g.code, title: g.title }))}
               manual={methods.filter((x) => x.kind === 'manual').map((x) => ({ code: x.code, title: x.title, instructions: x.instructions, details: x.details }))} />
           </section>

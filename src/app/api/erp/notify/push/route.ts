@@ -7,14 +7,14 @@ import { pushTo, removeSub, saveSub, subCount, validSub, vapidKeys } from '@/lib
 /** This device's phone / desktop notifications: the server key, turn on, turn off, send a test. */
 export function GET(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageBookings);
+    const user = await adminGuard(req, can.team);
     return json({ publicKey: (await vapidKeys()).publicKey, devices: await subCount(user.id) });
   });
 }
 
 export function POST(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageBookings);
+    const user = await adminGuard(req, can.team);
     const b = await readJson(req);
     if (b.action === 'test') {
       const r = await pushTo([user.id], { title: 'ভ্রমণচক্র ERP', body: 'নোটিফিকেশন চালু আছে। নতুন বুকিং এলে এভাবে জানাবে।', url: '/erp/notifications', tag: 'test' });

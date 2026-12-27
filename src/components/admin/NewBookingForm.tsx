@@ -17,11 +17,11 @@ type Line = { uid: number; kind: string; label: string; unit: string; qty: strin
 
 const TYPES = [
   { v: 'tour', l: 'Tour package' }, { v: 'resort', l: 'Resort' }, { v: 'houseboat', l: 'Houseboat' },
-  { v: 'visa', l: 'Visa service' }, { v: 'event', l: 'Event' }, { v: 'custom', l: 'Custom / other' },
+  { v: 'visa', l: 'Visa service' }, { v: 'event', l: 'Event' }, { v: 'ticket', l: 'Ticket (air, bus, train, launch)' }, { v: 'custom', l: 'Custom / other' },
 ];
 const PLACEHOLDER: Record<string, string> = {
   tour: 'Pick a package or type any tour', resort: 'Pick a resort or type any resort / hotel', houseboat: 'Pick a houseboat or type any boat',
-  visa: 'Pick a visa or type any visa service', event: 'Pick an event or type any event', custom: 'e.g. Nepal 5 days, air ticket, car rental',
+  visa: 'Pick a visa or type any visa service', event: 'Pick an event or type any event', ticket: 'e.g. Dhaka to Bangkok return, Biman, 12 Jan', custom: 'e.g. Nepal 5 days, car rental',
 };
 const SOURCES = [['phone', 'Phone call'], ['walk_in', 'Office walk-in'], ['whatsapp', 'WhatsApp'], ['facebook', 'Facebook'], ['website', 'Website'], ['other', 'Other']];
 const METHODS = [['cash', 'Cash'], ['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket'], ['bank', 'Bank'], ['card', 'Card'], ['other', 'Other']];

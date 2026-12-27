@@ -84,8 +84,20 @@ test.describe.serial('team tasks, status board and trip PDF', () => {
     await expect(card).toContainText(`Working on: ${taskTitle}`);
 
     await support.locator('#task-note').fill('Guest wants a double cabin');
-    await support.getByRole('button', { name: 'Add', exact: true }).click();
+    await support.locator('input[type="range"]').fill('40');
+    await support.getByRole('button', { name: 'Save update' }).click();
     await expect(support.getByTestId('task-notes')).toContainText('Guest wants a double cabin');
+    // Updates can be given again and again; the person who gave the task sees the newest one in the list.
+    await support.locator('#task-note').fill('Cabin booked, waiting for the ticket');
+    await support.locator('input[type="range"]').fill('80');
+    await support.getByRole('button', { name: 'Save update' }).click();
+    await expect(support.getByTestId('task-notes')).toContainText('waiting for the ticket');
+    await expect(support.getByTestId('task-notes')).toContainText('Guest wants a double cabin');
+    await head.goto('/erp/tasks?view=given');
+    const line = head.getByTestId('task-row').filter({ hasText: taskTitle });
+    await expect(line.getByTestId('task-latest')).toContainText('waiting for the ticket');
+    await expect(line.getByTestId('task-latest')).toContainText('80%');
+    await head.goto('/erp/team');
     await support.getByRole('button', { name: 'Mark done' }).click();
     await expect(support.getByRole('button', { name: 'Mark done' })).toHaveAttribute('aria-pressed', 'true');
 
@@ -175,6 +187,12 @@ test.describe.serial('team tasks, status board and trip PDF', () => {
     await guest.addInitScript(() => { try { sessionStorage.setItem('vc-intro-off', '1'); } catch {} });
     await guest.goto(`/booking/${token}`);
     await expect(guest.getByTestId('guest-trip-plan')).toContainText('Pickup: Sayedabad, 9:30 PM');
+    // The guest gets no PDF before staff release the invoice, and staff can release it only when it is paid in full.
+    await expect(guest.getByTestId('pdf-button')).toHaveCount(0);
+    const c3 = await db();
+    await c3.execute("UPDATE bookings SET paid_amount = total, payment_status = 'paid', invoice_released_at = NOW() WHERE id = ?", [id]);
+    await c3.end();
+    await guest.reload();
     const [gdl] = await Promise.all([guest.waitForEvent('download', { timeout: 60_000 }), guest.getByTestId('pdf-button').click()]);
     expect(gdl.suggestedFilename()).toMatch(/\.pdf$/);
     await guest.close();

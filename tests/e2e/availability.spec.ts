@@ -110,7 +110,7 @@ test.describe.serial('room availability from Google Sheets', () => {
     const [res] = await conn.execute("INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, submitted_by) VALUES (?, ?, 'bkash', 'manual', 'pending', ?, 'customer')",
       [bookingId, amount, `E2E${crypto.randomBytes(5).toString('hex')}`]);
     await conn.end();
-    await erp(`/api/erp/payments/${(res as { insertId: number }).insertId}`, { action: 'verify' }, 'PATCH');
+    await erp(`/api/erp/payments/${(res as { insertId: number }).insertId}`, { action: 'verify', received: amount }, 'PATCH');
   };
   const holdApi = async (roomId: number, ci: string, co: string, name: string) =>
     pub.post('/api/public/stay/book', { data: { room_id: roomId, check_in: ci, check_out: co, adults: 2, children: 0, name, phone: '01712345678', locale: 'en' } });

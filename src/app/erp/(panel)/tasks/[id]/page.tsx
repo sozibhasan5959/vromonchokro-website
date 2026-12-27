@@ -5,7 +5,7 @@ import { can, requireUser } from '@/lib/server/auth';
 import { query, queryOne } from '@/lib/db';
 import { dhakaToday } from '@/lib/dates';
 import { activeStaff, ago } from '@/lib/server/team';
-import { TaskEditor, TaskNote, TaskStatus } from '@/components/admin/TeamAdmin';
+import { TaskEditor, TaskStatus, TaskUpdate } from '@/components/admin/TeamAdmin';
 import { Chip, PRIORITY_TONE, TASK_LABEL, TASK_SELECT, TASK_TONE, dueInfo, type TaskRow } from '@/components/admin/team-ui';
 import { Card, fmtDate } from '@/components/admin/ui';
 
@@ -22,7 +22,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const owner = head || t.created_by === me.id;
   if (!mine && !owner) notFound();
   const [notes, users] = await Promise.all([
-    query<{ id: number; body: string; kind: string; created_at: string; author: string | null }>('SELECT n.*, u.name AS author FROM task_comments n LEFT JOIN users u ON u.id = n.user_id WHERE n.task_id = ? ORDER BY n.id DESC', [id]),
+    query<{ id: number; body: string; kind: string; progress: number | null; created_at: string; author: string | null }>('SELECT n.*, u.name AS author FROM task_comments n LEFT JOIN users u ON u.id = n.user_id WHERE n.task_id = ? ORDER BY n.id DESC', [id]),
     activeStaff(),
   ]);
   const d = dueInfo(t.due_date, t.status, dhakaToday());
@@ -41,19 +41,18 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-6">
-          {mine || owner ? <Card title="Progress"><TaskStatus id={id} status={t.status} canChange={mine || owner} /></Card> : null}
+          {mine || owner ? <Card title="Progress"><TaskStatus id={id} status={t.status} canChange={mine || owner} />{t.status === 'todo' || t.status === 'in_progress' ? <div className="mt-5 border-t border-ink-100 pt-5"><TaskUpdate key={`${t.progress}`} id={id} progress={Number(t.progress) || 0} /></div> : null}</Card> : null}
           {t.details || linkHref ? (
             <Card title="Details">
               {t.details ? <p className="whitespace-pre-line text-ink-900">{t.details}</p> : null}
               {linkHref ? <p className="mt-3 text-sm">About: <Link href={linkHref} className="font-semibold text-forest-800 underline">{t.link_label || `${t.link_type} #${t.link_id}`}</Link></p> : null}
             </Card>
           ) : null}
-          <Card title="Notes & history">
-            <TaskNote id={id} />
-            <ol className="mt-5 space-y-4" data-testid="task-notes">
+          <Card title="Updates & history">
+            <ol className="space-y-4" data-testid="task-notes">
               {notes.map((n) => (
                 <li key={n.id} className={n.kind === 'comment' ? 'text-sm' : 'text-xs text-ink-500'}>
-                  <p className="text-xs text-ink-500">{n.author || 'System'} · {fmtDate(n.created_at, true)}</p>
+                  <p className="text-xs text-ink-500">{n.author || 'System'} · {fmtDate(n.created_at, true)}{n.progress !== null ? <b className="ml-2 rounded-full bg-forest-100 px-2 py-0.5 text-forest-800">{n.progress}%</b> : null}</p>
                   <p className={n.kind === 'comment' ? 'mt-1 whitespace-pre-line text-ink-900' : 'mt-0.5'}>{n.body}</p>
                 </li>
               ))}

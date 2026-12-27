@@ -7,6 +7,7 @@ import { Check, Copy, Loader2, MessageCircle, Plus, Printer, RefreshCw, Trash2, 
 import { cn } from '@/lib/cn';
 import { ApiError, useAdmin } from './AdminProvider';
 import { btn, inputCls } from './ui';
+import { VerifyPayment, useConfirmAct } from './BookingDesk';
 import { PdfButton } from '@/components/booking/PdfButton';
 
 type Staff = { id: number; name: string; role: string; job_title?: string | null };
@@ -29,8 +30,8 @@ const STATUS = [
   { v: 'pending', l: 'Pending' }, { v: 'confirmed', l: 'Confirmed' }, { v: 'completed', l: 'Completed' }, { v: 'cancelled', l: 'Cancelled' },
 ];
 
-export function BookingWorkflow({ id, status, staff, me, assignedTo, receivedBy, confirmedBy, canEdit }: {
-  id: number; status: string; staff: Staff[]; me: number; assignedTo: number | null; receivedBy: number | null; confirmedBy: number | null; canEdit: boolean;
+export function BookingWorkflow({ id, status, staff, me, receivedBy, confirmedBy, canEdit }: {
+  id: number; status: string; staff: Staff[]; me: number; receivedBy: number | null; confirmedBy: number | null; canEdit: boolean;
 }) {
   const { busy, run } = useAct();
   const [confirmer, setConfirmer] = useState(String(confirmedBy || me));
@@ -72,7 +73,6 @@ export function BookingWorkflow({ id, status, staff, me, assignedTo, receivedBy,
         ) : null}
       </div>
       {select('Received by', 'received_by', receivedBy, 'bk-received')}
-      {select('Handled by (reservation officer)', 'assigned_to', assignedTo, 'bk-assigned')}
     </div>
   );
 }
@@ -144,7 +144,7 @@ export function DetailsForm({ id, b, canEdit, startOpen = false }: { id: number;
 const METHODS = [['cash', 'Cash'], ['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket'], ['bank', 'Bank transfer'], ['card', 'Card (POS)'], ['other', 'Other']];
 
 export function PaymentForm({ id, staff, me, canVerify, due }: { id: number; staff: Staff[]; me: number; canVerify: boolean; due: number }) {
-  const { busy, run } = useAct();
+  const { busy, run } = useConfirmAct();
   const { api, toast } = useAdmin();
   const router = useRouter();
   const [verified, setVerified] = useState(canVerify);
@@ -154,7 +154,7 @@ export function PaymentForm({ id, staff, me, canVerify, due }: { id: number; sta
       e.preventDefault();
       const form = e.currentTarget;
       const body = { ...Object.fromEntries(new FormData(form).entries()), verified };
-      const r = await run(`/api/erp/bookings/${id}/payments`, { body }, 'Payment recorded');
+      const r = await run('p', `/api/erp/bookings/${id}/payments`, { body }, 'Payment recorded');
       if (!r) return;
       if (shot) {
         const fd = new FormData(); fd.set('file', shot);
@@ -176,26 +176,19 @@ export function PaymentForm({ id, staff, me, canVerify, due }: { id: number; sta
           ) : <span />}
         </>
       ) : <p className="text-xs text-ink-500 sm:col-span-2">Saved as pending. Accounts will verify it.</p>}
-      <div className="sm:col-span-2"><button className={btn.primary} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}Record payment</button></div>
+      <div className="sm:col-span-2"><button className={btn.primary} disabled={!!busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}Record payment</button></div>
     </form>
   );
 }
 
 export function PaymentActions({ p, staff, me, canVerify }: { p: Record<string, any>; staff: Staff[]; me: number; canVerify: boolean }) {
   const { busy, run } = useAct();
-  const [by, setBy] = useState(String(me));
   if (!canVerify) return null;
-  const act = (action: string, msg: string, extra: Record<string, unknown> = {}) => run(`/api/erp/payments/${p.id}`, { method: 'PATCH', body: { action, confirmed_by: by, ...extra } }, msg);
+  const act = (action: string, msg: string, extra: Record<string, unknown> = {}) => run(`/api/erp/payments/${p.id}`, { method: 'PATCH', body: { action, confirmed_by: me, ...extra } }, msg);
   const online = !!p.gateway_ref;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {p.status === 'pending' || (!online && ['failed', 'initiated'].includes(p.status)) ? (
-        <>
-          <select aria-label="Confirmed by" value={by} onChange={(e) => setBy(e.target.value)} className={`${inputCls} w-36 py-1 text-xs`}>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-          <button type="button" disabled={busy} className="inline-flex items-center gap-1 rounded-md bg-forest-800 px-2.5 py-1 text-xs font-semibold text-white" onClick={() => act('verify', 'Payment verified')}><Check className="size-3.5" />Verify</button>
-          <button type="button" disabled={busy} className="inline-flex items-center gap-1 rounded-md border border-ink-100 px-2.5 py-1 text-xs font-semibold" onClick={() => { if (confirm('Reject this payment? Do this when the money did not arrive.')) act('reject', 'Payment rejected'); }}><X className="size-3.5" />Reject</button>
-        </>
-      ) : null}
+      {p.status === 'pending' || (!online && ['failed', 'initiated'].includes(p.status)) ? <VerifyPayment p={p} staff={staff} me={me} /> : null}
       {online && ['initiated', 'failed', 'pending'].includes(p.status) ? (
         <button type="button" disabled={busy} className="inline-flex items-center gap-1 rounded-md border border-ink-100 px-2.5 py-1 text-xs font-semibold" onClick={() => act('recheck', 'Checked with the gateway')}><RefreshCw className="size-3.5" />Re-check gateway</button>
       ) : null}

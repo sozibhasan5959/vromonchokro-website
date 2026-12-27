@@ -7,7 +7,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export function PATCH(req: Request, { params }: Ctx) {
   return handle(async () => {
-    await adminGuard(req, can.manageEnquiries);
+    await adminGuard(req, can.use('messages'));
     const id = parseId((await params).id);
     const { is_read } = await readJson(req);
     const res = await execute('UPDATE contact_messages SET is_read = ? WHERE id = ?', [is_read ? 1 : 0, id]);

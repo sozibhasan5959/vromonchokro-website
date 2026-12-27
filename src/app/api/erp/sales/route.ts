@@ -13,7 +13,7 @@ export function POST(req: Request) {
   return handle(async () => {
     const user = await adminGuard(req);
     const b = await readJson(req);
-    const head = can.assignTasks(user.role);
+    const head = can.headTeam(user);
     const day = String(b.day || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) throw new HttpError(422, 'Pick a day');
     const uid = b.user_id ? Number(b.user_id) : user.id;

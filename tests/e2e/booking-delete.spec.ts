@@ -42,7 +42,7 @@ test('staff without the master role see no delete button and the API refuses the
   await expect(page.getByTestId(`delete-booking-${id}`)).toHaveCount(0);
   const res = await page.request.delete(`/api/erp/bookings/${id}`, { data: { password: process.env.E2E_PASSWORD } });
   expect(res.status()).toBe(403);
-  expect((await res.json()).error).toMatch(/role does not allow/);
+  expect((await res.json()).error).toMatch(/not open for you/);
 });
 
 test('edit button opens the details form', async ({ browser }) => {

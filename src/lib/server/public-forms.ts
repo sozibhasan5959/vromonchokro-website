@@ -72,10 +72,14 @@ export async function insertEnquiry(data: {
 export async function autoAssign(reference: string) {
   const { getSettings } = await import('../repos/content');
   if ((await getSettings() as { office?: { auto_assign?: string } }).office?.auto_assign === 'off') return;
-  const pick = async (roles: string[]) => queryOne<{ id: number; name: string }>(
-    `SELECT u.id, u.name FROM users u
-      WHERE u.is_active = 1 AND u.role IN (${roles.map(() => '?').join(',')})
-      ORDER BY (SELECT COUNT(*) FROM enquiries e WHERE e.assigned_to = u.id AND e.status IN ('new','contacted','follow_up')), u.id LIMIT 1`, roles);
+  const { can, staffWho } = await import('./auth');
+  const able = await staffWho(can.manageEnquiries);
+  const pick = async (roles: string[]) => {
+    const ids = able.filter((u) => roles.includes(u.role)).map((u) => u.id);
+    return ids.length ? queryOne<{ id: number; name: string }>(
+      `SELECT u.id, u.name FROM users u WHERE u.id IN (${ids.map(() => '?').join(',')})
+        ORDER BY (SELECT COUNT(*) FROM enquiries e WHERE e.assigned_to = u.id AND e.status IN ('new','contacted','follow_up')), u.id LIMIT 1`, ids) : null;
+  };
   const who = (await pick(['support', 'reservations'])) || (await pick(['admin', 'super_admin']));
   if (!who) return;
   const e = await queryOne<{ id: number }>('SELECT id FROM enquiries WHERE reference = ? AND assigned_to IS NULL', [reference]);

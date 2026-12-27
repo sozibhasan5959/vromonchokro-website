@@ -23,7 +23,7 @@ const CONTENT = [
 ];
 
 export default async function SeoPage() {
-  await requireUser(can.manageSettings);
+  await requireUser(can.use('seo'));
   const rows = await query<{ setting_key: string; setting_value: string }>("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('seo','business','verification_files')");
   const s: Record<string, Record<string, unknown> & { length?: number }> = {};
   for (const r of rows) { try { s[r.setting_key] = JSON.parse(r.setting_value); } catch { /* skip */ } }

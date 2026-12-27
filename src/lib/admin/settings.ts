@@ -83,6 +83,17 @@ export const SETTING_GROUPS: SettingGroup[] = [
     ],
   },
   {
+    key: 'tour_plan', label: 'Tour plans', description: 'What every new tour plan (quotation) starts with. Staff can still change it on each plan.',
+    fields: [
+      { key: 'valid_days', label: 'Price holds for how many days', type: 'pattern', pattern: '^[1-9]\\d?$', half: true, help: 'Empty = 7' },
+      { key: 'advance', label: 'Advance to book, in percent', type: 'pattern', pattern: '^(\\d{1,2}|100)$', half: true, help: 'Empty = the advance in Booking & payments' },
+      { key: 'terms_bn', label: 'Terms, one per line (বাংলা)', type: 'textarea', half: true, max: 3000 },
+      { key: 'terms_en', label: 'Terms, one per line (English)', type: 'textarea', half: true, max: 3000 },
+      { key: 'note_bn', label: 'Special note (বাংলা)', type: 'textarea', half: true, max: 600 },
+      { key: 'note_en', label: 'Special note (English)', type: 'textarea', half: true, max: 600 },
+    ],
+  },
+  {
     key: 'invoice', label: 'Invoice', description: 'Default look of printed invoices. Staff can still pick another template or paper size on each invoice before printing.',
     fields: [
       { key: 'template', label: 'Default template', type: 'select', half: true, options: [{ v: 'signature', l: 'Signature (logo side band, recommended)' }, { v: 'classic', l: 'Classic (bordered, formal)' }, { v: 'modern', l: 'Modern (green header band)' }, { v: 'compact', l: 'Compact (minimal, fits A5)' }] },

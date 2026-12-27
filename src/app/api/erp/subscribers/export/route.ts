@@ -5,7 +5,7 @@ import { csvResponse, toCsv } from '@/lib/server/csv';
 
 export function GET(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageEnquiries);
+    const user = await adminGuard(req, can.use('subscribers'));
     const status = new URL(req.url).searchParams.get('status');
     const rows = await query<Record<string, any>>(
       `SELECT email, status, source, created_at FROM newsletter_subscribers ${status === 'active' || status === 'unsubscribed' ? 'WHERE status = ?' : ''} ORDER BY id DESC`,

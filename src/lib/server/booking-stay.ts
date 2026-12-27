@@ -15,7 +15,7 @@ const tk = (n: number) => `৳${n.toLocaleString('en-IN', { maximumFractionDigit
 export const invoiceVisible = (b: Booking) => !!b.invoice_released_at && Number(b.total) > 0 && dueOf(b) <= 0 && b.status !== 'cancelled';
 
 /** Reservations and admins, or the person this booking (or its check-out) was given to. */
-export const canHandleStay = (u: Pick<SessionUser, 'id' | 'role'>, b: Booking) => can.editBookings(u.role) || Number(b.assigned_to) === u.id || Number(b.checkout_staff) === u.id;
+export const canHandleStay = (u: Pick<SessionUser, 'id' | 'role'>, b: Booking) => can.editBookings(u) || Number(b.assigned_to) === u.id || Number(b.checkout_staff) === u.id;
 
 /**
  * Shows the invoice on the guest's page. The guest hears about it once at most: one e-mail, and only when the
@@ -89,7 +89,7 @@ export async function checkOutGuest(id: number, user: SessionUser, force: boolea
 
 /** Pressed by mistake: reservations and admins can take the last step back. */
 export async function undoStay(id: number, user: SessionUser) {
-  if (!can.editBookings(user.role)) throw new HttpError(403, 'Only reservations staff and admins can undo this.');
+  if (!can.editBookings(user)) throw new HttpError(403, 'Only reservations staff and admins can undo this.');
   const b = await getBooking(id);
   if (!b) throw new HttpError(404, 'Not found');
   if (b.checked_out_at) {

@@ -11,7 +11,7 @@ const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximu
 const STATUSES = ['pending', 'verified', 'rejected', 'initiated', 'failed', 'refunded'];
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const me = await requireUser(can.manageBookings);
+  const me = await requireUser(can.viewPayments);
   const sp = await searchParams;
   const where: string[] = []; const params: (string | number)[] = [];
   if (sp.status && STATUSES.includes(sp.status)) { where.push('p.status = ?'); params.push(sp.status); }
@@ -28,7 +28,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       COALESCE(SUM(CASE WHEN status = 'verified' AND DATE(confirmed_at) = CURDATE() THEN amount END), 0) AS today,
       COALESCE(SUM(CASE WHEN status = 'pending' THEN amount END), 0) AS pending FROM booking_payments`),
   ]);
-  const canVerify = can.verifyPayments(me.role);
+  const seeBooking = can.manageBookings(me);
+  const canVerify = can.verifyPayments(me);
   return (
     <>
       <PageTitle title="Payments" sub="Every payment across all bookings. Customer-reported bKash/Nagad/bank payments wait here until accounts verify them." />
@@ -55,7 +56,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
               {rows.map((p) => (
                 <tr key={p.id} className="border-t border-ink-100 align-top">
                   <td className="px-4 py-3 text-xs">{fmtDate(p.created_at, true)}<div className="text-ink-500">{p.submitted_by}</div></td>
-                  <td className="px-3 py-3"><Link href={`/erp/bookings/${p.booking_id}`} className="font-mono font-semibold text-forest-800 hover:underline">{p.invoice_no}</Link><div className="text-xs text-ink-500">{p.name} · {p.phone}</div></td>
+                  <td className="px-3 py-3">{seeBooking ? <Link href={`/erp/bookings/${p.booking_id}`} className="font-mono font-semibold text-forest-800 hover:underline">{p.invoice_no}</Link> : <span className="font-mono font-semibold">{p.invoice_no}</span>}<div className="text-xs text-ink-500">{p.name} · {p.phone}</div></td>
                   <td className="px-3 py-3"><span className="font-semibold capitalize">{p.method}</span>{p.trx_id ? <div className="font-mono text-xs">{p.trx_id}</div> : null}{p.sender ? <div className="text-xs text-ink-500">from {p.sender}</div> : null}{p.proof_doc_id ? <a href={`/api/erp/bookings/${p.booking_id}/documents/${p.proof_doc_id}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-forest-800 underline" data-testid="proof-link">Screenshot</a> : null}</td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums">{tk(p.amount)}{p.claimed_amount !== null && Number(p.claimed_amount) !== Number(p.amount) ? <div className="text-xs font-semibold text-ember-700">wrote {tk(p.claimed_amount)}</div> : null}</td>
                   <td className="px-3 py-3"><Badge value={p.status} /></td>

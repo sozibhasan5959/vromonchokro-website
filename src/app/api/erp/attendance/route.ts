@@ -22,7 +22,7 @@ export function POST(req: Request) {
       case 'out': return json({ ok: true, row: await checkOut(user.id, readPos(b.pos)) });
       case 'ping': return json({ ok: true, ...(await ping(user.id, readPos(b.pos))) });
       case 'office': {
-        if (!can.assignTasks(user.role)) throw new HttpError(403, 'Only admins can set the office location');
+        if (!can.headTeam(user)) throw new HttpError(403, 'Only admins can set the office location');
         if (b.remove) { await setOfficePlace(null); await logActivity(user.id, 'delete', 'office_location'); return json({ ok: true, office: null }); }
         const radius = Number(b.radius);
         if (!Number.isInteger(radius) || radius < 30 || radius > 5000) throw new HttpError(422, 'Range: 30 to 5000 metres');
@@ -34,7 +34,7 @@ export function POST(req: Request) {
       }
       case 'set':
       case 'clear': {
-        if (!can.assignTasks(user.role)) throw new HttpError(403, 'Only admins can change attendance');
+        if (!can.headTeam(user)) throw new HttpError(403, 'Only admins can change attendance');
         const uid = Number(b.user_id);
         if (!Number.isInteger(uid) || uid <= 0) throw new HttpError(422, 'Choose a staff member');
         if (b.action === 'clear') await clearDay(uid, String(b.day));

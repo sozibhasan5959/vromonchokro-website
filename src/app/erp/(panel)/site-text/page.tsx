@@ -7,7 +7,7 @@ import { PageTitle } from '@/components/admin/ui';
 export const metadata = { title: 'Website text' };
 
 export default async function SiteTextPage() {
-  await requireUser(can.manageSettings);
+  await requireUser(can.use('customize'));
   const row = await queryOne<{ setting_value: string }>("SELECT setting_value FROM settings WHERE setting_key = 'ui_text'");
   let o: { bn?: Record<string, string>; en?: Record<string, string> } = {};
   try { o = JSON.parse(row?.setting_value || '{}'); } catch { /* defaults */ }

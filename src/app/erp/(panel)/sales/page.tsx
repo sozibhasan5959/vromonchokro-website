@@ -30,7 +30,7 @@ function add(s: Sum, r: SalesReport) {
  */
 export default async function SalesPage({ searchParams }: { searchParams: Promise<{ view?: string; d?: string; m?: string; u?: string }> }) {
   const me = await requireUser();
-  const head = can.assignTasks(me.role);
+  const head = can.headTeam(me);
   const today = dhakaToday();
   const sp = await searchParams;
   const view = sp.view === 'month' ? 'month' : 'day';

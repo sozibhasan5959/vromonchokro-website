@@ -30,7 +30,7 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
     if (Number(bk.total) > 0 && amount > due + 0.005 && !b.allow_over) {
       throw new HttpError(409, `${due > 0 ? `Only ৳${due} is due` : 'This booking is already paid in full'}. Record ৳${amount} anyway?`, { confirm: 'allow_over' });
     }
-    const verify = !!b.verified && can.verifyPayments(user.role);
+    const verify = !!b.verified && can.verifyPayments(user);
     const confirmedBy = verify ? (await staffId(b.confirmed_by)) ?? user.id : null;
     const trx = b.trx_id ? cleanText(b.trx_id, 80) : null;
     if (trx) {

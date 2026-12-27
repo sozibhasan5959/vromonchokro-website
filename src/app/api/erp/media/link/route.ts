@@ -13,7 +13,7 @@ const IMG = /\.(jpe?g|png|webp|avif|gif|svg)(\?|$)/i;
  */
 export function POST(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageContent);
+    const user = await adminGuard(req, can.useMedia);
     const b = await readJson(req);
     const url = String(b.url || '').trim();
     if (!/^https:\/\/[^\s<>"']{4,490}$/.test(url)) throw new HttpError(422, 'Paste a full https:// link');

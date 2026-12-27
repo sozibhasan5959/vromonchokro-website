@@ -5,12 +5,15 @@ import { Empty, PageTitle, Pager, btn, fmtDate, inputCls } from '@/components/ad
 export const metadata = { title: 'Activity log' };
 
 export default async function LogsPage({ searchParams }: { searchParams: Promise<{ page?: string; user?: string; entity?: string }> }) {
-  await requireUser(can.viewLogs);
+  const me = await requireUser(can.viewLogs);
   const sp = await searchParams;
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const where: string[] = []; const params: (string | number)[] = [];
   if (/^\d+$/.test(sp.user || '')) { where.push('l.user_id = ?'); params.push(Number(sp.user)); }
   if (sp.entity) { where.push('l.entity = ?'); params.push(sp.entity.slice(0, 50)); }
+  // Who may do what, PINs and passwords stay between the super admin and the person.
+  const hide = me.role === 'super_admin' ? '' : " AND NOT (l.entity <=> 'user' AND l.action NOT IN ('login','login_pin','status'))";
+  if (hide) where.push(`1 = 1${hide}`);
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const [[{ n }], rows, users, entities] = await Promise.all([
     query<{ n: number }>(`SELECT COUNT(*) AS n FROM activity_logs l ${w}`, params),

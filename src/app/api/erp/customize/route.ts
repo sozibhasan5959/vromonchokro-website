@@ -9,7 +9,7 @@ import { customizeConfig, whiteContrast } from '@/lib/theme';
 /** Site colours and header buttons (ERP > Customize). */
 export function PUT(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageSettings);
+    const user = await adminGuard(req, can.use('customize'));
     const body = await readJson(req);
     for (const k of ['book_label_bn', 'book_label_en', 'track_label_bn', 'track_label_en']) body[k] = cleanText(body[k], 40);
     body.theme_chosen = true; // a theme picked here is kept as chosen (also the old green one)

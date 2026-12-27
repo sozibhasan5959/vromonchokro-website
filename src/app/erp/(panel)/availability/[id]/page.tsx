@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 const shift = (ym: string, n: number) => { const d = new Date(`${ym}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
 
 export default async function PropertyAvailability({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
-  const me = await requireUser(can.manageBookings);
+  const me = await requireUser(can.viewAvailability);
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const p = await queryOne<{ id: number; name_en: string | null; name_bn: string; type: string; slug: string; status: string; decks: string | null }>('SELECT id, name_en, name_bn, type, slug, status, decks FROM properties WHERE id = ?', [id]);
@@ -75,7 +75,7 @@ export default async function PropertyAvailability({ params, searchParams }: { p
         actions={<><Link className={btn.secondary} href="/erp/availability">All properties</Link><Link className={btn.primary} href={`/erp/rooms/${p.id}`}>Rooms &amp; photos</Link><a className={btn.secondary} href={`/${p.type === 'houseboat' ? 'houseboats' : 'resorts'}/${p.slug}#availability`} target="_blank" rel="noreferrer">View on website</a></>} />
       <AvailabilityAdmin property={{ id: p.id, name: p.name_en || p.name_bn, type: p.type, slug: p.slug }} rooms={rooms} decks={p.type === 'houseboat' ? deckNames(p.decks) : null} source={src ? (source as never) : null}
         days={days} today={today} cells={cells} month={month} prev={month > shift(today.slice(0, 7), -12) ? shift(month, -1) : null} next={shift(month, 1)}
-        canEdit={can.editBookings(me.role)} canSettings={can.manageSettings(me.role)} google={info.mode} />
+        canEdit={can.editBookings(me)} canSettings={can.manageSettings(me)} google={info.mode} />
       {groups.length ? (
         <section className="mt-6 rounded-xl border border-ink-100 bg-white p-5">
           <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-500">Shared room groups this month</h2>

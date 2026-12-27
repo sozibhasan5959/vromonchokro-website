@@ -10,7 +10,7 @@ const int = (v: unknown, min: number, max: number) => { const n = Number(v); ret
 /** Staff working on AI chats: mark handed-over chats as handled, block or unblock guests. */
 export function POST(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageEnquiries);
+    const user = await adminGuard(req, can.use('ai_chats'));
     const b = await readJson(req);
     const id = int(b.id, 1, 2 ** 31);
     const chat = id ? await queryOne<{ id: number; chat_key: string; ip_hash: string | null; guest_phone: string | null }>('SELECT id, chat_key, ip_hash, guest_phone FROM ai_chats WHERE id = ?', [id]) : null;

@@ -8,7 +8,7 @@ import { Badge, Empty, PageTitle, Pager, btn, fmtDate, inputCls } from '@/compon
 export const metadata = { title: 'Newsletter' };
 
 export default async function SubscribersPage({ searchParams }: { searchParams: Promise<{ page?: string; status?: string; q?: string }> }) {
-  const me = await requireUser(can.manageEnquiries);
+  const me = await requireUser(can.use('subscribers'));
   const sp = await searchParams;
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const where: string[] = []; const params: string[] = [];
@@ -44,7 +44,7 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
                   <td className="px-3 py-3 text-ink-500">{fmtDate(s.created_at)}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     <RowButton path={`/api/erp/subscribers/${s.id}`} method="PATCH" body={{ status: s.status === 'active' ? 'unsubscribed' : 'active' }} className="text-xs font-semibold text-forest-800 hover:underline" label={s.status === 'active' ? 'Unsubscribe' : 'Reactivate'} />
-                    {can.manageSettings(me.role) ? <RowButton path={`/api/erp/subscribers/${s.id}`} method="DELETE" danger confirmText={`Delete ${s.email}?`} label={<><DeleteIcon /><span className="sr-only">Delete</span></>} /> : null}
+                    {can.manageSettings(me) ? <RowButton path={`/api/erp/subscribers/${s.id}`} method="DELETE" danger confirmText={`Delete ${s.email}?`} label={<><DeleteIcon /><span className="sr-only">Delete</span></>} /> : null}
                   </td>
                 </tr>
               ))}

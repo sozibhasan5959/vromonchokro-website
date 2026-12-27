@@ -14,6 +14,12 @@ export function middleware(req: NextRequest) {
     url.pathname = `/api/site-verification/${file}`;
     return NextResponse.rewrite(url);
   }
+  // ERP pages check which sections are open for the signed-in person (lib/server/auth.ts > requireUser).
+  if (pathname === '/erp' || pathname.startsWith('/erp/')) {
+    const headers = new Headers(req.headers);
+    headers.set('x-vc-erp-path', pathname);
+    return NextResponse.next({ request: { headers } });
+  }
   if (BYPASS.test(pathname) || /\.[a-z0-9]{2,5}$/i.test(pathname)) return NextResponse.next();
 
   if (pathname === '/bn' || pathname.startsWith('/bn/')) {

@@ -23,7 +23,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
     const user = await adminGuard(req, can.team);
     const id = parseId((await params).id);
     const t = await load(id);
-    const head = can.assignTasks(user.role);
+    const head = can.headTeam(user);
     const mine = t.assigned_to === user.id;
     const owner = head || t.created_by === user.id;
     if (!mine && !owner) throw new HttpError(403, 'This task belongs to someone else.');
@@ -46,7 +46,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
       if (b.due_date !== undefined) { const v = typeof b.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.due_date) ? b.due_date : null; sets.push('due_date = ?'); vals.push(v); }
       if (b.assigned_to !== undefined) {
         const to = Number(b.assigned_to);
-        if (to !== user.id && !head) throw new HttpError(403, 'Only the owner or an admin can give tasks to other people.');
+        if (to !== user.id && to !== t.assigned_to && !can.assign(user)) throw new HttpError(403, 'You cannot give tasks to other people.');
         const u = await queryOne<{ name: string }>('SELECT name FROM users WHERE id = ? AND is_active = 1', [to]);
         if (!u) throw new HttpError(422, 'Choose a team member.');
         if (to !== t.assigned_to) { sets.push('assigned_to = ?'); vals.push(to); await taskComment(id, user.id, `Reassigned to ${u.name}`, 'assign'); await notifyPerson(to, user.id, { kind: 'task', title: 'নতুন টাস্ক', body: `${t.title} · ${user.name} দিয়েছেন`, url: `/erp/tasks/${id}` }); }
@@ -73,7 +73,7 @@ export function DELETE(req: Request, { params }: { params: Promise<{ id: string 
     const user = await adminGuard(req, can.team);
     const id = parseId((await params).id);
     const t = await load(id);
-    if (!can.assignTasks(user.role) && t.created_by !== user.id) throw new HttpError(403, 'Only the person who gave this task can delete it.');
+    if (!can.headTeam(user) && t.created_by !== user.id) throw new HttpError(403, 'Only the person who gave this task can delete it.');
     await execute('DELETE FROM tasks WHERE id = ?', [id]);
     await logActivity(user.id, 'delete', 'task', String(id), { title: t.title });
     return json({ ok: true });

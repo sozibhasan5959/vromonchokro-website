@@ -70,14 +70,15 @@ export function POST(req: Request) {
       throw e;
     }
     if (extras.length) await execute('UPDATE bookings SET extras_json = ? WHERE id = ?', [JSON.stringify(extras), b.id]);
-    const assigned = await staffId(d.assigned_to);
+    const picked = await staffId(d.assigned_to);
+    const assigned = picked && picked !== user.id && !can.assign(user) ? user.id : picked;
     if (assigned) await execute('UPDATE bookings SET assigned_to = ? WHERE id = ?', [assigned, b.id]);
     if (d.confirm) await execute("UPDATE bookings SET status = 'confirmed', confirmed_by = ?, confirmed_at = NOW() WHERE id = ?", [user.id, b.id]);
     await addBookingNote(b.id, user.id, `Booking entered by staff (${d.source.replace('_', '-')}).${d.note ? `\n${d.note}` : ''}`);
 
     let paymentId: number | null = null;
     if (adv) {
-      const verify = can.verifyPayments(user.role);
+      const verify = can.verifyPayments(user);
       const ins = await execute(
         `INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, sender, note, submitted_by, recorded_by, confirmed_by, confirmed_at)
          VALUES (?, ?, ?, 'manual', ?, ?, ?, 'Advance at booking', 'staff', ?, ?, ${verify ? 'NOW()' : 'NULL'})`,

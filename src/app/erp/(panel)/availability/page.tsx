@@ -15,7 +15,7 @@ type Row = {
 };
 
 export default async function AvailabilityPage() {
-  const me = await requireUser(can.manageBookings);
+  const me = await requireUser(can.viewAvailability);
   const [rows, info] = await Promise.all([
     query<Row>(
       `SELECT p.id, p.type, p.name_en, p.name_bn, p.status,
@@ -52,7 +52,7 @@ export default async function AvailabilityPage() {
           {rows && !rows.length ? <p className="text-sm text-ink-500">Add resorts or houseboats under Travel content first.</p> : null}
         </Card>
         <Card title="Google connection">
-          <GoogleConnection info={info} canEdit={can.manageSettings(me.role)} />
+          <GoogleConnection info={info} canEdit={can.manageSettings(me)} />
         </Card>
       </div>
     </>

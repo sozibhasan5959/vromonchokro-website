@@ -6,7 +6,7 @@ import { PageTitle, Pager, inputCls, btn } from '@/components/admin/ui';
 export const metadata = { title: 'Media library' };
 
 export default async function MediaPage({ searchParams }: { searchParams: Promise<{ page?: string; q?: string }> }) {
-  await requireUser(can.manageContent);
+  await requireUser(can.use('gallery'));
   const sp = await searchParams;
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const q = (sp.q || '').slice(0, 100);

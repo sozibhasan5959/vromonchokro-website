@@ -8,7 +8,7 @@ export function GET(req: Request) {
   return handle(async () => {
     const user = await adminGuard(req, can.team);
     void sweepTelegram().catch(() => {});
-    return json(await feedFor(user.id, can.manageBookings(user.role)));
+    return json(await feedFor(user.id, can.manageBookings(user)));
   });
 }
 

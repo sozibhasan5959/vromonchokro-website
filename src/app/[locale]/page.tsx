@@ -12,6 +12,7 @@ import { FaqList, JsonLd } from '@/components/site/misc';
 import { NewsletterForm } from '@/components/site/NewsletterForm';
 import { LightboxScope } from '@/components/site/Lightbox';
 import { Img } from '@/components/site/Img';
+import { CImage } from '@/components/site/CImage';
 import { OfferCampaign, OfferCard } from '@/components/site/Offers';
 import { MemoryCard } from '@/components/site/Memories';
 import { ReelTile, VideoPlayer } from '@/components/site/VideoPlayer';
@@ -191,6 +192,43 @@ async function Events({ s, locale, t }: P) {
             </div>
           </div>
         )}
+      </div>
+    </section>
+  );
+}
+
+/** Custom tour: type or pick a place here, the rest of the trip is put together on /plan-trip. */
+async function DreamTour({ s, locale, t }: P) {
+  const places = (await listDestinations({})).filter((d) => d.cover_image);
+  const pics = s.image ? [{ id: 0, cover_image: s.image }, ...places] : places;
+  const to = (q: string) => `${lp(locale, '/plan-trip')}?q=${encodeURIComponent(q)}`;
+  const spots = ['left-[2%] top-[34%] w-[38%]', 'left-[36%] top-0 w-[34%]', 'right-0 top-[40%] w-[40%]'];
+  return (
+    <section className="overflow-hidden border-y border-sand-200 bg-white py-16 md:py-24" data-testid="dream-section">
+      <div className="container-x grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
+        <div>
+          <p className="mb-3 text-sm font-bold text-ember-700">{t.homeDreamKicker}</p>
+          <h2 className="text-[1.9rem] font-bold text-forest-950 md:text-[2.75rem]">{pick(s, 'heading', locale)}</h2>
+          <p className="mt-4 max-w-xl text-lg text-ink-700">{pick(s, 'subheading', locale)}</p>
+          <form action={lp(locale, '/plan-trip')} className="mt-8 max-w-xl">
+            <label htmlFor="dream-q" className="mb-2 block font-semibold text-forest-950">{t.homeDreamAsk}</label>
+            <div className="flex flex-col gap-2 rounded-2xl border border-sand-300 bg-paper p-2 focus-within:border-forest-700 sm:flex-row">
+              <span className="flex flex-1 items-center gap-2 px-3"><MapPinned aria-hidden className="size-5 shrink-0 text-forest-700" /><input id="dream-q" name="q" maxLength={120} placeholder={t.homeDreamPh} className="h-12 w-full bg-transparent text-lg outline-none" /></span>
+              <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-ember-600 px-6 font-bold text-white hover:bg-ember-700">{pick(s, 'button_label', locale) || t.planTrip}<ArrowRight aria-hidden className="size-4" /></button>
+            </div>
+          </form>
+          {places.length ? (
+            <p className="mt-5 flex max-w-xl flex-wrap items-center gap-x-4 gap-y-1 text-ink-500">{t.homeDreamOr}{places.slice(0, 6).map((d) => <Link key={d.id} href={to(pick(d, 'name', locale))} className="py-1 font-semibold text-forest-800 underline decoration-forest-200 underline-offset-4 hover:decoration-forest-800">{pick(d, 'name', locale)}</Link>)}</p>
+          ) : null}
+        </div>
+        {pics.length >= 3 ? (
+          <div aria-hidden className="relative mx-auto aspect-[5/4] w-full max-w-[560px]">
+            <svg viewBox="0 0 500 400" className="absolute inset-0 size-full" fill="none"><path d="M96 235 C130 90 210 60 265 85 S380 250 405 262" stroke="#1d2142" strokeWidth="2.5" strokeDasharray="2 11" strokeLinecap="round" /></svg>
+            {pics.slice(0, 3).map((d, i) => (
+              <span key={d.id} className={cn('absolute aspect-square overflow-hidden rounded-full border-[6px] border-white shadow-[0_18px_40px_-18px_rgba(18,21,48,.55)]', spots[i])}><CImage src={d.cover_image} alt="" fill sizes="240px" className="object-cover" /></span>
+            ))}
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -501,6 +539,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       case 'destinations': return <Destinations key={s.id} {...p} />;
       case 'domestic_tours': return <ToursBlock key={s.id} {...p} category="domestic" />;
       case 'international_tours': return <ToursBlock key={s.id} {...p} category="international" />;
+      case 'dream_tour': return <DreamTour key={s.id} {...p} />;
       case 'river': return <River key={s.id} {...p} />;
       case 'events': return <Events key={s.id} {...p} />;
       case 'houseboats': return <Properties key={s.id} {...p} type="houseboat" />;

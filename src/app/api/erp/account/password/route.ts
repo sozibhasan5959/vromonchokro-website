@@ -3,12 +3,12 @@ import { cookies } from 'next/headers';
 import crypto from 'node:crypto';
 import { execute, queryOne } from '@/lib/db';
 import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
-import { hashPassword, logActivity, passwordProblems, SESSION_COOKIE } from '@/lib/server/auth';
+import { can, hashPassword, logActivity, passwordProblems, SESSION_COOKIE } from '@/lib/server/auth';
 import { readJson } from '@/lib/server/admin-resource';
 
 export function POST(req: Request) {
   return handle(async () => {
-    const me = await adminGuard(req);
+    const me = await adminGuard(req, can.manageUsers);
     const { current, next } = await readJson(req);
     const row = await queryOne<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = ?', [me.id]);
     if (!row || !(await bcrypt.compare(String(current || ''), row.password_hash))) throw new HttpError(422, 'Current password is incorrect.', { current: 'Incorrect' });

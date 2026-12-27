@@ -12,7 +12,7 @@ const ok = (u: string) => /^\/(uploads|seed)\/[^\s<>"']+$/.test(u) || /^https:\/
 /** Staff add a memory themselves (e.g. a guest's Facebook reel), published straight away. */
 export function POST(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageContent);
+    const user = await adminGuard(req, can.use('memories'));
     const b = await readJson(req);
     const name = cleanText(b.name, 120);
     if (name.length < 2) throw new HttpError(422, 'Enter the guest name', { name: 'Required' });

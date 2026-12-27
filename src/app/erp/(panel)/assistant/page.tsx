@@ -12,7 +12,7 @@ export const metadata = { title: 'AI assistant' };
 export const dynamic = 'force-dynamic';
 
 export default async function AssistantPage() {
-  await requireUser(can.manageSettings);
+  await requireUser(can.use('assistant'));
   const today = new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
   const [settings, providers, knowledge, examples, [stats]] = await Promise.all([
     getSettings(),

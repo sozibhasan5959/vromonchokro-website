@@ -15,7 +15,7 @@ const save = (files: VFile[]) => execute("INSERT INTO settings (setting_key, set
 /** Upload a search-engine verification file (e.g. google1234abcd.html from Search Console). */
 export function POST(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageSettings);
+    const user = await adminGuard(req, can.use('seo'));
     const b = await readJson(req);
     const name = String(b.name || '').trim().split(/[\\/]/).pop() || '';
     const content = String(b.content || '');
@@ -33,7 +33,7 @@ export function POST(req: Request) {
 
 export function DELETE(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageSettings);
+    const user = await adminGuard(req, can.use('seo'));
     const name = new URL(req.url).searchParams.get('name') || '';
     await save((await load()).filter((f) => f.name !== name));
     await logActivity(user.id, 'delete', 'verification_file', name);

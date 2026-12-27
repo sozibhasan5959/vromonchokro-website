@@ -13,7 +13,7 @@ const MSG: Record<string, string> = {
 /** Staff attach the screenshot or slip of a payment (multipart: file). Private: only signed-in staff can open it. */
 export function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageBookings);
+    const user = await adminGuard(req, (u) => can.manageBookings(u) || can.viewPayments(u));
     const id = parseId((await params).id);
     const p = await queryOne<{ booking_id: number }>('SELECT booking_id FROM booking_payments WHERE id = ?', [id]);
     const b = p ? await getBooking(p.booking_id) : null;

@@ -17,7 +17,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   if (!Number.isInteger(id) || id <= 0) notFound();
   const t = await queryOne<TaskRow & Record<string, any>>(`${TASK_SELECT} WHERE t.id = ?`, [id]).catch(() => null);
   if (!t) notFound();
-  const head = can.assignTasks(me.role);
+  const head = can.headTeam(me);
   const mine = t.assigned_to === me.id;
   const owner = head || t.created_by === me.id;
   if (!mine && !owner) notFound();
@@ -60,7 +60,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           </Card>
         </div>
         <aside className="space-y-6">
-          {owner ? <Card title="Manage"><TaskEditor id={id} users={users.map((u) => ({ id: u.id, name: u.name }))} value={{ assigned_to: t.assigned_to ?? null, priority: t.priority, due_date: t.due_date, status: t.status }} canAssign={head} me={me.id} /></Card> : null}
+          {owner ? <Card title="Manage"><TaskEditor id={id} users={users.map((u) => ({ id: u.id, name: u.name }))} value={{ assigned_to: t.assigned_to ?? null, priority: t.priority, due_date: t.due_date, status: t.status }} canAssign={can.assign(me)} me={me.id} /></Card> : null}
           <Card title="Times">
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
               <dt className="text-ink-500">Given</dt><dd>{fmtDate(t.created_at, true)}</dd>

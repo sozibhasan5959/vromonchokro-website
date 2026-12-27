@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props) {
 export default async function ResourceListPage({ params, searchParams }: Props) {
   const r = getResource((await params).resource);
   if (!r) notFound();
-  await requireUser(can[r.perm || 'manageContent']);
+  await requireUser();
   const sp = await searchParams;
   const filters = Object.fromEntries((r.filters || []).map((f) => [f.col, sp[f.col] || '']));
   const data = await listRows(r, { q: sp.q, page: Number(sp.page) || 1, filters });

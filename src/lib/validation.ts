@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GROUPS, MEALS, STAY, TRANSPORT, WISHES } from './dream';
 
 // Bangladeshi mobile (01XXXXXXXXX, optional +88) or an international number with 8-15 digits.
 const phone = z
@@ -134,3 +135,37 @@ export const stayBookingSchema = z.object({
   locale: z.enum(['bn', 'en']).default('en'),
   ...antiSpam,
 }).refine((d) => d.rooms?.length || d.room_id || d.share, { message: 'required', path: ['rooms'] });
+
+const oneOf = (keys: string[]) => z.string().trim().optional().transform((v) => (v && keys.includes(v) ? v : undefined));
+const manyOf = (keys: string[]) => z.array(z.string()).max(30).optional().transform((v) => (v || []).filter((k) => keys.includes(k)));
+/** The custom trip a guest puts together (website), or staff type in from WhatsApp or a call. */
+export const dreamSchema = z.object({
+  stops: z.array(z.object({ place: z.string().trim().min(2).max(120), nights: z.coerce.number().int().min(0).max(60).default(1) })).min(1, 'required').max(12),
+  boarding: z.string().trim().max(160).optional(),
+  start_date: isoDate,
+  flexible: z.coerce.boolean().default(false),
+  group_type: oneOf(Object.keys(GROUPS)),
+  adults: z.coerce.number().int().min(1).max(500).default(2),
+  children: z.coerce.number().int().min(0).max(500).default(0),
+  transport: manyOf(Object.keys(TRANSPORT)),
+  stay_class: oneOf(Object.keys(STAY)),
+  rooms: z.union([z.literal(''), z.null(), z.coerce.number().int().min(1).max(200)]).optional(),
+  stay_wish: z.string().trim().max(255).optional(),
+  meals: oneOf(Object.keys(MEALS)),
+  wishes: manyOf(Object.keys(WISHES)),
+  budget: z.union([z.literal(''), z.null(), z.coerce.number().min(0).max(100_000_000)]).optional(),
+  budget_per: z.enum(['person', 'total']).default('person'),
+  message: z.string().trim().max(3000).optional(),
+  name: z.string().trim().min(2, 'required').max(120),
+  phone,
+  email: optionalEmail,
+  locale: z.enum(['bn', 'en']).default('bn'),
+  ...antiSpam,
+});
+export type DreamInput = z.infer<typeof dreamSchema>;
+/** Staff type what they know: a phone number in any format, and the trip can stay empty for now. */
+export const dreamStaffSchema = dreamSchema.extend({
+  stops: z.array(z.object({ place: z.string().trim().min(2).max(120), nights: z.coerce.number().int().min(0).max(60).default(1) })).max(12).default([]),
+  phone: z.string().trim().max(30).default(''),
+  source: z.enum(['website', 'whatsapp', 'phone', 'facebook', 'office']).default('whatsapp'),
+});

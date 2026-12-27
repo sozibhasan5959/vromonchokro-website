@@ -13,7 +13,7 @@ const shift = (m: string, d: number) => { const dt = new Date(Date.UTC(Number(m.
 
 /** Owner's monthly numbers: sales, cash in, expenses, money still to collect, trips leaving soon, staff. */
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
-  await requireUser(can.verifyPayments);
+  await requireUser(can.use('reports'));
   const today = dhakaToday();
   const sp = await searchParams;
   const month = /^\d{4}-\d{2}$/.test(sp.m || '') ? sp.m! : today.slice(0, 7);

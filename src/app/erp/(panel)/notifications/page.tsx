@@ -10,7 +10,7 @@ export const metadata = { title: 'Notifications' };
 
 export default async function NotificationsPage() {
   const me = await requireUser(can.team);
-  const admin = can.manageSettings(me.role);
+  const admin = can.manageSettings(me);
   const token = admin ? await botToken() : null;
   const tg = admin ? { ...(await notifySettings()), has_token: !!token, bot_id: botIdOf(token), encryption: encryptionReady() } : null;
   return (

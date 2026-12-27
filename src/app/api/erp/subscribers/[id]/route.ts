@@ -7,7 +7,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export function PATCH(req: Request, { params }: Ctx) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageEnquiries);
+    const user = await adminGuard(req, can.use('subscribers'));
     const id = parseId((await params).id);
     const { status } = await readJson(req);
     if (!['active', 'unsubscribed'].includes(status)) throw new HttpError(422, 'Invalid status');

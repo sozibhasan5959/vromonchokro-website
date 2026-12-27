@@ -16,7 +16,7 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
     const id = parseId((await params).id);
     const t = await queryOne<{ title: string; assigned_to: number | null; created_by: number | null; status: string; progress: number }>('SELECT title, assigned_to, created_by, status, progress FROM tasks WHERE id = ?', [id]);
     if (!t) throw new HttpError(404, 'Task not found');
-    if (!can.assignTasks(user.role) && t.assigned_to !== user.id && t.created_by !== user.id) throw new HttpError(403, 'This task belongs to someone else.');
+    if (!can.headTeam(user) && t.assigned_to !== user.id && t.created_by !== user.id) throw new HttpError(403, 'This task belongs to someone else.');
     const b = await readJson(req);
     const done = b.done === true;
     const text = cleanText(String(b.body || ''), 4000).trim();

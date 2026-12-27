@@ -49,7 +49,7 @@ const F = ({ label, children, className }: { label: string; children: React.Reac
 );
 
 /** One page for bookings taken by phone, WhatsApp or at the office: package or rooms, services, food, advance, team. */
-export function NewBookingForm({ options, staff, me, catalog, canVerify }: { options: Option[]; staff: Staff[]; me: { id: number; name: string }; catalog: CatalogItem[]; canVerify: boolean }) {
+export function NewBookingForm({ options, staff, me, catalog, canVerify, canAssign }: { options: Option[]; staff: Staff[]; me: { id: number; name: string }; catalog: CatalogItem[]; canVerify: boolean; canAssign: boolean }) {
   const { api, toast } = useAdmin();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -263,7 +263,7 @@ export function NewBookingForm({ options, staff, me, catalog, canVerify }: { opt
         <Section icon={<Users className="size-5" />} title="Team" hint={`Entered by ${me.name}. This is saved on the booking and the office copy of the invoice.`}>
           <div className="grid gap-3 sm:grid-cols-2">
             <F label="Received by"><select name="received_by" defaultValue={me.id} className={inputCls}>{staff.map((s) => <option key={s.id} value={s.id}>{staffLabel(s)}</option>)}</select></F>
-            <F label="Handled by"><select name="assigned_to" defaultValue={me.id} className={inputCls}><option value="">Not set</option>{staff.map((s) => <option key={s.id} value={s.id}>{staffLabel(s)}</option>)}</select></F>
+            <F label="Handled by"><select name="assigned_to" defaultValue={me.id} className={inputCls}><option value="">Not set</option>{staff.filter((s) => canAssign || s.id === me.id).map((s) => <option key={s.id} value={s.id}>{staffLabel(s)}</option>)}</select></F>
             <F label="Note (office only)" className="sm:col-span-2"><textarea name="note" rows={2} className={inputCls} placeholder="Special requests, pickup point, who to call…" /></F>
             <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={confirmNow} onChange={(e) => setConfirmNow(e.target.checked)} className="size-4" />Confirm the booking now{stay ? ' (rooms are reserved and written to the partner sheet)' : ''}</label>
           </div>

@@ -9,7 +9,7 @@ type Item = { id: number; kind: string; booking_id: number | null; url: string; 
 /** Popup heading per kind; a mix gets a plain "new alerts" heading. */
 const HEAD: Record<string, [one: string, many: string]> = {
   booking: ['নতুন বুকিং এসেছে', 'টি নতুন বুকিং'], payment: ['পেমেন্ট জমা হয়েছে', 'টি পেমেন্ট জমা হয়েছে'], assign: ['আপনাকে কাজ দেওয়া হয়েছে', 'টি কাজ আপনাকে দেওয়া হয়েছে'],
-  task: ['আপনাকে নতুন টাস্ক দেওয়া হয়েছে', 'টি নতুন টাস্ক'], task_update: ['টাস্কের আপডেট এসেছে', 'টি টাস্ক আপডেট'],
+  task: ['আপনাকে নতুন টাস্ক দেওয়া হয়েছে', 'টি নতুন টাস্ক'], task_update: ['টাস্কের আপডেট এসেছে', 'টি টাস্ক আপডেট'], dream: ['স্বপ্নের ট্যুর রিকোয়েস্ট', 'টি স্বপ্নের ট্যুর আপডেট'],
 };
 
 const money = (n: number) => `৳${Math.round(n).toLocaleString('en-IN')}`;

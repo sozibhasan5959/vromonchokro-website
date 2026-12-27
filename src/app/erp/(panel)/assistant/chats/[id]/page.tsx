@@ -16,7 +16,7 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 export default async function AiChat({ params }: { params: Promise<{ id: string }> }) {
-  const me = await requireUser(can.manageEnquiries);
+  const me = await requireUser(can.use('ai_chats'));
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const c = await queryOne<{ id: number; locale: string; page: string | null; created_at: string; guest_name: string | null; guest_phone: string | null; needs_human: number; handoff_reason: string | null;
@@ -25,7 +25,7 @@ export default async function AiChat({ params }: { params: Promise<{ id: string 
   if (!c) notFound();
   const msgs = await query<{ id: number; role: 'user' | 'assistant'; content: string; provider: string | null; action: string | null; created_at: string }>(
     'SELECT id, role, content, provider, action, created_at FROM ai_messages WHERE chat_id = ? ORDER BY id', [id]);
-  const teach = can.manageSettings(me.role);
+  const teach = can.manageSettings(me);
 
   return (
     <>

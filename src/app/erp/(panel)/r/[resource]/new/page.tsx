@@ -13,6 +13,6 @@ export async function generateMetadata({ params }: Props) {
 export default async function NewPage({ params }: Props) {
   const r = getResource((await params).resource);
   if (!r || r.canCreate === false) notFound();
-  await requireUser(can[r.perm || 'manageContent']);
+  await requireUser();
   return <ResourceForm resourceKey={r.key} row={null} relations={await relationOptions(r)} />;
 }

@@ -67,7 +67,7 @@ test.describe.serial('team tasks, status board and trip PDF', () => {
     });
     await form.getByLabel('What needs to be done').fill(`E2E Not allowed ${run}`);
     await form.getByRole('button', { name: 'Give task' }).click();
-    await expect(support.getByRole('alert').filter({ hasText: /admin|head|own/i })).toBeVisible();
+    await expect(support.getByRole('alert').filter({ hasText: /admin|head|own|yourself|others/i })).toBeVisible();
     await support.unroute('**/api/erp/tasks');
   });
 

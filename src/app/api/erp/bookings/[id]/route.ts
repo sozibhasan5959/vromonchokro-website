@@ -20,7 +20,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
     if (!old) throw new HttpError(404, 'Not found');
     const b = await readJson(req);
     const editing = Object.keys(b).some((k) => PRICE_FIELDS.includes(k) || DETAIL_FIELDS.includes(k) || k === 'status');
-    if (editing && !can.editBookings(user.role)) throw new HttpError(403, 'Only reservations staff and admins can change booking details, prices or status.');
+    if (editing && !can.editBookings(user)) throw new HttpError(403, 'Only reservations staff and admins can change booking details, prices or status.');
     const sets: string[] = [];
     const vals: (string | number | null)[] = [];
     const set = (col: string, v: string | number | null) => { sets.push(`${col} = ?`); vals.push(v); };
@@ -43,6 +43,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
       if (b[k] === undefined) continue;
       const to = await staffId(b[k]);
       if (to === (old[k] ?? null)) continue;
+      if (!can.assign(user)) throw new HttpError(403, 'You cannot give bookings to other people.');
       set(k, to);
       const who = to ? (await queryOne<{ name: string }>('SELECT name FROM users WHERE id = ?', [to]))?.name : null;
       notes.push(who ? `${what} ${who}` : off);

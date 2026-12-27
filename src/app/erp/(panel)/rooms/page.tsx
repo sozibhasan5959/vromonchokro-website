@@ -16,7 +16,7 @@ const mediaCount = (j: string | null) => { try { return (JSON.parse(j || '[]') a
 
 /** Every resort and houseboat with its rooms: where staff add rooms, photos, prices and amenities. */
 export default async function RoomsIndex() {
-  await requireUser((r) => can.editBookings(r) || can.manageContent(r));
+  await requireUser(can.editRooms);
   const [props, rooms] = await Promise.all([
     query<P>("SELECT id, type, name_en, name_bn, status, cover_image FROM properties WHERE status <> 'archived' ORDER BY type, sort_order, id"),
     query<R>('SELECT id, property_id, name_en, name_bn, units, is_active, media_json, price_per_night FROM property_rooms ORDER BY sort_order, id'),

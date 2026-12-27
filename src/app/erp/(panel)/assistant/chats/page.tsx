@@ -14,7 +14,7 @@ type Row = {
 const TABS = [['human', 'Needs a person'], ['bookings', 'Bookings'], ['flagged', 'Flagged'], ['all', 'All']] as const;
 
 export default async function AiChats({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  await requireUser(can.manageEnquiries);
+  await requireUser(can.use('ai_chats'));
   const sp = await searchParams;
   const [{ human }] = await query<{ human: number }>('SELECT COUNT(*) AS human FROM ai_chats WHERE needs_human = 1');
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : Number(human) ? 'human' : 'all';

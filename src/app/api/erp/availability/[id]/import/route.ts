@@ -12,7 +12,7 @@ import { readXlsx } from '@/lib/xlsx-read';
  */
 export function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => {
-    const user = await adminGuard(req, (r) => can.editBookings(r) || can.manageContent(r));
+    const user = await adminGuard(req, can.editRooms);
     const pid = parseId((await params).id);
     if (!(await queryOne('SELECT id FROM properties WHERE id = ?', [pid]))) throw new HttpError(404, 'Property not found');
     const form = await req.formData().catch(() => null);

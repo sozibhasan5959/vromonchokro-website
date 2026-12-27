@@ -2,7 +2,7 @@ import { AdminProvider } from '@/components/admin/AdminProvider';
 import { mediaConfig } from '@/lib/server/media-config';
 import { getSettings } from '@/lib/repos/content';
 import { Sidebar, type IconKey } from '@/components/admin/Sidebar';
-import { can, requireUser } from '@/lib/server/auth';
+import { can, mayOpen, requireUser } from '@/lib/server/auth';
 import { query } from '@/lib/db';
 import { OfficePing } from '@/components/admin/Attendance';
 import { watchingLocation } from '@/lib/server/attendance';
@@ -24,24 +24,28 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     "SELECT COUNT(*) AS tasks FROM tasks WHERE assigned_to = ? AND status IN ('todo','in_progress')", [me.id],
   ).catch(() => [{ tasks: 0 }]);
   const onDuty = await watchingLocation(me.id);
-  const r = me.role;
+  const [{ dream }] = await query<{ dream: number }>("SELECT COUNT(*) AS dream FROM tour_requests WHERE status = 'new'").catch(() => [{ dream: 0 }]);
   const I = (href: string, label: string, icon: IconKey, badge?: number) => ({ href, label, icon, badge });
-  const groups = [
+  const all: { title: string; items: (ReturnType<typeof I> | false)[] }[] = [
     { title: 'Overview', items: [I('/erp', 'Dashboard', 'dashboard'), I('/erp/tasks', 'My tasks', 'tasks', Number(tasks)), I('/erp/team', 'Team board', 'team'), I('/erp/attendance', 'Attendance', 'attendance'), I('/erp/sales', 'Sales reports', 'sales')] },
-    can.manageBookings(r) && { title: 'Reservations', items: [I('/erp/bookings', 'Bookings & invoices', 'bookings', Number(bk)), I('/erp/bookings/new', 'New booking', 'new-booking'), !can.manageContent(r) && I('/erp/rooms', 'Rooms & photos', 'rooms'), I('/erp/availability', 'Room availability', 'availability'), I('/erp/payments', 'Payments', 'payments', Number(pay)), I('/erp/customers', 'Customers (CRM)', 'customers'), can.verifyPayments(r) && I('/erp/r/services', 'Services & food', 'services'), can.verifyPayments(r) && I('/erp/r/expenses', 'Expenses', 'expenses'), can.verifyPayments(r) && I('/erp/reports', 'Reports', 'reports')].filter(Boolean) as ReturnType<typeof I>[] },
-    can.manageEnquiries(r) && { title: 'Customers', items: [I('/erp/enquiries', 'Enquiries', 'enquiries', Number(enq)), I('/erp/messages', 'Contact messages', 'messages', Number(msg)), I('/erp/assistant/chats', 'AI chats', 'ai-chats', Number(aic)), I('/erp/subscribers', 'Newsletter', 'subscribers')] },
-    can.manageContent(r) && { title: 'Travel content', items: [I('/erp/r/tours', 'Tour packages', 'tours'), I('/erp/r/events', 'Events', 'events'), I('/erp/r/destinations', 'Destinations', 'destinations'), I('/erp/r/visas', 'Visa services', 'visas'), I('/erp/r/resorts', 'Resorts', 'resorts'), I('/erp/r/houseboats', 'Houseboats', 'houseboats'), I('/erp/rooms', 'Rooms & photos', 'rooms')] },
-    can.manageContent(r) && { title: 'Blog & pages', items: [I('/erp/r/blog', 'Blog posts', 'blog'), I('/erp/r/blog-categories', 'Blog categories', 'blog-categories'), I('/erp/r/pages', 'Pages', 'pages')] },
-    can.manageContent(r) && { title: 'Offers & memories', items: [I('/erp/r/offers', 'Offers & promo codes', 'offers'), I('/erp/memories', 'Guest memories', 'memories', Number(mem))] },
-    can.manageContent(r) && { title: 'Homepage', items: [I('/erp/r/home-sections', 'Homepage builder', 'home-sections'), I('/erp/hero', 'Hero section', 'hero-slides'), I('/erp/r/testimonials', 'Reviews & testimonials', 'testimonials'), I('/erp/r/faqs', 'FAQ', 'faqs'), I('/erp/r/gallery', 'Gallery & reels', 'gallery'), I('/erp/media', 'Media library', 'media')] },
-    can.manageSettings(r) && { title: 'Site', items: [I('/erp/settings', 'Settings', 'settings'), I('/erp/customize', 'Customize', 'customize'), I('/erp/site-text', 'Website text', 'site-text'), can.managePaymentSettings(r) && I('/erp/payment-settings', 'Payment methods', 'payment-settings'), I('/erp/assistant', 'AI assistant', 'assistant'), I('/erp/r/menu', 'Menus', 'menu'), I('/erp/seo', 'SEO & go-live', 'seo'), I('/erp/r/page-seo', 'Page banners & SEO', 'page-seo'), I('/erp/r/redirects', 'Redirects', 'redirects')].filter(Boolean) as ReturnType<typeof I>[] },
-    { title: 'System', items: [I('/erp/notifications', 'Notifications', 'notifications'), can.manageUsers(r) && I('/erp/users', 'Staff & roles', 'users'), can.viewLogs(r) && I('/erp/logs', 'Activity log', 'logs'), can.backup(r) && I('/erp/backup', 'Backup & export', 'backup'), I('/erp/account', 'My account', 'account')].filter(Boolean) as ReturnType<typeof I>[] },
-  ].filter(Boolean) as { title: string; items: ReturnType<typeof I>[] }[];
+    { title: 'Reservations', items: [I('/erp/bookings', 'Bookings & invoices', 'bookings', Number(bk)), I('/erp/bookings/new', 'New booking', 'new-booking'), I('/erp/rooms', 'Rooms & photos', 'rooms'), I('/erp/availability', 'Room availability', 'availability'), I('/erp/payments', 'Payments', 'payments', Number(pay)), I('/erp/customers', 'Customers (CRM)', 'customers'), I('/erp/r/services', 'Services & food', 'services'), I('/erp/r/expenses', 'Expenses', 'expenses'), I('/erp/reports', 'Reports', 'reports')] },
+    { title: 'Dream tours', items: [I('/erp/custom-tours', 'Dream tour requests', 'dream', Number(dream)), I('/erp/plans', 'Tour plans & quotations', 'plans')] },
+    { title: 'Customers', items: [I('/erp/enquiries', 'Enquiries', 'enquiries', Number(enq)), I('/erp/messages', 'Contact messages', 'messages', Number(msg)), I('/erp/assistant/chats', 'AI chats', 'ai-chats', Number(aic)), I('/erp/subscribers', 'Newsletter', 'subscribers')] },
+    { title: 'Travel content', items: [I('/erp/r/tours', 'Tour packages', 'tours'), I('/erp/r/events', 'Events', 'events'), I('/erp/r/destinations', 'Destinations', 'destinations'), I('/erp/r/visas', 'Visa services', 'visas'), I('/erp/r/resorts', 'Resorts', 'resorts'), I('/erp/r/houseboats', 'Houseboats', 'houseboats')] },
+    { title: 'Blog & pages', items: [I('/erp/r/blog', 'Blog posts', 'blog'), I('/erp/r/blog-categories', 'Blog categories', 'blog-categories'), I('/erp/r/pages', 'Pages', 'pages')] },
+    { title: 'Offers & memories', items: [I('/erp/r/offers', 'Offers & promo codes', 'offers'), I('/erp/memories', 'Guest memories', 'memories', Number(mem))] },
+    { title: 'Homepage', items: [I('/erp/r/home-sections', 'Homepage builder', 'home-sections'), I('/erp/hero', 'Hero section', 'hero-slides'), I('/erp/r/testimonials', 'Reviews & testimonials', 'testimonials'), I('/erp/r/faqs', 'FAQ', 'faqs'), I('/erp/r/gallery', 'Gallery & reels', 'gallery'), I('/erp/media', 'Media library', 'media')] },
+    { title: 'Site', items: [I('/erp/settings', 'Settings', 'settings'), I('/erp/customize', 'Customize', 'customize'), I('/erp/site-text', 'Website text', 'site-text'), I('/erp/payment-settings', 'Payment methods', 'payment-settings'), I('/erp/assistant', 'AI assistant', 'assistant'), I('/erp/r/menu', 'Menus', 'menu'), I('/erp/seo', 'SEO & go-live', 'seo'), I('/erp/r/page-seo', 'Page banners & SEO', 'page-seo'), I('/erp/r/redirects', 'Redirects', 'redirects')] },
+    { title: 'System', items: [I('/erp/notifications', 'Notifications', 'notifications'), can.manageUsers(me) && I('/erp/users', 'Staff & permissions', 'users'), !can.manageUsers(me) && me.grants.length > 0 && I('/erp/access', 'Open sections', 'users'), I('/erp/logs', 'Activity log', 'logs'), can.backup(me) && I('/erp/backup', 'Backup & export', 'backup'), I('/erp/account', 'My account', 'account')] },
+  ];
+  // Only what is open for this person; the pages and APIs check it again.
+  const groups = all.map((g) => ({ title: g.title, items: g.items.filter((i): i is ReturnType<typeof I> => !!i && mayOpen(me, i.href)) })).filter((g) => g.items.length);
+  const { id, name, email, role, csrf } = me;
 
   return (
-    <AdminProvider me={me} media={mediaConfig((await getSettings()).media)}>
+    <AdminProvider me={{ id, name, email, role, csrf }} media={mediaConfig((await getSettings()).media)}>
       <Sidebar groups={groups} />
-      <BookingAlerts bookings={can.manageBookings(r)} />
+      <BookingAlerts bookings={can.manageBookings(me)} />
       <OfficePing active={onDuty} />
       <main id="main" className="min-h-dvh px-4 py-6 sm:px-6 lg:ml-64 lg:px-10 lg:py-8">{children}</main>
     </AdminProvider>

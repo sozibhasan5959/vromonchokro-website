@@ -6,7 +6,7 @@
 2. Add the environment variable `PAYMENT_ENCRYPTION_KEY` (random, at least 32 characters), then Redeploy.
    It is needed only to save online gateway credentials. Keep a private copy.
 3. In the ERP: Settings > Invoice (template, paper size, terms), Settings > Booking & payments (advance %),
-   Payment methods (bKash/Nagad/bank numbers, gateways), Staff & roles (add staff with PINs).
+   Payment methods (bKash/Nagad/bank numbers, gateways), Staff & permissions (add staff with PINs, open sections).
 
 ## Customer flow
 

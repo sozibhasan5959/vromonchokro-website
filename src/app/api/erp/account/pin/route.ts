@@ -1,13 +1,13 @@
 import bcrypt from 'bcryptjs';
 import { execute, queryOne } from '@/lib/db';
 import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
-import { hashPassword, logActivity, pinProblems, pinTaken } from '@/lib/server/auth';
+import { can, hashPassword, logActivity, pinProblems, pinTaken } from '@/lib/server/auth';
 import { readJson } from '@/lib/server/admin-resource';
 
 /** Set, change or remove the signed-in user's ERP PIN. Requires the current password or current PIN. */
 export function POST(req: Request) {
   return handle(async () => {
-    const me = await adminGuard(req);
+    const me = await adminGuard(req, can.manageUsers);
     const { current, pin, remove } = await readJson(req);
     const row = await queryOne<{ password_hash: string; pin_hash: string | null }>('SELECT password_hash, pin_hash FROM users WHERE id = ?', [me.id]);
     const cur = String(current || '');

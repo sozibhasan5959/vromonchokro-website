@@ -6,7 +6,7 @@ import { PRIORITIES, taskComment } from '@/lib/server/team';
 import { notifyPerson } from '@/lib/server/booking-alerts';
 import { cleanText } from '@/lib/server/sanitize';
 
-/** Create a task. Head team (owner/admin) can give tasks to anyone; others only to themselves. */
+/** Create a task. People with the "Give work to others" permission can give tasks to anyone; others only to themselves. */
 export function POST(req: Request) {
   return handle(async () => {
     const user = await adminGuard(req, can.team);
@@ -14,7 +14,7 @@ export function POST(req: Request) {
     const title = cleanText(String(b.title || ''), 255).trim();
     if (title.length < 3) throw new HttpError(422, 'Write a short title (at least 3 characters).');
     const to = b.assigned_to === null || b.assigned_to === '' || b.assigned_to === undefined ? user.id : Number(b.assigned_to);
-    if (to !== user.id && !can.assignTasks(user.role)) throw new HttpError(403, 'Only the owner or an admin can give tasks to other people.');
+    if (to !== user.id && !can.assign(user)) throw new HttpError(403, 'You can only add tasks for yourself.');
     if (!(await queryOne('SELECT id FROM users WHERE id = ? AND is_active = 1', [to]))) throw new HttpError(422, 'Choose a team member.');
     const priority = (PRIORITIES as readonly string[]).includes(b.priority) ? b.priority : 'normal';
     const due = typeof b.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.due_date) ? b.due_date : null;

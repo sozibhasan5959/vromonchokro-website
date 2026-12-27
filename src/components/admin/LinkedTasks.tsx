@@ -13,11 +13,11 @@ export async function LinkedTasks({ type, id, label, me }: { type: 'booking' | '
     activeStaff(),
   ]);
   if (rows === null) return null;
-  const head = can.assignTasks(me.role);
+  const head = can.headTeam(me);
   return (
     <Card title={`Tasks (${rows.filter((t) => t.status === 'todo' || t.status === 'in_progress').length} open)`}>
       {rows.length ? <ul className="-mx-5 mb-4 border-y border-ink-100">{rows.map((t) => <TaskLine key={t.id} t={t} today={dhakaToday()} canUpdate={head || t.assigned_to === me.id} />)}</ul> : <p className="mb-3 text-sm text-ink-500">No tasks yet.</p>}
-      <NewTask users={staff.filter((s) => head || s.id === me.id).map((s) => ({ id: s.id, name: s.name }))} me={me.id} canAssign={head} link={{ type, id, label }} compact />
+      <NewTask users={staff.filter((s) => can.assign(me) || s.id === me.id).map((s) => ({ id: s.id, name: s.name }))} me={me.id} canAssign={can.assign(me)} link={{ type, id, label }} compact />
     </Card>
   );
 }

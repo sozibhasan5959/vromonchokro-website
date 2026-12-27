@@ -14,7 +14,7 @@ const int = (v: unknown, min: number, max: number) => { const n = Number(v); ret
 /** One endpoint for the ERP "AI assistant" page: settings, providers (API keys), knowledge. Admins only. */
 export function POST(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageSettings);
+    const user = await adminGuard(req, can.use('assistant'));
     const b = await readJson(req);
     const id = int(b.id, 1, 2 ** 31);
     switch (b.action) {

@@ -27,7 +27,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
     <>
       <InvoiceStyles paper={paper} />
       <div className="no-print"><Link href={`/erp/bookings/${id}`} className="mb-4 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-900"><ArrowLeft className="size-4" />Back to booking {b.invoice_no}</Link></div>
-      <InvoiceToolbar templates={TEMPLATES} papers={PAPERS} value={{ template, paper, copies, lang, trip: sp.trip === '0' ? '0' : '1' }} bookingId={id} invoiceNo={b.invoice_no} hasTrip={hasTripInfo(trip)} canEdit={can.editBookings(me.role)} />
+      <InvoiceToolbar templates={TEMPLATES} papers={PAPERS} value={{ template, paper, copies, lang, trip: sp.trip === '0' ? '0' : '1' }} bookingId={id} invoiceNo={b.invoice_no} hasTrip={hasTripInfo(trip)} canEdit={can.editBookings(me)} />
       <div className="inv-wrap print-area" data-testid="invoice-sheets">
         {copies !== 'office' ? <Invoice data={customer} template={template} copy="customer" lang={lang} /> : null}
         {showTrip ? <TripSheet data={customer} trip={trip} lang={lang} /> : null}

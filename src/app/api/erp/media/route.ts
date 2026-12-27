@@ -5,7 +5,7 @@ import { saveUpload } from '@/lib/server/media';
 
 export function GET(req: Request) {
   return handle(async () => {
-    await adminGuard(req, can.manageContent);
+    await adminGuard(req, can.useMedia);
     const u = new URL(req.url);
     const q = (u.searchParams.get('q') || '').slice(0, 100);
     const page = Math.max(1, Number(u.searchParams.get('page')) || 1);
@@ -24,7 +24,7 @@ export function GET(req: Request) {
 
 export function POST(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageContent);
+    const user = await adminGuard(req, can.useMedia);
     const form = await req.formData().catch(() => null);
     if (!form) throw new HttpError(400, 'Expected a file upload');
     const files = form.getAll('file').filter((f): f is File => typeof f === 'object');

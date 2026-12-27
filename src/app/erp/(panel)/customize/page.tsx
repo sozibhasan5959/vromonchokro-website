@@ -7,7 +7,7 @@ import { PageTitle } from '@/components/admin/ui';
 export const metadata = { title: 'Customize' };
 
 export default async function CustomizePage() {
-  await requireUser(can.manageSettings);
+  await requireUser(can.use('customize'));
   const row = await queryOne<{ setting_value: string }>("SELECT setting_value FROM settings WHERE setting_key = 'customize'");
   let raw: unknown = {};
   try { raw = JSON.parse(row?.setting_value || '{}'); } catch { /* defaults */ }

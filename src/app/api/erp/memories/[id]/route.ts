@@ -11,7 +11,7 @@ type Ctx = { params: Promise<{ id: string }> };
 /** Approve / reject / feature / edit the text of a memory. */
 export function PATCH(req: Request, { params }: Ctx) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageContent);
+    const user = await adminGuard(req, can.use('memories'));
     const id = parseId((await params).id);
     const b = await readJson(req);
     const sets: string[] = [];
@@ -36,7 +36,7 @@ export function PATCH(req: Request, { params }: Ctx) {
 
 export function DELETE(req: Request, { params }: Ctx) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageContent);
+    const user = await adminGuard(req, can.use('memories'));
     const id = parseId((await params).id);
     const row = await queryOne<{ media_json: string | null }>('SELECT media_json FROM memories WHERE id = ?', [id]);
     if (!row) throw new HttpError(404, 'Not found');

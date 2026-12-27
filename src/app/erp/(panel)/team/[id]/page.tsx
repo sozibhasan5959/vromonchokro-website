@@ -20,7 +20,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   if (!Number.isInteger(id) || id <= 0) notFound();
   const u = await queryOne<StaffRow & { is_active: number }>('SELECT id, name, email, phone, job_title, avatar, role, last_login_at, is_active FROM users WHERE id = ?', [id]);
   if (!u || !u.is_active) notFound();
-  const head = can.assignTasks(me.role);
+  const head = can.headTeam(me);
   const self = me.id === id;
   const seeGps = head || self;
   const [history, open, done, enq, bk, activity, staff, load, latest] = await Promise.all([
@@ -29,7 +29,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
     query<TaskRow>(`${TASK_SELECT} WHERE t.assigned_to = ? AND t.status = 'done' ORDER BY t.completed_at DESC LIMIT 10`, [id]).catch(() => []),
     query<{ id: number; reference: string; name: string; status: string; item_title: string | null }>("SELECT id, reference, name, status, item_title FROM enquiries WHERE assigned_to = ? AND status IN ('new','contacted','follow_up') ORDER BY id DESC LIMIT 20", [id]),
     query<{ id: number; invoice_no: string; name: string; status: string; check_in: string | null }>("SELECT id, invoice_no, name, status, check_in FROM bookings WHERE assigned_to = ? AND status IN ('pending','confirmed') ORDER BY check_in IS NULL, check_in LIMIT 20", [id]).catch(() => []),
-    head || self ? query<{ action: string; entity: string | null; entity_id: string | null; created_at: string }>('SELECT action, entity, entity_id, created_at FROM activity_logs WHERE user_id = ? ORDER BY id DESC LIMIT 15', [id]) : Promise.resolve([]),
+    head || self ? query<{ action: string; entity: string | null; entity_id: string | null; created_at: string }>(`SELECT action, entity, entity_id, created_at FROM activity_logs WHERE user_id = ?${can.manageUsers(me) ? '' : " AND NOT (entity <=> 'user' AND action NOT IN ('login','login_pin','status'))"} ORDER BY id DESC LIMIT 15`, [id]) : Promise.resolve([]),
     activeStaff(), workload(), latestStatuses(),
   ]);
   const now = latest.get(id);
@@ -69,7 +69,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
           <section id="tasks" className="scroll-mt-24">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500">Open tasks ({open.length}{l?.overdue ? `, ${l.overdue} overdue` : ''})</h2>
-              {head || self ? <NewTask users={staff.filter((s) => head || s.id === me.id).map((s) => ({ id: s.id, name: s.name }))} me={head ? id : me.id} canAssign={head} compact /> : null}
+              {can.assign(me) || self ? <NewTask users={staff.filter((s) => can.assign(me) || s.id === me.id).map((s) => ({ id: s.id, name: s.name }))} me={can.assign(me) ? id : me.id} canAssign={can.assign(me)} compact /> : null}
             </div>
             {open.length ? <ul className="overflow-hidden rounded-xl border border-ink-100 bg-white">{open.map((t) => <TaskLine key={t.id} t={t} today={today} showAssignee={false} />)}</ul> : <Empty>No open tasks.</Empty>}
           </section>

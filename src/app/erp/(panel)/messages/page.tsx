@@ -8,7 +8,7 @@ import { Empty, PageTitle, Pager, btn, fmtDate } from '@/components/admin/ui';
 export const metadata = { title: 'Contact messages' };
 
 export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ page?: string; unread?: string }> }) {
-  const me = await requireUser(can.manageEnquiries);
+  const me = await requireUser(can.use('messages'));
   const sp = await searchParams;
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const where = sp.unread ? 'WHERE is_read = 0' : '';
@@ -30,7 +30,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                 </div>
                 <div className="flex gap-1">
                   <RowButton path={`/api/erp/messages/${m.id}`} method="PATCH" body={{ is_read: !m.is_read }} className={btn.ghost} label={m.is_read ? <><Mail className="size-4" /><span className="sr-only">Mark unread</span></> : <><MailOpen className="size-4" /><span className="sr-only">Mark read</span></>} />
-                  {can.manageSettings(me.role) ? <RowButton path={`/api/erp/messages/${m.id}`} method="DELETE" danger confirmText="Delete this message?" label={<><DeleteIcon /><span className="sr-only">Delete</span></>} /> : null}
+                  {can.manageSettings(me) ? <RowButton path={`/api/erp/messages/${m.id}`} method="DELETE" danger confirmText="Delete this message?" label={<><DeleteIcon /><span className="sr-only">Delete</span></>} /> : null}
                 </div>
               </div>
               <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink-700">{m.message}</p>

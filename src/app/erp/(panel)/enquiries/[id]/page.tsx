@@ -83,12 +83,12 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
           </Card>
         </div>
         <aside className="space-y-6">
-          {can.manageBookings(me.role) ? (
+          {can.manageBookings(me) ? (
             <Card title="Booking">
               {booking ? <Link href={`/erp/bookings/${booking.id}`} className="font-mono font-semibold text-forest-800 underline">{booking.invoice_no}</Link> : <><p className="mb-3 text-sm text-ink-500">Guest ready to book? Create a booking with an invoice number, price and payment tracking.</p><ConvertEnquiry id={e.id} /></>}
             </Card>
           ) : null}
-          <Card title="Manage"><EnquiryControls id={e.id} status={e.status} assignedTo={e.assigned_to} users={users} /></Card>
+          <Card title="Manage"><EnquiryControls id={e.id} status={e.status} assignedTo={e.assigned_to} users={users} canAssign={can.assign(me)} /></Card>
           <LinkedTasks type="enquiry" id={e.id} label={`enquiry ${e.reference}`} me={me} />
           <Card title="Technical"><p className="break-all text-xs text-ink-500">IP {e.ip || '–'}<br />{e.user_agent || ''}</p></Card>
         </aside>

@@ -7,11 +7,10 @@ Added in round 4. Turn it on by importing `database/migrations/008_tasks_team.sq
 
 | Action | Owner (super admin) / Admin | Everyone else on the team |
 |---|---|---|
-| Give a task to anyone | Yes | No, only to themselves |
+| Give work to others (tasks, enquiries, bookings, dream tours) | Super admin; anyone with the permission "Give work to others" | No, only to themselves |
 | See every task ("Whole team" tab) | Yes | Only tasks given to them or by them |
 | Start / finish a task | If it is theirs | If it is theirs |
 | Edit, re-assign, cancel or delete a task | Yes | Only tasks they created (re-assign needs admin) |
-| Assign an enquiry to a team member | Anyone who can manage enquiries | Same |
 | Post own status (where I am, what I am doing) | Yes | Yes |
 | See the team board | Yes | Yes |
 | See GPS map links | Yes | Only their own |

@@ -18,7 +18,7 @@ const BASE = `
   SELECT ${KEY('phone')} AS k, phone, name, email, 0, 1, 0, 0, created_at FROM enquiries WHERE phone IS NOT NULL AND phone <> ''`;
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<SP> }) {
-  await requireUser(can.manageBookings);
+  await requireUser(can.use('customers'));
   const sp = await searchParams;
   const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const q = (sp.q || '').trim().slice(0, 80);

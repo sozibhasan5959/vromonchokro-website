@@ -11,7 +11,7 @@ const MEDIA = /^(\/(seed|uploads|brand)\/|https:\/\/)\S+$/;
 /** Save the hero: background mode, video, texts and which texts show. */
 export function PUT(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageContent);
+    const user = await adminGuard(req, can.use('homepage'));
     const body = await readJson(req);
     const cfg = heroConfig(body);
     const errors: Record<string, string> = {};
@@ -40,7 +40,7 @@ export function PUT(req: Request) {
 /** Photo slides: add, show/hide, reorder, rename, delete. */
 export function POST(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageContent);
+    const user = await adminGuard(req, can.use('homepage'));
     const body = await readJson(req);
     const id = Number(body.id) || 0;
     const one = async () => {

@@ -1,7 +1,7 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
 import { headers } from 'next/headers';
-import { getSessionUser, type Role, type SessionUser } from './auth';
+import { getSessionUser, mayOpen, type SessionUser } from './auth';
 import { sameOrigin } from './request';
 
 export class HttpError extends Error {
@@ -13,13 +13,13 @@ export class HttpError extends Error {
 export const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 
 /**
- * Guard for admin API routes: signed-in user, allowed role, and for state-changing methods
+ * Guard for admin API routes: signed-in user, a section that is open for them, and for state-changing methods
  * a same-origin request carrying the session's CSRF token in the X-CSRF-Token header.
  */
-export async function adminGuard(req: Request, check?: (r: Role) => boolean): Promise<SessionUser> {
+export async function adminGuard(req: Request, check?: (u: SessionUser) => boolean): Promise<SessionUser> {
   const user = await getSessionUser();
   if (!user) throw new HttpError(401, 'Not signed in');
-  if (check && !check(user.role)) throw new HttpError(403, 'Your role does not allow this action');
+  if ((check && !check(user)) || !mayOpen(user, new URL(req.url).pathname)) throw new HttpError(403, 'This is not open for you');
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     const token = (await headers()).get('x-csrf-token');
     if (!(await sameOrigin()) || !token || token !== user.csrf) throw new HttpError(403, 'Security check failed. Reload the page and try again.');

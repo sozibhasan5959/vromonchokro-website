@@ -7,7 +7,7 @@ import { encryptionReady } from '@/lib/server/secret-box';
 /** Google connection used to read partner sheets. Secrets are sealed in app_secrets and never sent back. */
 export function GET(req: Request) {
   return handle(async () => {
-    await adminGuard(req, can.manageBookings);
+    await adminGuard(req, can.viewAvailability);
     return json(await connectionInfo());
   });
 }

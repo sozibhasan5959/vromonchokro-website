@@ -1,13 +1,13 @@
 import 'server-only';
 import { getResource, type Resource } from '../admin/resources';
-import { can, type SessionUser } from './auth';
+import { type SessionUser } from './auth';
 import { adminGuard, HttpError } from './api';
 
-/** Resolve a resource key and check the user's role against it. */
+/** Resolve a resource key and check that its section is open for the user. */
 export async function guardResource(req: Request, key: string): Promise<{ r: Resource; user: SessionUser }> {
   const r = getResource(key);
   if (!r) throw new HttpError(404, 'Unknown section');
-  const user = await adminGuard(req, can[r.perm || 'manageContent']);
+  const user = await adminGuard(req); // the address decides the section (lib/sections.ts)
   return { r, user };
 }
 

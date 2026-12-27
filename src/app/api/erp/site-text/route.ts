@@ -9,7 +9,7 @@ import { cleanText } from '@/lib/server/sanitize';
 /** Save interface-text overrides. Only keys that exist in the dictionary and differ from the default are stored. */
 export function PUT(req: Request) {
   return handle(async () => {
-    const user = await adminGuard(req, can.manageSettings);
+    const user = await adminGuard(req, can.use('customize'));
     const b = await readJson(req);
     const out: { bn: Record<string, string>; en: Record<string, string> } = { bn: {}, en: {} };
     for (const lang of ['bn', 'en'] as const) {

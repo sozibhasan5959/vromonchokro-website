@@ -7,7 +7,7 @@ import { PageTitle } from '@/components/admin/ui';
 export const metadata = { title: 'Hero section' };
 
 export default async function HeroPage() {
-  await requireUser(can.manageContent);
+  await requireUser(can.use('homepage'));
   const [cfgRow, home, slides] = await Promise.all([
     queryOne<{ setting_value: string }>("SELECT setting_value FROM settings WHERE setting_key = 'hero'"),
     queryOne<{ heading_bn: string | null; heading_en: string | null; subheading_bn: string | null; subheading_en: string | null }>("SELECT heading_bn, heading_en, subheading_bn, subheading_en FROM home_sections WHERE section_key = 'hero'"),

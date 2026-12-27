@@ -47,8 +47,8 @@ export default async function BookingDetail({ params, searchParams }: { params: 
   const tot = invoiceTotals(b, await bookingRoomLines(b, 'en'));
   const nameOf = (uid: number | null) => (uid ? staff.find((s) => s.id === Number(uid))?.name ?? null : null);
   const autoMin = await minPercent({ ...b, min_pay_percent: null } as typeof b, paySettings((await getSettings()).booking));
-  const canEdit = can.editBookings(me.role);
-  const canVerify = can.verifyPayments(me.role);
+  const canEdit = can.editBookings(me);
+  const canVerify = can.verifyPayments(me);
   const n = nights(b.check_in, b.check_out);
   const link = `${origin}${lp(b.locale === 'bn' ? 'bn' : 'en', `/booking/${b.token}`)}`;
   const d = String(b.phone).replace(/\D/g, '');
@@ -82,7 +82,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
           <Link href={`/erp/bookings/${id}/invoice`} className={btn.primary}><FileText className="size-4" />Invoice (print / PDF)</Link>
         </div>
       </div>
-      <BookingDesk staff={staff} canEdit={canEdit} canRelease={canEdit || canVerify} canAssign={can.manageBookings(me.role)} total={tot.total} due={tot.due} waiting={payments.filter((p) => p.status === 'pending').length}
+      <BookingDesk staff={staff} canEdit={canEdit} canRelease={canEdit || canVerify} canAssign={can.assign(me)} total={tot.total} due={tot.due} waiting={payments.filter((p) => p.status === 'pending').length}
         b={{ id, status: b.status, assigned_to: b.assigned_to ?? null, checkout_staff: b.checkout_staff ?? null, email: b.email ?? null,
           checked_in_at: b.checked_in_at, in_at: fmtDate(b.checked_in_at, true), in_by: nameOf(b.checked_in_by), checked_out_at: b.checked_out_at, out_at: fmtDate(b.checked_out_at, true), out_by: nameOf(b.checked_out_by),
           invoice_released_at: b.invoice_released_at, released_at: fmtDate(b.invoice_released_at, true), released_by: nameOf(b.invoice_released_by), invoice_mailed_at: b.invoice_mailed_at }} />
@@ -169,7 +169,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
           <Card title="Trip plan for the guest"><TripPlanForm id={id} value={b.trip_plan || ''} /><Link href={`/erp/bookings/${id}/invoice?copies=customer&trip=1`} className="mt-3 inline-block text-sm font-semibold text-forest-800 underline">Preview / download trip PDF</Link></Card>
           <Card title="Office note"><InternalNote id={id} value={b.internal_note || ''} canEdit={canEdit} /></Card>
           <Card title="Technical"><p className="break-all text-xs text-ink-500">IP {b.ip || '–'}<br />{b.user_agent || ''}</p></Card>
-          {can.deleteBookings(me.role) ? (
+          {can.deleteBookings(me) ? (
             <Card title="Delete">
               <p className="mb-3 text-sm text-ink-700">For wrong or test bookings. Only the master admin can delete, with their password. To keep the record, set the status to Cancelled instead.</p>
               <DeleteBooking id={id} invoiceNo={b.invoice_no} name={b.name} paid={Number(b.paid_amount || 0)} after="list" />

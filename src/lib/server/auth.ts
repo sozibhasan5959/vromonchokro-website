@@ -1,16 +1,23 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { execute, query, queryOne } from '../db';
 import { clientIp, userAgent } from './request';
 import { envOwnerPin, matchesEnvOwnerPin, ownerForEnvPin } from './owner-pin';
 import { ensureMigrated } from './auto-migrate';
+import { parseSections, roleSections, SECTIONS, sectionsFor } from '../sections';
 
 export const ROLES = ['super_admin', 'admin', 'editor', 'support', 'reservations', 'accounts'] as const;
 export type Role = (typeof ROLES)[number];
-export type SessionUser = { id: number; name: string; email: string; role: Role; csrf: string };
+export type SessionUser = {
+  id: number; name: string; email: string; role: Role; csrf: string;
+  /** Hand-picked sections, null = the usual ones for the role. */
+  sections: string[] | null;
+  /** Sections the super admin lets this person open for others. */
+  grants: string[];
+};
 
 export const SESSION_COOKIE = 'vc_erp';
 const SESSION_DAYS = 7;
@@ -31,29 +38,63 @@ export function passwordProblems(pw: string): string | null {
   return null;
 }
 
-/** Role capabilities. Keep this the single source of truth for authorization. */
+/** Who is asking: the role, plus the sections picked by hand for this person (null = the usual ones for the role). */
+export type Who = { role: Role; sections?: string[] | null };
+/** The sections this person can work in. The super admin has all of them, always. */
+export const sectionsOf = (u: Who): string[] => (u.role === 'super_admin' || !u.sections ? roleSections(u.role) : u.sections);
+const has = (u: Who, ...keys: string[]) => u.role === 'super_admin' || sectionsOf(u).some((k) => keys.includes(k));
+const CONTENT_SECTIONS = SECTIONS.filter((s) => s.group === 'Website content').map((s) => s.key);
+
+/** What a person may do. Keep this the single source of truth for authorization (sections live in lib/sections.ts). */
 export const can = {
-  manageContent: (r: Role) => ['super_admin', 'admin', 'editor'].includes(r),
-  manageEnquiries: (r: Role) => ['super_admin', 'admin', 'editor', 'support', 'reservations'].includes(r),
-  /** View and work on bookings: everyone except content editors. */
-  manageBookings: (r: Role) => ['super_admin', 'admin', 'support', 'reservations', 'accounts'].includes(r),
+  /** True when the person has any of these sections. */
+  use: (...keys: string[]) => (u: Who) => has(u, ...keys),
+  /** Pick and upload photos: everyone who edits something with a photo. */
+  useMedia: (u: Who) => has(u, ...CONTENT_SECTIONS, 'custom_tours', 'rooms', 'settings', 'customize', 'seo'),
+  manageEnquiries: (u: Who) => has(u, 'enquiries'),
+  /** View and work on bookings. */
+  manageBookings: (u: Who) => has(u, 'bookings', 'bookings_edit'),
   /** Change prices, confirm or cancel bookings. */
-  editBookings: (r: Role) => ['super_admin', 'admin', 'reservations'].includes(r),
+  editBookings: (u: Who) => has(u, 'bookings_edit'),
+  customTours: (u: Who) => has(u, 'custom_tours'),
+  viewPayments: (u: Who) => has(u, 'payments_view', 'payments'),
   /** Verify, reject or refund payments. */
-  verifyPayments: (r: Role) => ['super_admin', 'admin', 'accounts'].includes(r),
+  verifyPayments: (u: Who) => has(u, 'payments'),
+  viewAvailability: (u: Who) => has(u, 'availability'),
+  editRooms: (u: Who) => has(u, 'rooms'),
+  /** Block dates by hand: needs both the rooms and the availability section. */
+  blockRooms: (u: Who) => has(u, 'rooms') && has(u, 'availability'),
   /** Payment gateway credentials and manual payment accounts. */
-  managePaymentSettings: (r: Role) => r === 'super_admin' || r === 'admin',
-  manageSettings: (r: Role) => r === 'super_admin' || r === 'admin',
-  manageUsers: (r: Role) => r === 'super_admin',
-  /** Delete a booking for good: the master admin only, after re-entering the password. */
-  deleteBookings: (r: Role) => r === 'super_admin',
-  backup: (r: Role) => r === 'super_admin' || r === 'admin',
-  viewLogs: (r: Role) => r === 'super_admin' || r === 'admin',
-  /** Head team: give tasks to anyone, see everyone's tasks and GPS location. */
-  assignTasks: (r: Role) => r === 'super_admin' || r === 'admin',
-  /** Every signed-in staff member: own tasks, own status, the team board. */
-  team: (_r: Role) => true,
+  managePaymentSettings: (u: Who) => has(u, 'payment_settings'),
+  manageSettings: (u: Who) => has(u, 'settings'),
+  viewLogs: (u: Who) => has(u, 'logs'),
+  /** Manager view: everyone's tasks, attendance, reports and location. */
+  headTeam: (u: Who) => has(u, 'team_head'),
+  /** Give tasks, bookings, enquiries and dream tours to other people. The super admin decides who may. */
+  assign: (u: Who) => has(u, 'assign'),
+  /** Every signed-in staff member: own tasks, own status. */
+  team: (_u: Who) => true,
+  // Never given away: staff accounts, PINs, passwords, sections, the full database file and deleting a booking.
+  manageUsers: (u: Who) => u.role === 'super_admin',
+  deleteBookings: (u: Who) => u.role === 'super_admin',
+  backup: (u: Who) => u.role === 'super_admin',
 };
+
+/** Whether this person may open this ERP address at all. Addresses nobody listed are closed for hand-picked staff. */
+export function mayOpen(u: Who & { id: number }, path: string): boolean {
+  if (u.role === 'super_admin') return true;
+  const s = sectionsFor(path);
+  if (s === 'base' || s === 'self') return true;
+  if (path === `/erp/team/${u.id}`) return true; // own profile and photo
+  if (s === null) return !u.sections;
+  return has(u, ...s);
+}
+
+/** Ids of the active staff who pass a check (for alerts and automatic assignment). */
+export async function staffWho(check: (u: Who) => boolean): Promise<{ id: number; role: Role }[]> {
+  const rows = await query<{ id: number; role: Role; sections: string | null }>('SELECT id, role, sections FROM users WHERE is_active = 1 ORDER BY id');
+  return rows.filter((u) => check({ role: u.role, sections: parseSections(u.sections) }));
+}
 
 const recheckFails = new Map<number, number[]>();
 /**
@@ -188,22 +229,24 @@ export async function logout() {
 export async function getSessionUser(): Promise<SessionUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
-  const row = await queryOne<{ id: number; name: string; email: string; role: Role; csrf_token: string; is_active: number; sid: string; stale: number }>(
-    `SELECT u.id, u.name, u.email, u.role, u.is_active, s.csrf_token, s.id AS sid, (s.last_seen_at < NOW() - INTERVAL 5 MINUTE) AS stale
+  const row = await queryOne<{ id: number; name: string; email: string; role: Role; csrf_token: string; is_active: number; sid: string; stale: number; sections: string | null; grants: string | null }>(
+    `SELECT u.id, u.name, u.email, u.role, u.is_active, u.sections, u.\`grants\`, s.csrf_token, s.id AS sid, (s.last_seen_at < NOW() - INTERVAL 5 MINUTE) AS stale
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = ? AND s.expires_at > NOW()`,
     [sha256(token)],
   );
   if (!row || !row.is_active) return null;
   if (row.stale) await execute('UPDATE sessions SET last_seen_at = NOW() WHERE id = ?', [row.sid]);
-  return { id: row.id, name: row.name, email: row.email, role: row.role, csrf: row.csrf_token };
+  return { id: row.id, name: row.name, email: row.email, role: row.role, csrf: row.csrf_token, sections: row.role === 'super_admin' ? null : parseSections(row.sections), grants: parseSections(row.grants) || [] };
 }
 
-/** For admin pages: redirect to login when signed out, to the dashboard when the role lacks access. */
-export async function requireUser(check?: (r: Role) => boolean): Promise<SessionUser> {
+/** For admin pages: to the login when signed out, to the dashboard when the section is not open for this person. */
+export async function requireUser(check?: (u: SessionUser) => boolean): Promise<SessionUser> {
   const user = await getSessionUser();
   if (!user) redirect('/erp/login');
-  if (check && !check(user.role)) redirect('/erp?denied=1');
+  // The address comes from middleware.ts, which sets (and overwrites) this header on every ERP request.
+  const path = (await headers()).get('x-vc-erp-path');
+  if ((check && !check(user)) || (path ? !mayOpen(user, path) : !!user.sections)) redirect('/erp?denied=1');
   return user;
 }
 

@@ -12,7 +12,7 @@ const shift = (ym: string, n: number) => { const d = new Date(`${ym}-01T00:00:00
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ month?: string; day?: string }> }) {
   const me = await requireUser();
-  const head = can.assignTasks(me.role);
+  const head = can.headTeam(me);
   const now = dhakaNow();
   const sp = await searchParams;
   const month = /^\d{4}-\d{2}$/.test(sp.month || '') && sp.month! <= now.slice(0, 7) ? sp.month! : now.slice(0, 7);

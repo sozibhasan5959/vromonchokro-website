@@ -13,6 +13,7 @@ type SP = Record<string, string | undefined>;
 
 export default async function EnquiriesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const me = await requireUser(can.manageEnquiries);
+  const canAssign = can.assign(me);
   const sp = await searchParams;
   const f = { status: sp.status, kind: sp.kind, q: sp.q, from: sp.from, to: sp.to, assigned: sp.mine ? String(me.id) : sp.assigned };
   const [data, users] = await Promise.all([listEnquiries(f, Number(sp.page) || 1), query<{ id: number; name: string }>('SELECT id, name FROM users WHERE is_active = 1 ORDER BY name')]);
@@ -61,7 +62,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
                   <td className="px-3 py-3">{e.name}<div className="text-xs text-ink-500">{e.phone}</div></td>
                   <td className="max-w-[260px] px-3 py-3"><span className="line-clamp-2">{e.item_title || e.destination || '–'}</span><div className="text-xs capitalize text-ink-500">{e.kind}</div></td>
                   <td className="px-3 py-3 whitespace-nowrap">{dmy(e.travel_date) || '–'}<div className="text-xs text-ink-500">{e.adults} adult{e.adults === 1 ? '' : 's'}{e.children ? `, ${e.children} child` : ''}</div></td>
-                  <td className="px-3 py-3 text-ink-700"><AssignSelect id={e.id} assignedTo={e.assigned_to ?? null} users={users} /></td>
+                  <td className="px-3 py-3 text-ink-700"><AssignSelect id={e.id} assignedTo={e.assigned_to ?? null} users={users} canAssign={canAssign} /></td>
                   <td className="px-4 py-3"><Badge value={e.status} /></td>
                 </tr>
               ))}

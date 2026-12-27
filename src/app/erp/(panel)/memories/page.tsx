@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 const TABS = [['pending', 'Waiting for review'], ['approved', 'On the website'], ['rejected', 'Rejected']] as const;
 
 export default async function MemoriesAdminPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  await requireUser(can.manageContent);
+  await requireUser(can.use('memories'));
   const sp = await searchParams;
   const status = TABS.some(([k]) => k === sp.status) ? sp.status! : 'pending';
   const counts = await query<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM memories GROUP BY status').catch(() => []);

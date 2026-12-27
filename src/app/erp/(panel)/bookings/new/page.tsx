@@ -19,7 +19,7 @@ export default async function NewBookingPage() {
     <>
       <Link href="/erp/bookings" className="mb-4 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-900"><ArrowLeft className="size-4" />All bookings</Link>
       <PageTitle title="New booking" sub="For bookings taken by phone, WhatsApp or at the office. Rooms, services, food and the advance in one place; the invoice is made automatically." />
-      <NewBookingForm me={{ id: me.id, name: me.name }} staff={staff} canVerify={can.verifyPayments(me.role)}
+      <NewBookingForm me={{ id: me.id, name: me.name }} staff={staff} canVerify={can.verifyPayments(me)} canAssign={can.assign(me)}
         options={items.map((i) => ({ key: i.key, label: i.title, type: i.type, price: i.price }))}
         catalog={catalog.map((c) => ({ ...c, price: Number(c.price) }))} />
     </>

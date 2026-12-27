@@ -16,7 +16,7 @@ const GROUPS = [['working', 'Working now'], ['away', 'On leave'], ['out', 'Not i
 
 export default async function TeamPage() {
   const me = await requireUser(can.team);
-  const head = can.assignTasks(me.role);
+  const head = can.headTeam(me);
   const today = dhakaToday();
   const [staff, status, load, att, tasks, myTasks] = await Promise.all([
     activeStaff(), latestStatuses(), workload(), attendanceToday(today), openTasks(),
@@ -52,7 +52,7 @@ export default async function TeamPage() {
             <section key={g} aria-labelledby={`g-${g}`}>
               <h2 id={`g-${g}`} className="mb-3 text-sm font-semibold text-ink-700">{title} <span className="ml-1 rounded-full bg-sand-200 px-2 py-0.5 text-xs">{list.length}</span></h2>
               <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {list.map(({ u, st }) => <StatusCard key={u.id} u={u} s={status.get(u.id)} st={st} load={load.get(u.id)} tasks={tasks.get(u.id)} today={today} showGps={head || u.id === me.id} canAssign={head} isMe={u.id === me.id} />)}
+                {list.map(({ u, st }) => <StatusCard key={u.id} u={u} s={status.get(u.id)} st={st} load={load.get(u.id)} tasks={tasks.get(u.id)} today={today} showGps={head || u.id === me.id} canAssign={can.assign(me)} isMe={u.id === me.id} />)}
               </ul>
             </section>
           );

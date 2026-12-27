@@ -21,6 +21,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
     if (b.assigned_to !== undefined) {
       const a = b.assigned_to === null || b.assigned_to === '' ? null : Number(b.assigned_to);
       if (a !== null && !(await queryOne('SELECT id FROM users WHERE id = ? AND is_active = 1', [a]))) throw new HttpError(422, 'Unknown user');
+      if (a !== old.assigned_to && !can.assign(user)) throw new HttpError(403, 'You cannot give enquiries to other people.');
       sets.push('assigned_to = ?'); vals.push(a);
     }
     if (!sets.length) throw new HttpError(400, 'Nothing to update');

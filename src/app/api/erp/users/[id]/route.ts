@@ -4,6 +4,14 @@ import bcrypt from 'bcryptjs';
 import { ROLES, can, hashPassword, logActivity, passwordProblems, pinProblems, pinTaken } from '@/lib/server/auth';
 import { parseId, readJson } from '@/lib/server/admin-resource';
 import { cleanText } from '@/lib/server/sanitize';
+import { parseSections, SECTION_KEYS } from '@/lib/sections';
+
+/** null = usual for the role; otherwise only known section keys. */
+const list = (v: unknown) => {
+  if (v === null) return null;
+  if (!Array.isArray(v) || v.some((k) => !SECTION_KEYS.includes(k))) throw new HttpError(422, 'Unknown section');
+  return JSON.stringify(parseSections(v));
+};
 
 
 async function activeOwners() {
@@ -18,7 +26,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
     const target = await queryOne<{ role: string; is_active: number }>('SELECT role, is_active FROM users WHERE id = ?', [id]);
     if (!target) throw new HttpError(404, 'Not found');
     const b = await readJson(req);
-    const sets: string[] = []; const vals: (string | number)[] = [];
+    const sets: string[] = []; const vals: (string | number | null)[] = [];
     let endSessions = false;
 
     if (b.name !== undefined) { const n = cleanText(b.name, 120); if (n.length < 2) throw new HttpError(422, 'Name is too short'); sets.push('name = ?'); vals.push(n); }
@@ -49,6 +57,10 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
       }
       endSessions = true;
     }
+    // Sections: what this person may open, and what they may open for others. Works from their next click.
+    if (b.sections !== undefined) { sets.push('sections = ?'); vals.push(list(b.sections)); }
+    if (b.grants !== undefined) { sets.push('`grants` = ?'); vals.push(b.grants === null || (Array.isArray(b.grants) && !b.grants.length) ? null : list(b.grants)); }
+    if ((b.sections !== undefined || b.grants !== undefined) && target.role === 'super_admin') throw new HttpError(422, 'A super admin always has every section.');
     if (b.unlock) sets.push('failed_logins = 0', 'locked_until = NULL');
     if (!sets.length) throw new HttpError(400, 'Nothing to update');
 

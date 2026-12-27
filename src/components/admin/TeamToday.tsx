@@ -13,7 +13,7 @@ type MyBooking = { id: number; invoice_no: string; name: string; phone: string; 
 
 /** Dashboard strip: my status and open tasks; for the head team, everyone's live status. */
 export async function TeamToday({ me }: { me: SessionUser }) {
-  const head = can.assignTasks(me.role);
+  const head = can.headTeam(me);
   const [bookings, enquiries, tasks, status, staff, att] = await Promise.all([
     query<MyBooking>(`SELECT id, invoice_no, name, phone, COALESCE(item_title, destination) AS item, check_in, status, checked_in_at, checked_out_at, total, paid_amount, (checkout_staff = ? AND NOT (assigned_to <=> ?)) AS only_out FROM bookings WHERE (assigned_to = ? OR checkout_staff = ?) AND status IN ('pending','confirmed') AND awaiting_payment = 0 ORDER BY check_in IS NULL, check_in LIMIT 12`, [me.id, me.id, me.id, me.id]).catch(() => []),
     query<{ id: number; reference: string; name: string; phone: string; item: string | null; status: string }>("SELECT id, reference, name, phone, COALESCE(item_title, destination, kind) AS item, status FROM enquiries WHERE assigned_to = ? AND status IN ('new','contacted','follow_up') ORDER BY id DESC LIMIT 8", [me.id]).catch(() => []),
@@ -31,7 +31,7 @@ export async function TeamToday({ me }: { me: SessionUser }) {
       <div className="min-w-0 rounded-xl border border-ink-100 bg-white p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500">My work</h2>
-          <span className="flex items-center gap-2 text-sm">{p ? <Chip tone={p.tone}>{my.label}</Chip> : <span className="text-ink-500">{my.label}</span>}<Link href="/erp/team" className="font-semibold text-forest-800 underline">Update status</Link></span>
+          <span className="flex items-center gap-2 text-sm">{p ? <Chip tone={p.tone}>{my.label}</Chip> : <span className="text-ink-500">{my.label}</span>}<Link href={can.use('team')(me) ? '/erp/team' : `/erp/team/${me.id}`} className="font-semibold text-forest-800 underline">Update status</Link></span>
         </div>
         {tasks.length ? <ul className="-mx-5 border-t border-ink-100">{tasks.map((t) => <TaskLine key={t.id} t={t} today={dhakaToday()} showAssignee={false} canUpdate />)}</ul> : <p className="text-sm text-ink-500">No open tasks. <Link href="/erp/tasks" className="text-forest-800 underline">See tasks</Link></p>}
         {bookings.length ? (
@@ -43,7 +43,7 @@ export async function TeamToday({ me }: { me: SessionUser }) {
                 const title = <><span className="font-semibold text-forest-900">{b.name}</span> <span className="text-ink-700">{b.item}</span></>;
                 return (
                   <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-ink-100 px-5 py-3 text-sm last:border-0">
-                    <div className="min-w-0 flex-1">{can.manageBookings(me.role) ? <Link href={`/erp/bookings/${b.id}`} className="hover:underline">{title}</Link> : <span>{title}</span>}
+                    <div className="min-w-0 flex-1">{can.manageBookings(me) ? <Link href={`/erp/bookings/${b.id}`} className="hover:underline">{title}</Link> : <span>{title}</span>}
                       <p className="text-xs text-ink-500"><span className="font-mono">{b.invoice_no}</span> · <a href={`tel:${b.phone}`} className="underline">{b.phone}</a>{b.check_in ? ` · ${dmy(b.check_in)}` : ''}{due > 0 ? <b className="text-ember-700"> · due ৳{due.toLocaleString('en-IN')}</b> : ''}{Number(b.only_out) ? ' · check-out only' : ''}</p></div>
                     <StayButtons b={b} small />
                   </li>
@@ -58,7 +58,7 @@ export async function TeamToday({ me }: { me: SessionUser }) {
             <ul className="-mx-5 border-t border-ink-100">
               {enquiries.map((e) => (
                 <li key={e.id} className="flex flex-wrap items-center gap-3 border-b border-ink-100 px-5 py-2.5 text-sm last:border-0">
-                  <div className="min-w-0 flex-1">{can.manageEnquiries(me.role) ? <Link href={`/erp/enquiries/${e.id}`} className="font-semibold text-forest-900 hover:underline">{e.name}</Link> : <span className="font-semibold text-forest-900">{e.name}</span>} <span className="text-ink-700">{e.item}</span><p className="text-xs text-ink-500">{e.reference} · <a href={`tel:${e.phone}`} className="underline">{e.phone}</a></p></div>
+                  <div className="min-w-0 flex-1">{can.manageEnquiries(me) ? <Link href={`/erp/enquiries/${e.id}`} className="font-semibold text-forest-900 hover:underline">{e.name}</Link> : <span className="font-semibold text-forest-900">{e.name}</span>} <span className="text-ink-700">{e.item}</span><p className="text-xs text-ink-500">{e.reference} · <a href={`tel:${e.phone}`} className="underline">{e.phone}</a></p></div>
                   <Badge value={e.status} />
                 </li>
               ))}

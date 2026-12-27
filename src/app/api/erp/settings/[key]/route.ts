@@ -25,8 +25,14 @@ export function PUT(req: Request, { params }: { params: Promise<{ key: string }>
         if (!(f.key in body)) continue;
         const raw = body[f.key];
         if (f.type === 'checkbox') { merged[f.key] = !!raw; continue; }
-        const v = cleanText(raw, f.max ?? 1000);
+        const v = cleanText(raw, f.type === 'number' ? 20 : f.max ?? 1000);
         if (!v) { merged[f.key] = ''; continue; }
+        if (f.type === 'number') {
+          const n = Number(v);
+          if (Number.isFinite(n) && ((n >= (f.min ?? -Infinity) && n <= (f.max ?? Infinity)) || (f.orZero && n === 0))) merged[f.key] = n;
+          else errors[f.key] = `Write a number from ${f.min} to ${f.max}`;
+          continue;
+        }
         const bad =
           (f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) ||
           (f.type === 'phone' && !/^\+?[0-9 ()-]{6,20}$/.test(v)) ||

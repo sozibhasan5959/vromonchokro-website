@@ -157,7 +157,8 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
     await admin.locator('#f-media_url').fill(YT);
     await expect(admin.getByText('YouTube').first()).toBeVisible();
     await admin.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(admin.getByText('Saved').first()).toBeVisible();
+    await expect(admin.getByText('Unsaved changes')).toHaveCount(0); // gone only when the save has finished
+    await expect(admin.getByText('Saved', { exact: true }).first()).toBeVisible();
 
     await page.goto('/');
     const sec = page.getByTestId('featured-video');
@@ -169,7 +170,8 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
 
     await admin.locator('#f-media_url').fill('');
     await admin.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(admin.getByText('Saved').first()).toBeVisible();
+    await expect(admin.getByText('Unsaved changes')).toHaveCount(0); // gone only when the save has finished
+    await expect(admin.getByText('Saved', { exact: true }).first()).toBeVisible();
     await page.goto('/');
     await expect(page.getByTestId('featured-video')).toHaveCount(0);
     await ctx.close();

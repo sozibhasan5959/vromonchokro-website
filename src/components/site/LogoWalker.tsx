@@ -1,4 +1,5 @@
 import { cn } from '@/lib/cn';
+import type { IntroStyle } from '@/lib/welcome';
 
 /**
  * The brand logo, animated: the hiker steps off the logo, walks in from the left over the
@@ -9,9 +10,9 @@ import { cn } from '@/lib/cn';
  * moving before any JavaScript loads. The stage is drawn at the logo's native 180×82 px so
  * CSS motion-path coordinates match the artwork, then scaled with --s.
  */
-export function LogoWalker({ mode = 'loop', scale, className, alt }: { mode?: 'loop' | 'intro'; scale?: number; className?: string; alt: string }) {
+export function LogoWalker({ mode = 'loop', look = 'full', scale, className, alt }: { mode?: 'loop' | 'intro'; look?: IntroStyle; scale?: number; className?: string; alt: string }) {
   return (
-    <div role="img" aria-label={alt} className={cn('vc-walk', mode === 'intro' && 'vc-walk-intro', className)} style={scale ? ({ '--s': scale } as React.CSSProperties) : undefined}>
+    <div role="img" aria-label={alt} className={cn('vc-walk', mode === 'intro' && 'vc-walk-intro', look === 'simple' && 'vc-walk-simple', className)} style={scale ? ({ '--s': scale } as React.CSSProperties) : undefined}>
       <div className="vc-walk-stage">
         {/* Logo without the hiker: mountains, rule and wordmark. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -43,7 +44,7 @@ export function LogoWalker({ mode = 'loop', scale, className, alt }: { mode?: 'l
           // eslint-disable-next-line @next/next/no-img-element
           <img src="/brand/logo-intro-full.png" alt="" width={180} height={76} className="vc-walk-full" />
         ) : null}
-        {mode === 'intro' ? (
+        {mode === 'intro' && look === 'full' ? (
           <>
             {/* Golden light sweeping over the artwork beside the hiker (masked to the logo's shape). */}
             <div className="vc-walk-gloss" aria-hidden />
@@ -56,7 +57,7 @@ export function LogoWalker({ mode = 'loop', scale, className, alt }: { mode?: 'l
                 { x: -26, y: 17, s: 1.1, d: 0.22 },
                 { x: -40, y: 9, s: 0.9, d: 0.34 },
               ].map((b, i) => (
-                <g key={i} className="vc-bird" style={{ '--bx': `${b.x}px`, '--by': `${b.y}px`, '--bs': b.s, animationDelay: `${0.35 + b.d}s` } as React.CSSProperties}>
+                <g key={i} className="vc-bird" style={{ '--bx': `${b.x}px`, '--by': `${b.y}px`, '--bs': b.s, animationDelay: `calc(${0.35 + b.d}s * var(--vk, 1))` } as React.CSSProperties}>
                   <path className="vc-wing" d="M0 0.6 Q2.2 -2.4 5 0.8 Q7.8 -2.4 10 0.6" fill="none" stroke="#fff" strokeWidth="1.25" strokeLinejoin="round" strokeLinecap="round" style={{ animationDelay: `${b.d * 2}s` }} />
                 </g>
               ))}

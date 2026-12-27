@@ -1,9 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ArrowRight, Sparkles, X } from 'lucide-react';
 import { Img } from './Img';
 import { CopyCode } from './CopyCode';
+import { HOME_PATH, type PopupRepeat } from '@/lib/welcome';
 
 export type PopupOffer = {
   key: string;
@@ -24,16 +26,33 @@ export type PopupPicks = { key: string; title: string; subtitle?: string; items:
 type Labels = { cta: string; later: string; close: string; copy: string; copied: string; special: string };
 
 const STORE = 'vc-popup-seen';
+const today = () => new Date().toLocaleDateString('en-CA');
+/** Already shown to this visitor? Once per visit, once per day, or on every page load (ERP setting). */
+function seen(key: string, repeat: PopupRepeat) {
+  try {
+    if (repeat === 'every') return false;
+    return repeat === 'day' ? localStorage.getItem(STORE) === `${key}|${today()}` : sessionStorage.getItem(STORE) === key;
+  } catch { return false; /* private mode: show anyway */ }
+}
+function remember(key: string) {
+  try { sessionStorage.setItem(STORE, key); } catch { /* ignore */ }
+  try { localStorage.setItem(STORE, `${key}|${today()}`); } catch { /* ignore */ }
+}
 
 /**
  * Welcome popup: the offer chosen in ERP > Offers ("Show as popup after the logo intro"), or else the highlighted
- * packages. Waits for the logo intro to finish, shows once on every visit (again when the offer changes),
- * auto-closes after `seconds` (0 = stays until closed). The timer pauses while the
- * pointer is over the card.
+ * packages. Waits for the logo intro to finish and then `delay` seconds, shows as often as `repeat` says (again when
+ * the offer changes) and closes after `seconds` (0 = stays until closed, null = 8 for an offer, 12 for packages).
+ * The clock stops while the mouse is on the card. `preview` opens it at once in the ERP, where links do nothing.
  */
-export function OfferPopup({ offer, picks, seconds, labels }: { offer?: PopupOffer; picks?: PopupPicks; seconds: number; labels: Labels }) {
+export function OfferPopup({ offer, picks, seconds: chosen, delay = 0.5, repeat = 'visit', homeOnly = false, labels, preview }: {
+  offer?: PopupOffer; picks?: PopupPicks; seconds: number | null; delay?: number; repeat?: PopupRepeat; homeOnly?: boolean; labels: Labels; preview?: () => void;
+}) {
+  const seconds = chosen ?? (offer ? 8 : 12);
+  const path = usePathname();
+  const shown = useRef(false);
   const popKey = offer?.key || picks?.key || '';
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!preview);
   const [leaving, setLeaving] = useState(false);
   const [paused, setPaused] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -41,13 +60,13 @@ export function OfferPopup({ offer, picks, seconds, labels }: { offer?: PopupOff
   const bar = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem(STORE) === popKey || sessionStorage.getItem('vc-popup-off')) return;
-    } catch { /* private mode: show anyway */ }
+    if (preview || shown.current || seen(popKey, repeat)) return;
+    try { if (sessionStorage.getItem('vc-popup-off')) return; } catch { /* private mode */ }
+    if (homeOnly && !new RegExp(HOME_PATH).test(location.pathname)) return;
     if (/\/(booking|track|book)(\/|$)/.test(location.pathname)) return;
     const html = document.documentElement;
     let timer = 0;
-    const show = () => { timer = window.setTimeout(() => setOpen(true), 450); };
+    const show = () => { timer = window.setTimeout(() => { shown.current = true; setOpen(true); }, Math.max(100, delay * 1000)); };
     if (!document.getElementById('vc-intro') || html.classList.contains('vc-intro-seen')) {
       show();
       return () => clearTimeout(timer);
@@ -57,17 +76,18 @@ export function OfferPopup({ offer, picks, seconds, labels }: { offer?: PopupOff
     });
     mo.observe(html, { attributes: true, attributeFilter: ['class'] });
     return () => { mo.disconnect(); clearTimeout(timer); };
-  }, [popKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [popKey, homeOnly ? path : '']);
 
   const close = () => {
-    try { sessionStorage.setItem(STORE, popKey); } catch { /* ignore */ }
+    if (!preview) remember(popKey);
     setLeaving(true);
-    window.setTimeout(() => { setOpen(false); setLeaving(false); }, 260);
+    window.setTimeout(() => { setOpen(false); setLeaving(false); preview?.(); }, 260);
   };
 
   useEffect(() => {
     if (!open) return;
-    try { sessionStorage.setItem(STORE, popKey); } catch { /* ignore */ }
+    if (!preview) remember(popKey);
     closeRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     addEventListener('keydown', onKey);
@@ -97,11 +117,12 @@ export function OfferPopup({ offer, picks, seconds, labels }: { offer?: PopupOff
   const Cta = offer?.external ? 'a' : Link;
 
   return (
-    <div className={`vc-popup fixed inset-0 z-[90] grid place-items-center p-4 ${leaving ? 'vc-popup-out' : ''}`} data-testid="offer-popup">
+    <div className={`vc-popup fixed inset-0 z-[90] grid place-items-center p-4 ${leaving ? 'vc-popup-out' : ''}`} data-testid="offer-popup"
+      onClickCapture={preview ? (e) => { if ((e.target as HTMLElement).closest('a')) { e.preventDefault(); e.stopPropagation(); close(); } } : undefined}>
       <button type="button" aria-label={labels.close} tabIndex={-1} onClick={close} className="vc-popup-scrim absolute inset-0 bg-forest-950/70 backdrop-blur-[3px]" />
       <div
         role="dialog" aria-modal="true" aria-labelledby="vc-popup-title"
-        onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPaused(true); }} onPointerLeave={() => setPaused(false)}
         className={`vc-popup-card relative w-full ${offer ? 'max-w-[26rem]' : 'max-h-[calc(100dvh-2rem)] max-w-[52rem] overflow-y-auto'} overflow-hidden rounded-[1.75rem] bg-white shadow-[0_30px_80px_-20px_rgba(4,24,17,.65)] ring-1 ring-black/5`}
       >
         {offer ? <div className="relative h-48 sm:h-56">

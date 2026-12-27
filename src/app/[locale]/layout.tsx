@@ -13,12 +13,13 @@ import { SeenBeacon } from '@/components/site/SeenBeacon';
 import { ContactStack } from '@/components/site/ContactStack';
 import { IntroLoader } from '@/components/site/IntroLoader';
 import { OfferPopup } from '@/components/site/OfferPopup';
-import { offerHref } from '@/components/site/Offers';
+import { popupLabels, popupOffer, popupPackages } from '@/lib/popup-content';
+import { welcomeConfig } from '@/lib/welcome';
 import { dhakaToday } from '@/lib/dates';
 import { customizeConfig, themeCss } from '@/lib/theme';
 import { getMenu, getPopupOffer, getSettings, popupPicks, type Row } from '@/lib/repos/content';
 import { getDict } from '@/lib/dictionary';
-import { formatDate, formatMoney, isLocale, lp, pick, type Locale } from '@/lib/i18n';
+import { isLocale, pick, type Locale } from '@/lib/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { unstable_cache } from 'next/cache';
 import { assistantAvailable, assistantSettings } from '@/lib/server/assistant';
@@ -63,20 +64,18 @@ export default async function SiteLayout({ children, params }: { children: React
   const gaId: string | undefined = s.seo?.google_analytics_id && /^G-[A-Z0-9]+$/.test(s.seo.google_analytics_id) ? s.seo.google_analytics_id : undefined;
   const cz = customizeConfig(s.customize);
   const css = themeCss(cz);
-  const rawSecs = s.appearance?.popup_seconds;
-  const popupSecs = rawSecs != null && rawSecs !== '' && [0, 7, 8, 9, 10].includes(Number(rawSecs)) ? Number(rawSecs) : 8;
-  // Welcome popup: offer first, highlighted packages otherwise (Settings > Logo & intro).
-  const popupMode = ['offer', 'picks', 'off'].includes(s.appearance?.popup_mode) ? String(s.appearance?.popup_mode) : 'auto';
-  const showOffer = popup && (popupMode === 'auto' || popupMode === 'offer');
-  const picks = !showOffer && (popupMode === 'auto' || popupMode === 'picks') ? await popupPicks().catch(() => []) : [];
-  const popupUntil = popup?.valid_until ? String(popup.valid_until instanceof Date ? popup.valid_until.toISOString() : popup.valid_until).slice(0, 10) : '';
+  // Logo animation and welcome popup, as set in ERP > Logo animation & popup: an offer first, highlighted packages otherwise.
+  const w = welcomeConfig(s.appearance);
+  const showOffer = popup && (w.popup_mode === 'auto' || w.popup_mode === 'offer');
+  const picks = !showOffer && (w.popup_mode === 'auto' || w.popup_mode === 'picks') ? await popupPicks().catch(() => []) : [];
+  const popupUp = showOffer ? { offer: popupOffer(popup, locale, t) } : picks.length ? { picks: popupPackages(picks, locale, t) } : null;
   const ann = s.announcement?.enabled ? { text: pick(s.announcement, 'text', locale), url: s.announcement.url } : null;
 
   return (
     <html lang={locale === 'bn' ? 'bn-BD' : 'en'} suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
         {css ? <style id="vc-theme" dangerouslySetInnerHTML={{ __html: css }} /> : null}
-        <IntroLoader label={pick(b, 'name', locale)} mode={s.appearance?.intro_mode} />
+        <IntroLoader label={pick(b, 'name', locale)} welcome={w} logo={siteLogo} />
         <Header
           locale={locale}
           items={toNav(menu.header, locale)}
@@ -93,39 +92,8 @@ export default async function SiteLayout({ children, params }: { children: React
         <main id="main">{children}</main>
         <SeenBeacon />
         <Footer locale={locale} t={t} menu={menu} business={b} social={s.social || {}} footer={s.footer || {}} logo={siteLogo} />
-        {showOffer && popup ? (
-          <OfferPopup
-            seconds={popupSecs}
-            offer={{
-              key: `${popup.id}:${String(popup.updated_at instanceof Date ? popup.updated_at.getTime() : popup.updated_at || '')}`,
-              title: pick(popup, 'title', locale),
-              subtitle: pick(popup, 'subtitle', locale) || undefined,
-              badge: pick(popup, 'badge', locale) || undefined,
-              image: popup.image || null,
-              code: popup.promo_code || null,
-              href: offerHref(popup, locale),
-              external: /^https?:/.test(popup.link_url || ''),
-              until: popupUntil ? t.popupUntil.replace('{date}', formatDate(popupUntil, locale)) : undefined,
-            }}
-            labels={{ cta: t.popupCta, later: t.popupLater, close: t.close, copy: t.copy, copied: t.copied, special: t.popupSpecial }}
-          />
-        ) : picks.length ? (
-          <OfferPopup
-            seconds={popupSecs ? Math.max(12, popupSecs) : 0}
-            picks={{
-              key: `picks:${picks.map((x) => `${x.kind}${x.id}`).join(',')}`,
-              title: t.popupPicksTitle,
-              subtitle: t.popupPicksText,
-              items: picks.map((x) => ({
-                title: pick(x, x.kind === 'property' ? 'name' : 'title', locale), image: x.cover_image || null,
-                meta: [pick(x, 'location', locale), pick(x, 'duration', locale)].filter(Boolean).join(' · ') || undefined,
-                price: Number(x.price_from) ? formatMoney(x.price_from, x.currency || 'BDT', locale) : undefined, from: t.stayFrom,
-                href: lp(locale, x.kind === 'tour' ? `/tours/${x.slug}` : x.kind === 'event' ? `/events/${x.slug}` : `/${x.type === 'houseboat' ? 'houseboats' : 'resorts'}/${x.slug}`),
-              })),
-              allHref: lp(locale, '/tours'), allLabel: t.popupPicksAll,
-            }}
-            labels={{ cta: t.popupCta, later: t.popupLater, close: t.close, copy: t.copy, copied: t.copied, special: t.popupSpecial }}
-          />
+        {popupUp ? (
+          <OfferPopup {...popupUp} seconds={w.popup_seconds} delay={w.popup_delay} repeat={w.popup_repeat} homeOnly={w.popup_pages === 'home'} labels={popupLabels(t)} />
         ) : null}
         <ContactStack
           phone={b.phone_primary || ''}

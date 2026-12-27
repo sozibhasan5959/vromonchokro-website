@@ -30,8 +30,12 @@ Every package page has "Ask a question" (phone required). Questions land in ERP 
 ## Attendance
 Dashboard: "I'm in" and "Leaving now". ERP > Attendance shows the month for everyone (heads) or yourself, with late days and absences counted. Office start time, grace minutes and weekly off days: Settings > Office & team. Heads can click a day to mark leave or fix times.
 
-## Welcome popup
-Settings > Logo & intro > "Popup when a visitor opens the site": an offer if one is marked "Show as popup after the logo intro" (ERP > Offers), else up to three highlighted things (tours, resorts, houseboats, events marked Featured); or always one of them; or off. It opens after the logo animation, once per visit, never on the booking and payment pages. Escape or X closes it.
+## Logo animation & welcome popup
+ERP > Site > **Logo animation & popup** (`/erp/welcome`, section "Settings & alerts"). Saved in the `appearance` settings; defaults and limits are in `src/lib/welcome.ts`.
+
+- **Logo animation:** on/off; 1 to 15 seconds (default 3); full animation, only the hiker, or a simple logo; on every load or once per visit; any page or only the homepage. Never on a guest's own booking and payment page. The walk stretches with the length up to about 5 seconds, after that the finished logo stays.
+- **Popup:** on/off; 3 to 120 seconds or until closed (never chosen = 8 for an offer, 12 for packages); a wait of 0 to 60 seconds after the logo; the offer marked "Show as popup after the logo intro" (ERP > Offers), packages, or both in that order; once per visit, once a day or on every load; any page or only the homepage. Never on booking and payment pages. Escape or X closes it, and the clock stops while a mouse is on it.
+- **Preview** plays the current choices in the ERP before saving.
 
 ## Hero section
 ERP > Hero section. Sliding photos (add, hide with the eye icon, reorder, rename) or a cinematic background video: a YouTube link, a Cloudinary/.mp4 link, or an upload up to 200 MB. The video plays muted, loops and covers the whole section; a cover picture shows while it loads. Badge, headline, subheadline, search box and photo dots each have an eye icon to show or hide them. A hidden headline is still read by Google.

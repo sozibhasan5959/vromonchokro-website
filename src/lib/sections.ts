@@ -54,7 +54,7 @@ export const SECTIONS: Section[] = [
   { key: 'homepage', group: 'Website content', label: 'Homepage & hero', roles: CONTENT, paths: [...r('home-sections', 'hero-slides', 'testimonials'), '/erp/hero', '/api/erp/hero'] },
   { key: 'gallery', group: 'Website content', label: 'Gallery & media library', roles: CONTENT, paths: [...r('gallery'), '/erp/media'] },
 
-  { key: 'settings', group: 'Site settings', label: 'Settings & alerts', roles: ADMIN, paths: ['/erp/settings', '/api/erp/settings', '/api/erp/notify/telegram', '/api/erp/notify/email', '/api/erp/availability'] },
+  { key: 'settings', group: 'Site settings', label: 'Settings & alerts', roles: ADMIN, paths: ['/erp/settings', '/erp/welcome', '/api/erp/settings', '/api/erp/notify/telegram', '/api/erp/notify/email', '/api/erp/availability'] },
   { key: 'customize', group: 'Site settings', label: 'Colours, website text & menus', roles: ADMIN, paths: ['/erp/customize', '/api/erp/customize', '/erp/site-text', '/api/erp/site-text', ...r('menu')] },
   { key: 'payment_settings', group: 'Site settings', label: 'Payment methods', roles: ADMIN, paths: ['/erp/payment-settings', '/api/erp/payment-methods'] },
   { key: 'assistant', group: 'Site settings', label: 'AI assistant setup', roles: ADMIN, paths: ['/erp/assistant', '/api/erp/assistant'] },

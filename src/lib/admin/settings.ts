@@ -1,4 +1,6 @@
 // Editable site settings, one JSON document per group in the `settings` table.
+import { LIMITS } from '@/lib/welcome';
+
 export type SettingField = {
   key: string;
   label: string;
@@ -6,10 +8,15 @@ export type SettingField = {
   options?: { v: string; l: string }[]; // for type 'select'
   pattern?: string;      // for type 'pattern' (regex source, validated server-side too)
   help?: string;
-  max?: number;
+  max?: number;          // longest text, or the largest number
+  min?: number;          // for type 'number'
+  orZero?: boolean;      // for type 'number': 0 is fine too (means "no limit")
+  page?: boolean;        // edited on its own ERP page, not in the Settings form
   half?: boolean;
 };
 export type SettingGroup = { key: string; label: string; description: string; fields?: SettingField[]; list?: { key: string; label: string }[] };
+
+const opt = (...v: string[]) => v.map((x) => ({ v: x, l: x }));
 
 export const SETTING_GROUPS: SettingGroup[] = [
   {
@@ -130,12 +137,19 @@ export const SETTING_GROUPS: SettingGroup[] = [
     ],
   },
   {
-    key: 'appearance', label: 'Logo & intro', description: 'The website logo, and the animated logo (hiker walking over the hills, light sweep and birds) shown while a page opens.',
+    key: 'appearance', label: 'Logo', description: 'The website logo. The logo animation and the popup have their own page: Site > Logo animation & popup.',
     fields: [
       { key: 'site_logo', label: 'Website logo (header and footer)', type: 'image', help: 'Use a white or light logo with a transparent background: it sits on the dark green header and footer. Leave empty to keep the built-in logo.' },
-      { key: 'intro_mode', label: 'When to show it', type: 'select', half: true, options: [{ v: 'every_load', l: 'Every time a page is opened or refreshed' }, { v: 'session', l: 'Once per visit (first page only)' }, { v: 'off', l: 'Never' }], help: 'Moving between pages inside the site never replays it, so browsing stays fast.' },
-      { key: 'popup_mode', label: 'Popup when a visitor opens the site', type: 'select', half: true, options: [{ v: 'auto', l: 'Offer if there is one, else highlighted packages' }, { v: 'picks', l: 'Always highlighted packages' }, { v: 'offer', l: 'Only offers' }, { v: 'off', l: 'No popup' }], help: 'Highlighted packages are the ones marked "Featured" in Tours, Resorts and Houseboats (up to 3). Shown once on each visit.' },
-      { key: 'popup_seconds', label: 'Popup stays for', type: 'select', half: true, options: [{ v: '7', l: '7 seconds' }, { v: '8', l: '8 seconds' }, { v: '9', l: '9 seconds' }, { v: '10', l: '10 seconds' }, { v: '0', l: 'Until the visitor closes it' }], help: 'Turn the popup on for an offer in ERP > Offers ("Show as popup after the logo intro"). Highlighted packages stay at least 12 seconds, and the clock stops while the mouse is on the popup.' },
+      // Logo animation & popup (/erp/welcome): checked here, edited there. Meaning and defaults: src/lib/welcome.ts
+      { key: 'intro_mode', label: 'Logo animation', type: 'select', page: true, options: opt('every_load', 'session', 'off') },
+      { key: 'intro_seconds', label: 'Logo animation seconds', type: 'number', page: true, ...LIMITS.intro },
+      { key: 'intro_style', label: 'Logo animation look', type: 'select', page: true, options: opt('full', 'walk', 'simple') },
+      { key: 'intro_pages', label: 'Logo animation pages', type: 'select', page: true, options: opt('all', 'home') },
+      { key: 'popup_mode', label: 'Popup', type: 'select', page: true, options: opt('auto', 'picks', 'offer', 'off') },
+      { key: 'popup_seconds', label: 'Popup seconds', type: 'number', page: true, ...LIMITS.popup, orZero: true },
+      { key: 'popup_delay', label: 'Popup waits', type: 'number', page: true, ...LIMITS.delay },
+      { key: 'popup_repeat', label: 'Popup how often', type: 'select', page: true, options: opt('visit', 'day', 'every') },
+      { key: 'popup_pages', label: 'Popup pages', type: 'select', page: true, options: opt('all', 'home') },
     ],
   },
   {

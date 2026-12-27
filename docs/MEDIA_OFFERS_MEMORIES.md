@@ -60,7 +60,7 @@ ERP > Homepage > **Reviews & testimonials**: set Source (Google or Facebook) and
 
 ## 8. Logo intro
 
-ERP > Settings > **Logo intro**: every page load or refresh (default), once per visit, or never. Moving between pages inside the site never replays it.
+ERP > Site > **Logo animation & popup**: on/off, seconds, look, how often and on which pages (see ROUND7_FEATURES.md). Moving between pages inside the site never replays it.
 
 The intro is built from the original vector logo (Illustrator file), split into its parts in
 `src/components/site/logo-paths.ts`: the rule, each letter, the two mountain ranges and the hiker.

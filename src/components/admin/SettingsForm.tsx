@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
@@ -10,6 +11,7 @@ import { btn, inputCls } from './ui';
 
 export function SettingsForm({ group, value }: { group: string; value: any }) {
   const g = getSettingGroup(group)!;
+  const fields = g.fields?.filter((f) => !f.page);
   const { api, toast } = useAdmin();
   const router = useRouter();
   const [data, setData] = useState<Record<string, any>>(() => (g.list ? {} : { ...(value || {}) }));
@@ -22,7 +24,7 @@ export function SettingsForm({ group, value }: { group: string; value: any }) {
     e.preventDefault();
     setBusy(true);
     try {
-      await api(`/api/erp/settings/${g.key}`, { method: 'PUT', body: g.list ? { items } : data });
+      await api(`/api/erp/settings/${g.key}`, { method: 'PUT', body: g.list ? { items } : Object.fromEntries(fields!.filter((f) => f.key in data).map((f) => [f.key, data[f.key]])) });
       setErrors({}); toast('Settings saved'); router.refresh();
     } catch (err) {
       const x = err as ApiError; setErrors(x.details || {}); toast(x.message, 'error');
@@ -33,9 +35,10 @@ export function SettingsForm({ group, value }: { group: string; value: any }) {
     <form onSubmit={save} className="rounded-xl border border-ink-100 bg-white p-5" noValidate>
       <h2 className="text-lg font-bold text-forest-950">{g.label}</h2>
       <p className="mb-5 mt-1 text-sm text-ink-500">{g.description}</p>
-      {g.fields ? (
+      {g.key === 'appearance' ? <Link href="/erp/welcome" className={cn(btn.secondary, 'mb-5')}>Open logo animation &amp; popup</Link> : null}
+      {fields ? (
         <div className="grid gap-5 md:grid-cols-2">
-          {g.fields.map((f) => {
+          {fields.map((f) => {
             const id = `s-${g.key}-${f.key}`;
             const err = errors[f.key];
             if (f.type === 'checkbox') return (

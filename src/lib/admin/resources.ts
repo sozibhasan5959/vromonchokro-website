@@ -214,7 +214,7 @@ export const RESOURCES: Resource[] = [
       { name: 'valid_until', label: 'Ends on', type: 'date', group: 'side', help: 'The offer hides itself after this day.' },
       { name: 'usage_limit', label: 'Usage limit', type: 'number', group: 'side', help: 'Optional. The code stops working after this many bookings.' },
       { name: 'is_featured', label: 'Campaign banner (big banner on Offers page and homepage)', type: 'checkbox', group: 'side' },
-      { name: 'show_popup', label: 'Show as popup after the logo intro', type: 'checkbox', group: 'side', help: 'First-time visitors see it in the centre of the screen for a few seconds. If several offers have this on, the newest one shows. Seconds: Settings > Appearance.' },
+      { name: 'show_popup', label: 'Show as popup after the logo intro', type: 'checkbox', group: 'side', help: 'First-time visitors see it in the centre of the screen for a few seconds. If several offers have this on, the newest one shows. Seconds, on/off and how often: Site > Logo animation & popup.' },
       STATUS, PUBLISH_AT, SORT,
     ],
   },

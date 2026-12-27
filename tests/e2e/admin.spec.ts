@@ -84,7 +84,8 @@ test.describe.serial('content management', () => {
   test('publishing makes it live, editing updates it, deleting removes it', async ({ page }) => {
     await page.goto(editUrl);
     await page.getByRole('button', { name: 'Publish' }).click();
-    await expect(page.getByText('Saved').first()).toBeVisible();
+    await expect(page.getByText('Unsaved changes')).toHaveCount(0); // gone only when the save has finished
+    await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
     await page.goto(`/bn/tours/${slug}`);
     await expect(page.locator('h1')).toHaveText('ই২ই পরীক্ষামূলক ট্যুর');
     await expect(page.locator('main')).toContainText('১২,৫০০');
@@ -94,7 +95,8 @@ test.describe.serial('content management', () => {
     await page.locator('.ProseMirror').first().click();
     await page.keyboard.type('Day one: river cruise.');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Saved').first()).toBeVisible();
+    await expect(page.getByText('Unsaved changes')).toHaveCount(0); // gone only when the save has finished
+    await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
     await page.goto(`/bn/tours/${slug}`);
     await expect(page.locator('h1')).toHaveText('ই২ই সম্পাদিত ট্যুর');
     await expect(page.locator('main')).toContainText('Day one: river cruise.');

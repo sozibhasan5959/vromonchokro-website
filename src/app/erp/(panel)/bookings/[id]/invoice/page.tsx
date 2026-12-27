@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { can, requireUser } from '@/lib/server/auth';
+import { seesBooking } from '@/lib/server/scope';
 import { getBooking } from '@/lib/server/bookings';
 import { invoiceDefaults, loadInvoiceData, loadTripDetails } from '@/lib/server/invoice';
 import { Invoice, InvoiceStyles, TripSheet, hasTripInfo, PAPERS, TEMPLATES, type InvLang, type Paper, type Template } from '@/components/invoice/Invoice';
@@ -14,7 +15,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const b = await getBooking(id);
-  if (!b) notFound();
+  if (!b || !seesBooking(me, b)) notFound();
   const sp = await searchParams;
   const def = await invoiceDefaults();
   const template = (TEMPLATES.some((t) => t.v === sp.template) ? sp.template : b.invoice_template || def.template) as Template;

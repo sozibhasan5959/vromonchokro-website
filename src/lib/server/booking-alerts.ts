@@ -1,6 +1,6 @@
 import 'server-only';
 import { execute, query, queryOne } from '@/lib/db';
-import { can, staffWho } from './auth';
+import { can } from './auth';
 import { siteUrl } from '@/lib/seo';
 import { notifySettings, sendTelegram, tgEscape as esc } from './telegram';
 import { pushTo } from './web-push';
@@ -15,6 +15,7 @@ type Row = {
   id: number; invoice_no: string; status: string; name: string; phone: string; item_title: string | null; destination: string | null;
   check_in: string | null; check_out: string | null; adults: number; children: number; total: string; paid_amount: string; currency: string;
   source: string | null; created_by: number | null; creator: string | null; customer_note: string | null; alerted_at: string | null; awaiting_payment: number;
+  assigned_to: number | null; received_by: number | null; checkout_staff: number | null; confirmed_by: number | null;
 };
 
 const money = (n: number) => `৳${Math.round(n).toLocaleString('en-IN')}`;
@@ -24,7 +25,7 @@ const nightsOf = (a: string | null, b: string | null) => (a && b ? Math.round((D
 async function load(id: number) {
   const b = await queryOne<Row>(
     `SELECT b.id, b.invoice_no, b.status, b.name, b.phone, b.item_title, b.destination, DATE_FORMAT(b.check_in, '%Y-%m-%d') AS check_in,
-            DATE_FORMAT(b.check_out, '%Y-%m-%d') AS check_out, b.adults, b.children, b.total, b.paid_amount, b.currency, b.source, b.created_by,
+            DATE_FORMAT(b.check_out, '%Y-%m-%d') AS check_out, b.adults, b.children, b.total, b.paid_amount, b.currency, b.source, b.created_by, b.assigned_to, b.received_by, b.checkout_staff, b.confirmed_by,
             u.name AS creator, b.customer_note, b.alerted_at, b.awaiting_payment
        FROM bookings b LEFT JOIN users u ON u.id = b.created_by WHERE b.id = ?`, [id]);
   if (!b) return null;
@@ -105,7 +106,8 @@ export async function deliverBookingAlert(id: number): Promise<{ telegram: numbe
   if (!claim.affectedRows) return out;
   const url = `/erp/bookings/${id}`;
   await addAlert({ kind: 'booking', booking_id: id, actor_id: x.b.created_by, url });
-  const staff = (await staffWho(can.manageBookings)).filter((u) => u.id !== x.b.created_by);
+  const { staffForBooking } = await import('./scope');
+  const staff = (await staffForBooking(x.b, can.manageBookings)).filter((u) => u.id !== x.b.created_by);
   const total = Number(x.b.total);
   out.push = (await pushTo(staff.map((u) => u.id), {
     title: `নতুন বুকিং${total > 0 ? ` · ${money(total)}` : ''}`,
@@ -166,7 +168,9 @@ export function queuePaymentAlert(bookingId: number, paymentId: number) {
           p.status === 'pending' ? 'ERP-এ টাকা মিলিয়ে Verify করুন।' : '✅ অনলাইন পেমেন্ট, গেটওয়ে নিশ্চিত করেছে।',
         ].filter(Boolean).join('\n'), { text: 'ERP-এ খুলুন', url: `${siteUrl()}${url}` }).catch(() => {});
       }
-      const staff = await staffWho((u) => can.manageBookings(u) || can.viewPayments(u));
+      const { staffForBooking } = await import('./scope');
+      const bk = await queryOne<Record<string, unknown>>('SELECT assigned_to, received_by, created_by, checkout_staff, confirmed_by FROM bookings WHERE id = ?', [bookingId]);
+      const staff = await staffForBooking(bk || {}, (u) => can.manageBookings(u) || can.viewPayments(u));
       await pushTo(staff.map((u) => u.id), { title, body, url, tag: `payment-${paymentId}` }).catch(() => {});
     } catch (e) { console.error('payment alert', paymentId, (e as Error).message); }
   }, 1000);
@@ -177,9 +181,9 @@ export type FeedItem = { id: number; kind: string; booking_id: number | null; ur
 
 /**
  * Alerts this person has not been shown yet: paid bookings and payments for everyone who works on bookings, and work
- * given to this person. Things they did themselves are left out. First use starts from now, so old ones do not chime.
+ * given to this person. bookings = SQL saying which bookings they may see, or null when they do not work on bookings. Things they did themselves are left out. First use starts from now, so old ones do not chime.
  */
-export async function feedFor(userId: number, bookings: boolean): Promise<{ items: FeedItem[]; more: number }> {
+export async function feedFor(userId: number, bookings: string | null): Promise<{ items: FeedItem[]; more: number }> {
   const me = await queryOne<{ alert_seen_id: number | null }>('SELECT alert_seen_id FROM users WHERE id = ?', [userId]);
   if (me?.alert_seen_id === null || me?.alert_seen_id === undefined) {
     await execute('UPDATE users SET alert_seen_id = (SELECT COALESCE(MAX(id), 0) FROM staff_alerts) WHERE id = ?', [userId]);
@@ -189,7 +193,7 @@ export async function feedFor(userId: number, bookings: boolean): Promise<{ item
     `SELECT a.id, a.kind, a.booking_id, a.url, a.title, a.body, DATE_FORMAT(a.created_at, '%Y-%m-%d %H:%i') AS created_at,
             b.invoice_no, b.name, COALESCE(b.item_title, b.destination) AS item, b.total, b.source
        FROM staff_alerts a LEFT JOIN bookings b ON b.id = a.booking_id
-      WHERE a.id > ? AND (a.user_id = ?${bookings ? ' OR a.user_id IS NULL' : ''}) AND (a.actor_id IS NULL OR a.actor_id <> ?)
+      WHERE a.id > ? AND (a.user_id = ?${bookings ? ` OR (a.user_id IS NULL AND (b.id IS NULL OR ${bookings}))` : ''}) AND (a.actor_id IS NULL OR a.actor_id <> ?)
         AND (a.booking_id IS NULL OR (b.id IS NOT NULL AND b.status <> 'cancelled'))
       ORDER BY a.id LIMIT 21`, [me.alert_seen_id, userId, userId]);
   return {

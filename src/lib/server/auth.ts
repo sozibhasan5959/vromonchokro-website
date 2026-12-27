@@ -39,7 +39,7 @@ export function passwordProblems(pw: string): string | null {
 }
 
 /** Who is asking: the role, plus the sections picked by hand for this person (null = the usual ones for the role). */
-export type Who = { role: Role; sections?: string[] | null };
+export type Who = { id?: number; role: Role; sections?: string[] | null };
 /** The sections this person can work in. The super admin has all of them, always. */
 export const sectionsOf = (u: Who): string[] => (u.role === 'super_admin' || !u.sections ? roleSections(u.role) : u.sections);
 const has = (u: Who, ...keys: string[]) => u.role === 'super_admin' || sectionsOf(u).some((k) => keys.includes(k));
@@ -72,6 +72,8 @@ export const can = {
   headTeam: (u: Who) => has(u, 'team_head'),
   /** Give tasks, bookings, enquiries and dream tours to other people. The super admin decides who may. */
   assign: (u: Who) => has(u, 'assign'),
+  /** Everyone's bookings, enquiries and dream tours, not only their own. Verifying payments and giving out work need it too. */
+  seeAll: (u: Who) => has(u, 'see_all', 'team_head', 'payments', 'assign'),
   /** Every signed-in staff member: own tasks, own status. */
   team: (_u: Who) => true,
   // Never given away: staff accounts, PINs, passwords, sections, the full database file and deleting a booking.
@@ -93,7 +95,7 @@ export function mayOpen(u: Who & { id: number }, path: string): boolean {
 /** Ids of the active staff who pass a check (for alerts and automatic assignment). */
 export async function staffWho(check: (u: Who) => boolean): Promise<{ id: number; role: Role }[]> {
   const rows = await query<{ id: number; role: Role; sections: string | null }>('SELECT id, role, sections FROM users WHERE is_active = 1 ORDER BY id');
-  return rows.filter((u) => check({ role: u.role, sections: parseSections(u.sections) }));
+  return rows.filter((u) => check({ id: u.id, role: u.role, sections: parseSections(u.sections) }));
 }
 
 const recheckFails = new Map<number, number[]>();

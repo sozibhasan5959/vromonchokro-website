@@ -34,6 +34,8 @@ export const SECTIONS: Section[] = [
   { key: 'expenses', group: 'Reservations', label: 'Expenses', roles: MONEY, paths: r('expenses') },
   { key: 'reports', group: 'Reservations', label: 'Reports', roles: MONEY, paths: ['/erp/reports'] },
 
+  { key: 'analytics', group: 'Reservations', label: 'Website visitors', hint: 'Live visitors, pages, IP addresses', roles: [], paths: ['/erp/analytics', '/api/erp/analytics'] },
+
   { key: 'enquiries', group: 'Customers', label: 'Enquiries', roles: CUSTOMER, paths: ['/erp/enquiries', '/api/erp/enquiries'] },
   { key: 'messages', group: 'Customers', label: 'Contact messages', roles: CUSTOMER, paths: ['/erp/messages', '/api/erp/messages'] },
   { key: 'ai_chats', group: 'Customers', label: 'AI chats', roles: CUSTOMER, paths: ['/erp/assistant/chats', '/api/erp/assistant/chats'] },
@@ -61,7 +63,8 @@ export const SECTIONS: Section[] = [
 
   { key: 'team', group: 'Team', label: 'Team board', roles: ALL, paths: ['/erp/team'] },
   { key: 'sales', group: 'Team', label: 'Sales reports', roles: ALL, paths: ['/erp/sales', '/api/erp/sales'] },
-  { key: 'team_head', group: 'Team', label: 'Manager view', hint: "Everyone's tasks, attendance and reports", roles: ADMIN, paths: [] },
+  { key: 'see_all', group: 'Team', label: "See everyone's work", hint: "All bookings, enquiries and dream tours. Without it: only their own and the ones nobody has taken", roles: MONEY, paths: [] },
+  { key: 'team_head', group: 'Team', label: 'Manager view', hint: "Everyone's tasks, attendance and reports", roles: ADMIN, paths: ['/erp/performance'] },
   { key: 'assign', group: 'Team', label: 'Give work to others', hint: 'Assign tasks, bookings, enquiries and dream tours', roles: [], paths: [] },
 ];
 export const SECTION_KEYS = SECTIONS.map((s) => s.key);
@@ -71,7 +74,7 @@ export const sectionLabel = (k: string) => SECTIONS.find((s) => s.key === k)?.la
 /** Everyone who is signed in: dashboard, own tasks, own attendance, own account and phone notifications. */
 const BASE = ['/erp/tasks', '/erp/attendance', '/erp/account', '/erp/notifications', '/api/erp/tasks', '/api/erp/attendance', '/api/erp/account', '/api/erp/team/status', '/api/erp/notify/push', '/api/erp/notify/feed', '/api/erp/bookings/*/stay'];
 /** Checked by the route itself (super admin, or people the super admin lets share out sections; the media picker). */
-const SELF_CHECKED = ['/erp/users', '/api/erp/users', '/erp/access', '/api/erp/access', '/erp/backup', '/api/erp/backup', '/api/erp/media'];
+const SELF_CHECKED = ['/erp/users', '/api/erp/users', '/erp/access', '/api/erp/access', '/erp/backup', '/api/erp/backup', '/api/erp/media', '/erp/cleanup', '/api/erp/cleanup'];
 
 const parts = (p: string) => p.split('/').filter(Boolean);
 function under(path: string, base: string) {

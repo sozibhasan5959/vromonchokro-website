@@ -5,6 +5,7 @@ import { query } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
 import { getRequest, planBusiness, requestFacts } from '@/lib/server/dream';
 import { PdfButton } from '@/components/booking/PdfButton';
+import { planScope, seesEnquiry } from '@/lib/server/scope';
 import { AssignPicker } from '@/components/admin/BookingDesk';
 import { DeleteRequest, RequestNote, RequestStatus } from '@/components/admin/DreamAdmin';
 import { DreamBadge } from '@/components/admin/DreamBadge';
@@ -19,9 +20,9 @@ export default async function DreamTourPage({ params }: { params: Promise<{ id: 
   const me = await requireUser(can.customTours);
   const id = Number((await params).id);
   const r = Number.isInteger(id) && id > 0 ? await getRequest(id) : null;
-  if (!r) notFound();
+  if (!r || !seesEnquiry(me, r as unknown as Record<string, unknown>)) notFound();
   const [plans, notes, users, biz] = await Promise.all([
-    query<{ id: number; plan_no: string; title: string; status: string; total: string; viewed_at: string | null }>('SELECT id, plan_no, title, status, total, viewed_at FROM tour_plans WHERE request_id = ? ORDER BY id DESC', [id]),
+    query<{ id: number; plan_no: string; title: string; status: string; total: string; viewed_at: string | null }>('SELECT id, plan_no, title, status, total, viewed_at FROM tour_plans WHERE request_id = ? AND ' + planScope(me, 'tour_plans') + ' ORDER BY id DESC', [id]),
     query<{ id: number; note: string; created_at: string; name: string | null }>('SELECT n.id, n.note, n.created_at, u.name FROM tour_request_notes n LEFT JOIN users u ON u.id = n.user_id WHERE n.request_id = ? ORDER BY n.id DESC LIMIT 200', [id]),
     query<{ id: number; name: string }>('SELECT id, name FROM users WHERE is_active = 1 ORDER BY name'), planBusiness('en'),
   ]);
@@ -46,7 +47,7 @@ export default async function DreamTourPage({ params }: { params: Promise<{ id: 
           <Card>
             {r.phone ? <div className="grid grid-cols-2 gap-2"><a href={`tel:${r.phone}`} className={btn.secondary}><Phone className="size-4" />Call</a><a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className={btn.secondary}><MessageCircle className="size-4" />WhatsApp</a></div> : <p className="text-sm text-ink-500">No phone number yet.</p>}
             <label htmlFor="req-assign" className="mb-1 mt-4 block text-sm font-semibold text-ink-700">Who handles it</label>
-            <AssignPicker id="req-assign" wide path={`/api/erp/custom-tours/${r.id}`} value={r.assigned_to} users={users} disabled={!can.assign(me)} />
+            <AssignPicker id="req-assign" wide path={`/api/erp/custom-tours/${r.id}`} value={r.assigned_to} users={users} disabled={!can.assign(me)} takeAs={me.id} />
           </Card>
           <Card>
             <h2 className="mb-3 font-display text-lg font-bold text-forest-950">Notes</h2>

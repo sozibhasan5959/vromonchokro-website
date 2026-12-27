@@ -9,6 +9,7 @@ import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { Header, type NavItem } from '@/components/site/Header';
 import { Footer } from '@/components/site/Footer';
+import { SeenBeacon } from '@/components/site/SeenBeacon';
 import { ContactStack } from '@/components/site/ContactStack';
 import { IntroLoader } from '@/components/site/IntroLoader';
 import { OfferPopup } from '@/components/site/OfferPopup';
@@ -90,6 +91,7 @@ export default async function SiteLayout({ children, params }: { children: React
           labels={{ menu: t.menu, close: t.close, planTrip: (locale === 'bn' ? cz.book_label_bn : cz.book_label_en) || t.bookATrip, track: (locale === 'bn' ? cz.track_label_bn : cz.track_label_en) || t.myBooking, admin: t.adminPortal, call: t.call, whatsapp: t.whatsapp, language: t.language, languageCode: t.languageCode, skip: t.skip }}
         />
         <main id="main">{children}</main>
+        <SeenBeacon />
         <Footer locale={locale} t={t} menu={menu} business={b} social={s.social || {}} footer={s.footer || {}} logo={siteLogo} />
         {showOffer && popup ? (
           <OfferPopup

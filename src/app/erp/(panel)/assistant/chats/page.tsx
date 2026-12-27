@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { can, requireUser } from '@/lib/server/auth';
 import { query } from '@/lib/db';
+import { BulkDelete, Pick, PickAll } from '@/components/admin/BulkDelete';
 import { UnblockButton } from '@/components/admin/AssistantChatsAdmin';
 import { Card, Empty, PageTitle, fmtDate } from '@/components/admin/ui';
 
@@ -14,7 +15,7 @@ type Row = {
 const TABS = [['human', 'Needs a person'], ['bookings', 'Bookings'], ['flagged', 'Flagged'], ['all', 'All']] as const;
 
 export default async function AiChats({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  await requireUser(can.use('ai_chats'));
+  const canDelete = can.deleteBookings(await requireUser(can.use('ai_chats')));
   const sp = await searchParams;
   const [{ human }] = await query<{ human: number }>('SELECT COUNT(*) AS human FROM ai_chats WHERE needs_human = 1');
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : Number(human) ? 'human' : 'all';
@@ -38,14 +39,16 @@ export default async function AiChats({ searchParams }: { searchParams: Promise<
         ))}
       </div>
       {rows.length ? (
+        <BulkDelete type="chats" ids={rows.map((c) => Number(c.id))} enabled={canDelete}>
         <div className="overflow-x-auto rounded-xl border border-ink-100 bg-white">
           <table className="w-full min-w-[760px] text-sm" data-testid="ai-chat-list">
             <thead className="border-b border-ink-100 bg-sand-100/60 text-left text-xs font-semibold uppercase tracking-wide text-ink-500">
-              <tr><th className="px-4 py-3">Chat</th><th className="px-3 py-3">Guest</th><th className="px-3 py-3">Last message</th><th className="px-3 py-3">State</th></tr>
+              <tr>{canDelete ? <th className="w-8 py-3 pl-4"><PickAll /></th> : null}<th className="px-4 py-3">Chat</th><th className="px-3 py-3">Guest</th><th className="px-3 py-3">Last message</th><th className="px-3 py-3">State</th></tr>
             </thead>
             <tbody>
               {rows.map((c) => (
                 <tr key={c.id} className="border-t border-ink-100 align-top hover:bg-sand-100/40">
+                  {canDelete ? <td className="py-3 pl-4"><Pick id={Number(c.id)} label={`chat ${c.id}`} /></td> : null}
                   <td className="px-4 py-3"><Link href={`/erp/assistant/chats/${c.id}`} className="font-semibold text-forest-800 hover:underline">#{c.id}</Link><div className="text-xs text-ink-500">{fmtDate(c.updated_at, true)} · {c.locale} · {c.messages} msgs</div></td>
                   <td className="px-3 py-3">{c.guest_name || '–'}<div className="text-xs text-ink-500">{c.guest_phone || ''}</div></td>
                   <td className="max-w-[320px] px-3 py-3"><span className="line-clamp-2">{c.last || '–'}</span></td>
@@ -59,6 +62,7 @@ export default async function AiChats({ searchParams }: { searchParams: Promise<
             </tbody>
           </table>
         </div>
+        </BulkDelete>
       ) : <Empty>{tab === 'human' ? 'No chat is waiting for a person.' : 'No chats here yet.'}</Empty>}
 
       <Card title="Blocked guests" className="mt-6">

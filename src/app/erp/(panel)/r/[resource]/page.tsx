@@ -38,7 +38,7 @@ export default async function ResourceListPage({ params, searchParams }: Props) 
         <form className="mb-4 flex flex-wrap gap-2" role="search">
           {r.search?.length ? <input name="q" defaultValue={sp.q} placeholder="Search…" aria-label="Search" className={`${inputCls} max-w-xs`} /> : null}
           {r.filters?.map((f) => (
-            <select key={f.col} name={f.col} defaultValue={filters[f.col]} aria-label={f.label} className={`${inputCls} w-auto`}>
+            <select key={f.col} name={f.col} defaultValue={filters[f.col]} aria-label={f.label} className={`${inputCls} w-auto!`}>
               <option value="">All {f.label.toLowerCase()}</option>
               {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>

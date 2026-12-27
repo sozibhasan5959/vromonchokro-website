@@ -12,7 +12,7 @@ Added in round 4. Turn it on by importing `database/migrations/008_tasks_team.sq
 | Start / finish a task | If it is theirs | If it is theirs |
 | Edit, re-assign, cancel or delete a task | Yes | Only tasks they created (re-assign needs admin) |
 | Post own status (where I am, what I am doing) | Yes | Yes |
-| See the team board | Yes | Yes |
+| See the team board and results | Yes | Only their own page |
 | See GPS map links | Yes | Only their own |
 
 ## Where things are in the ERP
@@ -72,3 +72,27 @@ works over HTTPS, and only the owner/admin and the person see the map link.
 - **Accepting**: Staff & permissions > New PIN or password requests > type or make a PIN/password, hand it over in person. The person is signed
   out everywhere and signs in with the new one.
 - If `ERP_OWNER_PIN` is set on the host it keeps working after a reset. Remove it in Hostinger if someone else may know it.
+
+## Own work only (migration 028)
+
+Rules live in `src/lib/server/scope.ts`; every list, page, export and API uses them.
+
+- Without the section **See everyone's work**, a person sees bookings, enquiries, dream tours, plans, payments and customers that are theirs, plus the
+  ones nobody has taken. A colleague's record answers "not found". Accounts and admins have it by default; Verify payments, Manager view and Give work
+  to others include it, because that work is not possible without it.
+- **Take it** gives a free booking or enquiry to the person who presses it. Changing a free one, or writing a note on it, does the same.
+- A booking belongs to the people it is assigned to, received by, created by, confirmed by, or given to for check-out.
+- `/erp/team` of a colleague is closed. Staff land on their own page: "My work & results".
+
+## Results
+
+`/erp/performance` (super admin and Manager view) compares everyone for any dates; each person sees their own month on the dashboard and own page.
+Leads = enquiries and dream tours assigned to the person; Brought = the ones they entered with **Add a lead**; Calls = from the daily report (the only
+number people type); Closed = different phone numbers with a booking confirmed; Sales = value of bookings they took, without cancelled ones; Money
+received = verified payments with their name in "Who received the money".
+
+## Handing in work
+
+To do > In progress > **Handed in** > Done. Work given by somebody else is handed in with a line about what was done. The giver (or a manager) finds it
+under Tasks > To check, approves it, or presses **Needs changes** and writes how it should be done; it goes back to In progress with that note on top and
+the person gets a popup. Tasks people give themselves are marked done directly. Each task can have a part of the office (sales, bookings, marketing...).

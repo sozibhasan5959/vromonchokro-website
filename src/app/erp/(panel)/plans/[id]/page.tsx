@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { query } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
-import { getPlan, planBusiness, planMessage, planUrl } from '@/lib/server/dream';
+import { ownPlan } from '@/lib/server/scope';
+import { planBusiness, planMessage, planUrl } from '@/lib/server/dream';
 import { DreamBadge } from '@/components/admin/DreamBadge';
 import { PlanBuilder } from '@/components/admin/PlanBuilder';
 import { fmtDate, PageTitle } from '@/components/admin/ui';
@@ -12,7 +13,7 @@ export const metadata = { title: 'Tour plan' };
 export default async function PlanPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireUser(can.customTours);
   const id = Number((await params).id);
-  const p = Number.isInteger(id) && id > 0 ? await getPlan(id) : null;
+  const p = Number.isInteger(id) && id > 0 ? await ownPlan(me, id).catch(() => null) : null;
   if (!p) notFound();
   const [bn, en, tours, places] = await Promise.all([
     planBusiness('bn'), planBusiness('en'),

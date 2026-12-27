@@ -186,7 +186,9 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
     await page.getByRole('button', { name: 'Create' }).click();
     await page.waitForURL(/\/erp\/r\/expenses\/\d+$/);
     await page.goto('/erp');
-    await expect(page.getByTestId('finance-strip')).toContainText('Expenses this month');
+    await expect(page.getByTestId('money-panel')).toContainText('Expenses');
+    // Website parts are folded in the menu until someone opens or searches them.
+    await page.locator('nav').getByRole('button', { name: 'Offers & memories' }).click();
     await expect(page.locator('nav').getByRole('link', { name: 'Guest memories' })).toBeVisible();
     await ctx.close();
   });

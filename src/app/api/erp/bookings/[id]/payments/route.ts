@@ -3,7 +3,8 @@ import { submitBooking } from '@/lib/server/booking-pay';
 import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
 import { parseId, readJson } from '@/lib/server/admin-resource';
-import { addBookingNote, getBooking, recalcBooking } from '@/lib/server/bookings';
+import { addBookingNote, recalcBooking } from '@/lib/server/bookings';
+import { claim, ownBooking } from '@/lib/server/scope';
 import { PAY_METHODS, money, staffId } from '@/lib/server/booking-admin';
 import { cleanText } from '@/lib/server/sanitize';
 
@@ -15,8 +16,7 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
   return handle(async () => {
     const user = await adminGuard(req, can.manageBookings);
     const id = parseId((await params).id);
-    const bk = await getBooking(id);
-    if (!bk) throw new HttpError(404, 'Not found');
+    const bk = await ownBooking(user, id);
     const b = await readJson(req);
     const amount = money(b.amount, 'Amount');
     if (amount <= 0) throw new HttpError(422, 'Amount must be more than zero');
@@ -32,17 +32,20 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
     }
     const verify = !!b.verified && can.verifyPayments(user);
     const confirmedBy = verify ? (await staffId(b.confirmed_by)) ?? user.id : null;
+    // Who took the money: shown in the owner's list of who holds how much.
+    const receivedBy = (await staffId(b.received_by)) ?? confirmedBy ?? user.id;
     const trx = b.trx_id ? cleanText(b.trx_id, 80) : null;
     if (trx) {
       const dup = await queryOne<{ invoice_no: string }>("SELECT b.invoice_no FROM booking_payments p JOIN bookings b ON b.id = p.booking_id WHERE p.trx_id = ? AND p.method = ? AND p.status IN ('pending','verified')", [trx, b.method]);
       if (dup && !b.allow_duplicate) throw new HttpError(409, `This transaction ID is already recorded on ${dup.invoice_no}.`);
     }
     const ins = await execute(
-      `INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, sender, note, submitted_by, recorded_by, confirmed_by, confirmed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'staff', ?, ?, ${verify ? 'NOW()' : 'NULL'})`,
+      `INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, sender, note, submitted_by, recorded_by, received_by, confirmed_by, confirmed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'staff', ?, ?, ?, ${verify ? 'NOW()' : 'NULL'})`,
       [id, amount, b.method, ['eps', 'sslcommerz'].includes(b.method) ? 'online' : 'manual', verify ? 'verified' : 'pending', trx,
-        b.sender ? cleanText(b.sender, 60) : null, b.note ? cleanText(b.note, 500) : null, user.id, confirmedBy]);
+        b.sender ? cleanText(b.sender, 60) : null, b.note ? cleanText(b.note, 500) : null, user.id, receivedBy, confirmedBy]);
     // Staff took a payment for a form the guest never paid: it is a real booking now.
+    await claim(user, 'booking', bk);
     await submitBooking(id);
     await recalcBooking(id);
     await addBookingNote(id, user.id, `Payment recorded: ${amount.toFixed(2)} via ${b.method}${trx ? ` (${trx})` : ''} · ${verify ? 'verified' : 'pending verification'}`);

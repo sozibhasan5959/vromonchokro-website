@@ -4,6 +4,8 @@ import { can, logActivity } from '@/lib/server/auth';
 import { readJson } from '@/lib/server/admin-resource';
 import { PRIORITIES, taskComment } from '@/lib/server/team';
 import { notifyPerson } from '@/lib/server/booking-alerts';
+import { ownBooking, ownEnquiry } from '@/lib/server/scope';
+import { TASK_AREAS } from '@/lib/tasks';
 import { cleanText } from '@/lib/server/sanitize';
 
 /** Create a task. People with the "Give work to others" permission can give tasks to anyone; others only to themselves. */
@@ -21,13 +23,12 @@ export function POST(req: Request) {
     let linkType: string | null = null;
     let linkId: number | null = null;
     if ((b.link_type === 'booking' || b.link_type === 'enquiry') && Number(b.link_id) > 0) {
-      const table = b.link_type === 'booking' ? 'bookings' : 'enquiries';
-      if (!(await queryOne(`SELECT id FROM ${table} WHERE id = ?`, [Number(b.link_id)]))) throw new HttpError(422, 'Linked item not found');
+      await (b.link_type === 'booking' ? ownBooking : ownEnquiry)(user, Number(b.link_id));
       linkType = b.link_type; linkId = Number(b.link_id);
     }
     const res = await execute(
-      'INSERT INTO tasks (title, details, assigned_to, created_by, priority, due_date, link_type, link_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [title, b.details ? cleanText(String(b.details), 4000) : null, to, user.id, priority, due, linkType, linkId]);
+      'INSERT INTO tasks (title, details, assigned_to, created_by, priority, due_date, link_type, link_id, area) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [title, b.details ? cleanText(String(b.details), 4000) : null, to, user.id, priority, due, linkType, linkId, TASK_AREAS[b.area] ? b.area : null]);
     await taskComment(res.insertId, user.id, 'Task created', 'assign');
     await notifyPerson(to, user.id, { kind: 'task', title: 'নতুন টাস্ক', body: `${title} · ${user.name} দিয়েছেন`, url: `/erp/tasks/${res.insertId}` });
     await logActivity(user.id, 'create', 'task', String(res.insertId), { title, assigned_to: to });

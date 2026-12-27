@@ -98,8 +98,10 @@ test.describe.serial('team tasks, status board and trip PDF', () => {
     await expect(line.getByTestId('task-latest')).toContainText('waiting for the ticket');
     await expect(line.getByTestId('task-latest')).toContainText('80%');
     await head.goto('/erp/team');
-    await support.getByRole('button', { name: 'Mark done' }).click();
-    await expect(support.getByRole('button', { name: 'Mark done' })).toHaveAttribute('aria-pressed', 'true');
+    // Work somebody else gave is handed in; it is done once that person has looked at it.
+    await support.locator('#task-note').fill('Guest confirmed, ticket sent');
+    await support.getByRole('button', { name: 'Hand in finished work' }).click();
+    await expect(support.getByTestId('waiting-check')).toBeVisible();
 
     await head.reload();
     await expect(card).toContainText(`Finished: ${taskTitle}`);

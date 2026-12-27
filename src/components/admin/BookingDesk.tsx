@@ -37,10 +37,11 @@ export function useConfirmAct() {
 }
 
 /** "Who does this" picker: bookings, check-outs and enquiries, in lists and on the detail pages. */
-export function AssignPicker({ path, field = 'assigned_to', value, users, label = 'Assign to', empty = 'Not assigned', wide, id, disabled }: {
-  path: string; field?: string; value: number | null; users: Staff[]; label?: string; empty?: string; wide?: boolean; id?: string; disabled?: boolean;
+export function AssignPicker({ path, field = 'assigned_to', value, users, label = 'Assign to', empty = 'Not assigned', wide, id, disabled, takeAs }: {
+  path: string; field?: string; value: number | null; users: Staff[]; label?: string; empty?: string; wide?: boolean; id?: string; disabled?: boolean; /** My own id: people who cannot give work to others may still take a free one. */ takeAs?: number;
 }) {
   const { busy, run } = useConfirmAct();
+  if (disabled && !value && takeAs) return <button type="button" id={id} disabled={!!busy} data-testid="take-it" className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60" onClick={() => run('a', path, { method: 'PATCH', body: { [field]: takeAs } }, 'It is yours now')}>Take it</button>;
   return (
     <select id={id} aria-label={id ? undefined : label} disabled={!!busy || disabled} value={value ?? ''} data-testid={field === 'assigned_to' ? 'assign-select' : 'checkout-select'}
       onChange={(e) => { const u = users.find((x) => String(x.id) === e.target.value); void run('a', path, { method: 'PATCH', body: { [field]: e.target.value || null } }, u ? `Given to ${u.name}. They are notified.` : 'Not assigned any more'); }}
@@ -73,7 +74,8 @@ export function StayButtons({ b, canUndo, small }: { b: StayState; canUndo?: boo
 }
 
 /** Top strip of a booking: who handles it, check-in / check-out, and the invoice for the guest. */
-export function BookingDesk({ b, staff, canEdit, canRelease, canAssign, total, due, waiting }: {
+export function BookingDesk({ b, staff, canEdit, canRelease, canAssign, total, due, waiting, me }: {
+  me: number;
   b: StayState & { assigned_to: number | null; checkout_staff: number | null; in_by: string | null; out_by: string | null; invoice_released_at: string | null; released_by: string | null; invoice_mailed_at: string | null; email: string | null; in_at: string; out_at: string; released_at: string };
   staff: Staff[]; canEdit: boolean; canRelease: boolean; canAssign: boolean; total: number; due: number; waiting: number;
 }) {
@@ -88,7 +90,7 @@ export function BookingDesk({ b, staff, canEdit, canRelease, canAssign, total, d
       <div className={cell}>
         <h2 className={head}><UserCheck className="size-4 text-forest-700" />Team</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-          <div><label htmlFor="bk-assigned" className="mb-1 block text-xs text-ink-500">Booking given to</label><AssignPicker id="bk-assigned" wide path={path} value={b.assigned_to} users={staff} disabled={!canAssign} /></div>
+          <div><label htmlFor="bk-assigned" className="mb-1 block text-xs text-ink-500">Booking given to</label><AssignPicker id="bk-assigned" wide path={path} value={b.assigned_to} users={staff} disabled={!canAssign} takeAs={me} /></div>
           <div><label htmlFor="bk-checkout-staff" className="mb-1 block text-xs text-ink-500">Check-out done by</label><AssignPicker id="bk-checkout-staff" wide path={path} field="checkout_staff" value={b.checkout_staff} users={staff} empty="Same person as the booking" disabled={!canAssign} /></div>
         </div>
       </div>

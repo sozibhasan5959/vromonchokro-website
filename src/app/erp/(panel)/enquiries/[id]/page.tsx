@@ -9,6 +9,8 @@ import { getSettings } from '@/lib/repos/content';
 import { EnquiryControls, NoteForm } from '@/components/admin/Actions';
 import { ConvertEnquiry } from '@/components/admin/BookingAdmin';
 import { Badge, Card, btn, fmtDate } from '@/components/admin/ui';
+import { DeleteOne } from '@/components/admin/BulkDelete';
+import { seesEnquiry } from '@/lib/server/scope';
 import { LinkedTasks } from '@/components/admin/LinkedTasks';
 
 export const metadata = { title: 'Enquiry' };
@@ -23,7 +25,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const e = await queryOne<Record<string, any>>('SELECT * FROM enquiries WHERE id = ?', [id]);
-  if (!e) notFound();
+  if (!e || !seesEnquiry(me, e)) notFound();
   const [notes, users, s] = await Promise.all([
     query<Record<string, any>>('SELECT n.*, u.name AS author FROM enquiry_notes n LEFT JOIN users u ON u.id = n.user_id WHERE n.enquiry_id = ? ORDER BY n.id DESC', [id]),
     query<{ id: number; name: string }>("SELECT id, name FROM users WHERE is_active = 1 ORDER BY name"),
@@ -51,6 +53,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <h1 className="font-mono text-2xl font-bold text-forest-950">{e.reference}</h1>
         <Badge value={e.status} />
+        {can.deleteBookings(me) ? <span className="ml-auto"><DeleteOne type="enquiries" id={id} what={`enquiry ${e.reference}`} after="/erp/enquiries" label="Delete" /></span> : null}
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
@@ -78,7 +81,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
                   <p className="mt-1 whitespace-pre-wrap">{n.note}</p>
                 </li>
               ))}
-              <li className="text-sm"><p className="text-xs text-ink-500">{fmtDate(e.created_at, true)}</p><p className="mt-1">Enquiry received from the website.</p></li>
+              <li className="text-sm"><p className="text-xs text-ink-500">{fmtDate(e.created_at, true)}</p><p className="mt-1">{e.created_by ? `Written down by ${users.find((u) => u.id === e.created_by)?.name || 'staff'}.` : 'Enquiry received from the website.'}</p></li>
             </ol>
           </Card>
         </div>
@@ -88,7 +91,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
               {booking ? <Link href={`/erp/bookings/${booking.id}`} className="font-mono font-semibold text-forest-800 underline">{booking.invoice_no}</Link> : <><p className="mb-3 text-sm text-ink-500">Guest ready to book? Create a booking with an invoice number, price and payment tracking.</p><ConvertEnquiry id={e.id} /></>}
             </Card>
           ) : null}
-          <Card title="Manage"><EnquiryControls id={e.id} status={e.status} assignedTo={e.assigned_to} users={users} canAssign={can.assign(me)} /></Card>
+          <Card title="Manage"><EnquiryControls id={e.id} status={e.status} assignedTo={e.assigned_to} users={users} canAssign={can.assign(me)} me={me.id} /></Card>
           <LinkedTasks type="enquiry" id={e.id} label={`enquiry ${e.reference}`} me={me} />
           <Card title="Technical"><p className="break-all text-xs text-ink-500">IP {e.ip || '–'}<br />{e.user_agent || ''}</p></Card>
         </aside>

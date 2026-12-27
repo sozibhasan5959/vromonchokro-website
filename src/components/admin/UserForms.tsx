@@ -52,7 +52,7 @@ export function UserRowControls({ u, self }: { u: { id: number; role: string; is
   }
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      <select aria-label="Role" value={u.role} disabled={self} onChange={(e) => patch({ role: e.target.value }, 'Role updated')} className={`${inputCls} w-auto py-1 text-sm`}>
+      <select aria-label="Role" value={u.role} disabled={self} onChange={(e) => patch({ role: e.target.value }, 'Role updated')} className={`${inputCls} w-auto! py-1 text-sm`}>
         {ROLES.map((r) => <option key={r.v} value={r.v}>{r.v.replace('_', ' ')}</option>)}
       </select>
       {!self ? <button type="button" className="text-xs font-semibold text-forest-800 hover:underline" onClick={() => patch({ is_active: !u.is_active }, u.is_active ? 'Deactivated' : 'Activated')}>{u.is_active ? 'Deactivate' : 'Activate'}</button> : null}

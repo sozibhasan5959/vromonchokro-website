@@ -25,8 +25,8 @@ export default async function LogsPage({ searchParams }: { searchParams: Promise
     <>
       <PageTitle title="Activity log" sub="Who changed what, and when. Kept for auditing." />
       <form className="mb-4 flex flex-wrap gap-2">
-        <select name="user" defaultValue={sp.user || ''} aria-label="User" className={`${inputCls} w-auto`}><option value="">All users</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
-        <select name="entity" defaultValue={sp.entity || ''} aria-label="Area" className={`${inputCls} w-auto`}><option value="">All areas</option>{entities.map((e) => <option key={e.entity} value={e.entity}>{e.entity}</option>)}</select>
+        <select name="user" defaultValue={sp.user || ''} aria-label="User" className={`${inputCls} w-auto!`}><option value="">All users</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
+        <select name="entity" defaultValue={sp.entity || ''} aria-label="Area" className={`${inputCls} w-auto!`}><option value="">All areas</option>{entities.map((e) => <option key={e.entity} value={e.entity}>{e.entity}</option>)}</select>
         <button className={btn.secondary}>Filter</button>
       </form>
       {rows.length ? (

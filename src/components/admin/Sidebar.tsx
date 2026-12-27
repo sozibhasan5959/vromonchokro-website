@@ -6,8 +6,8 @@ import { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Inbox, Mail, Users2, Map, CalendarDays, MapPin, Stamp, Hotel, Ship, Newspaper, Tags, FileText,
   LayoutTemplate, GalleryHorizontal, MessageSquareQuote, HelpCircle, Images, FolderOpen, Menu as MenuIcon, Settings,
-  Search, Rocket, ArrowRightLeft, UserCog, History, DatabaseBackup, KeyRound, LogOut, X, ExternalLink, CalendarCheck, CalendarPlus, Wallet, CreditCard, Type, TicketPercent, Heart, Receipt, Contact, ListChecks, UsersRound, CalendarRange,
-  ConciergeBell, Fingerprint, Palette, ChartColumn, BedDouble, Bot, MessagesSquare, TrendingUp, BellRing, Sparkles, Route,
+  ChevronDown, Search, Rocket, ArrowRightLeft, UserCog, History, DatabaseBackup, KeyRound, LogOut, X, ExternalLink, CalendarCheck, CalendarPlus, Wallet, CreditCard, Type, TicketPercent, Heart, Receipt, Contact, ListChecks, UsersRound, CalendarRange,
+  ConciergeBell, Fingerprint, Palette, ChartColumn, BedDouble, Bot, MessagesSquare, TrendingUp, BellRing, Sparkles, Route, Activity, Eraser, Gauge,
 } from 'lucide-react';
 import { appSignOut } from '@/lib/erp-app';
 import { cn } from '@/lib/cn';
@@ -22,8 +22,9 @@ const ICONS = {
   'hero-slides': GalleryHorizontal, testimonials: MessageSquareQuote, faqs: HelpCircle, gallery: Images, media: FolderOpen, menu: MenuIcon,
   settings: Settings, 'page-seo': Search, seo: Rocket, bookings: CalendarCheck, 'new-booking': CalendarPlus, payments: Wallet, 'payment-settings': CreditCard, assistant: Bot, 'ai-chats': MessagesSquare, 'site-text': Type, redirects: ArrowRightLeft, users: UserCog, logs: History, backup: DatabaseBackup, account: KeyRound,
   offers: TicketPercent, memories: Heart, expenses: Receipt, customers: Contact, services: ConciergeBell, attendance: Fingerprint, customize: Palette, reports: ChartColumn, rooms: BedDouble,
-  tasks: ListChecks, team: UsersRound, availability: CalendarRange, sales: TrendingUp, notifications: BellRing, dream: Sparkles, plans: Route,
+  tasks: ListChecks, team: UsersRound, availability: CalendarRange, sales: TrendingUp, notifications: BellRing, dream: Sparkles, plans: Route, analytics: Activity, cleanup: Eraser, results: Gauge,
 } as const;
+const FOLDED = ['Travel content', 'Blog & pages', 'Offers & memories', 'Homepage', 'Site'];
 export type IconKey = keyof typeof ICONS;
 
 export function Sidebar({ groups }: { groups: { title: string; items: { href: string; label: string; icon: IconKey; badge?: number }[] }[] }) {
@@ -31,6 +32,11 @@ export function Sidebar({ groups }: { groups: { title: string; items: { href: st
   const { me, api } = useAdmin();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
+  const [find, setFind] = useState('');
+  // Long parts that are opened now and then start folded; what a person folds or opens is remembered on this device.
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
+  useEffect(() => { try { setFolded(JSON.parse(localStorage.getItem('vc-menu') || '{}')); } catch { /* blocked storage */ } }, []);
+  const fold = (t: string, v: boolean) => setFolded((f) => { const n = { ...f, [t]: v }; try { localStorage.setItem('vc-menu', JSON.stringify(n)); } catch { /* blocked storage */ } return n; });
 
   const hrefs = groups.flatMap((g) => g.items.map((i) => i.href));
   const matches = (href: string) => (href === '/erp' ? path === '/erp' : path === href || path.startsWith(href + '/'));
@@ -42,13 +48,21 @@ export function Sidebar({ groups }: { groups: { title: string; items: { href: st
     window.location.href = '/erp/login';
   }
 
+  const count = hrefs.length;
   const nav = (
     <nav aria-label="ERP" className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
-      {groups.map((g) => (
+      {count > 12 ? <label className="flex items-center gap-2 rounded-md bg-white/8 px-3 focus-within:bg-white/12"><Search className="size-4 shrink-0 text-white/50" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a section" aria-label="Find a section" className="w-full bg-transparent py-2 text-sm text-white outline-none placeholder:text-white/50" /></label> : null}
+      {groups.map((g) => {
+        const q = find.trim().toLowerCase();
+        const items = q ? g.items.filter((i) => `${i.label} ${g.title}`.toLowerCase().includes(q)) : g.items;
+        if (!items.length) return null;
+        const shut = !q && count > 12 && (folded[g.title] ?? FOLDED.includes(g.title)) && !g.items.some((i) => isActive(i.href));
+        const waiting = shut ? g.items.reduce((s, i) => s + (i.badge || 0), 0) : 0;
+        return (
         <div key={g.title}>
-          <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/40">{g.title}</p>
-          <ul className="space-y-0.5">
-            {g.items.map((it) => {
+          {count > 12 ? <button type="button" onClick={() => fold(g.title, !shut)} aria-expanded={!shut} className="flex w-full items-center gap-2 rounded px-3 pb-2 text-left text-xs font-semibold text-white/50 hover:text-white">{g.title}{waiting ? <span className="rounded-full bg-ember-600 px-1.5 text-[11px] font-bold text-white">{waiting}</span> : null}<ChevronDown className={cn('ml-auto size-3.5 transition', shut && '-rotate-90')} /></button> : <p className="px-3 pb-2 text-xs font-semibold text-white/50">{g.title}</p>}
+          <ul className="space-y-0.5" hidden={shut}>
+            {items.map((it) => {
               const Icon = ICONS[it.icon];
               const active = isActive(it.href);
               return (
@@ -63,7 +77,8 @@ export function Sidebar({ groups }: { groups: { title: string; items: { href: st
             })}
           </ul>
         </div>
-      ))}
+        );
+      })}
     </nav>
   );
 

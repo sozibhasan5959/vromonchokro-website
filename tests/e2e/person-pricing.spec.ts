@@ -262,7 +262,7 @@ test.describe.serial('team sales reports', () => {
     await sp.fill('#password', process.env.E2E_PASSWORD!);
     await sp.getByRole('button', { name: 'Sign in', exact: true }).click();
     await sp.waitForURL(/\/erp$/);
-    await sp.getByRole('navigation').getByRole('link', { name: 'Sales reports' }).click();
+    await sp.getByRole('navigation').getByRole('link', { name: 'Daily report' }).click();
     await sp.waitForURL(/\/erp\/sales/);
     const f = sp.getByTestId('sales-form');
     await expect(f).toContainText('My report');

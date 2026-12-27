@@ -4,7 +4,9 @@ import { notifyPerson } from '@/lib/server/booking-alerts';
 import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, confirmPassword, logActivity } from '@/lib/server/auth';
 import { parseId, readJson } from '@/lib/server/admin-resource';
-import { BOOKING_STATUSES, addBookingNote, getBooking, recalcBooking } from '@/lib/server/bookings';
+import { removeBooking } from '@/lib/server/cleanup';
+import { claim, ownBooking } from '@/lib/server/scope';
+import { BOOKING_STATUSES, addBookingNote, recalcBooking } from '@/lib/server/bookings';
 import { dateOrNull, money, staffId } from '@/lib/server/booking-admin';
 import { cleanText } from '@/lib/server/sanitize';
 import { TEMPLATES } from '@/components/invoice/Invoice';
@@ -16,8 +18,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
   return handle(async () => {
     const user = await adminGuard(req, can.manageBookings);
     const id = parseId((await params).id);
-    const old = await getBooking(id);
-    if (!old) throw new HttpError(404, 'Not found');
+    const old = await ownBooking(user, id);
     const b = await readJson(req);
     const editing = Object.keys(b).some((k) => PRICE_FIELDS.includes(k) || DETAIL_FIELDS.includes(k) || k === 'status');
     if (editing && !can.editBookings(user)) throw new HttpError(403, 'Only reservations staff and admins can change booking details, prices or status.');
@@ -43,7 +44,8 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
       if (b[k] === undefined) continue;
       const to = await staffId(b[k]);
       if (to === (old[k] ?? null)) continue;
-      if (!can.assign(user)) throw new HttpError(403, 'You cannot give bookings to other people.');
+      // Taking a free booking yourself is always fine.
+      if (!can.assign(user) && !(k === 'assigned_to' && to === user.id && !old.assigned_to)) throw new HttpError(403, 'You cannot give bookings to other people.');
       set(k, to);
       const who = to ? (await queryOne<{ name: string }>('SELECT name FROM users WHERE id = ?', [to]))?.name : null;
       notes.push(who ? `${what} ${who}` : off);
@@ -55,7 +57,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
       set('min_pay_percent', v);
       if (v !== (old.min_pay_percent ?? null)) notes.push(v === null ? 'Smallest payment: automatic' : `Smallest first payment: ${v}%`);
     }
-    if (b.received_by !== undefined) { set('received_by', await staffId(b.received_by)); notes.push('Received-by staff changed'); }
+    if (b.received_by !== undefined) { if (!can.seeAll(user) && Number(b.received_by) !== user.id) throw new HttpError(403, 'You cannot change who received this booking.'); set('received_by', await staffId(b.received_by)); notes.push('Received-by staff changed'); }
 
     // Details
     for (const k of ['name', 'item_title', 'destination', 'address'] as const) if (b[k] !== undefined) { const v = cleanText(b[k], k === 'name' ? 120 : 255); if (k === 'name' && v.length < 2) throw new HttpError(422, 'Name is too short'); set(k, v || null); }
@@ -98,6 +100,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
       else if (newStatus !== 'cancelled' && (old.status === 'cancelled' || b.check_in !== undefined || b.check_out !== undefined)) await ensureBlocks(id);
       if (newStatus === 'confirmed' && old.status === 'pending') await settleStay(id, 'confirmed');
     }
+    if (b.assigned_to === undefined) await claim(user, 'booking', old);
     for (const n of notes) await addBookingNote(id, user.id, n);
     for (const g of given) await notifyPerson(g.to, user.id, { kind: 'assign', title: g.what, body: [old.name, old.item_title || old.destination, old.invoice_no].filter(Boolean).join(' · '), url: `/erp/bookings/${id}`, booking_id: id });
     await logActivity(user.id, 'update', 'booking', String(id), Object.keys(b));
@@ -117,19 +120,7 @@ export function DELETE(req: Request, { params }: { params: Promise<{ id: string 
     const check = await confirmPassword(user.id, String(b.password || ''));
     if (check === 'blocked') throw new HttpError(429, 'Too many wrong passwords. Try again in 15 minutes.');
     if (check === 'wrong') throw new HttpError(403, 'Wrong password. The booking was not deleted.');
-    const old = await getBooking(id);
-    if (!old) throw new HttpError(404, 'Not found');
-    if (old.room_id) {
-      // Frees the room and clears its marks in the Google Sheet, as a cancellation would.
-      const { releaseStay } = await import('@/lib/server/availability');
-      await releaseStay(id).catch((e) => console.error('[booking delete] release', e));
-    }
-    const { deleteAllDocs } = await import('@/lib/server/documents');
-    await deleteAllDocs(id);
-    await execute('DELETE FROM bookings WHERE id = ?', [id]);
-    await logActivity(user.id, 'delete', 'booking', String(id), {
-      invoice_no: old.invoice_no, name: old.name, phone: old.phone, item: old.item_title, total: old.total, paid: old.paid_amount, status: old.status,
-    });
+    if (!(await removeBooking(id, user.id))) throw new HttpError(404, 'Not found');
     return json({ ok: true });
   });
 }

@@ -75,7 +75,8 @@ test.describe.serial('one section per person', () => {
     const c = await db();
     const [r] = await c.query<ResultSetHeader>("INSERT INTO tour_requests (reference, name, phone, stops) VALUES (?, 'E2E Perm guest', '01700000000', '[]')", [`DT-${run}`]);
     await a.goto(`/erp/custom-tours/${r.insertId}`);
-    await expect(a.locator('#req-assign')).toBeDisabled();
+    // Nobody has it yet: this person may take it, but gets no list of colleagues to give it to.
+    await expect(a.locator('#req-assign')).toHaveText('Take it');
     expect((await call(a, `/api/erp/custom-tours/${r.insertId}`, 'PATCH', { assigned_to: ids.b })).status()).toBe(403);
     expect((await call(a, `/api/erp/custom-tours/${r.insertId}`, 'PATCH', { status: 'planning' })).status()).toBe(200);
     // The super admin lets this person give work to others, and hand out only this one section.

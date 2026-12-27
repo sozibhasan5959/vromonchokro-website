@@ -80,9 +80,9 @@ export function POST(req: Request) {
     if (adv) {
       const verify = can.verifyPayments(user);
       const ins = await execute(
-        `INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, sender, note, submitted_by, recorded_by, confirmed_by, confirmed_at)
-         VALUES (?, ?, ?, 'manual', ?, ?, ?, 'Advance at booking', 'staff', ?, ?, ${verify ? 'NOW()' : 'NULL'})`,
-        [b.id, Number(adv.amount), adv.method || 'cash', verify ? 'verified' : 'pending', adv.trx_id ? cleanText(adv.trx_id, 80) : null, adv.sender ? cleanText(adv.sender, 60) : null, user.id, verify ? user.id : null]);
+        `INSERT INTO booking_payments (booking_id, amount, method, channel, status, trx_id, sender, note, submitted_by, recorded_by, received_by, confirmed_by, confirmed_at)
+         VALUES (?, ?, ?, 'manual', ?, ?, ?, 'Advance at booking', 'staff', ?, ?, ?, ${verify ? 'NOW()' : 'NULL'})`,
+        [b.id, Number(adv.amount), adv.method || 'cash', verify ? 'verified' : 'pending', adv.trx_id ? cleanText(adv.trx_id, 80) : null, adv.sender ? cleanText(adv.sender, 60) : null, user.id, (await staffId(d.received_by)) ?? user.id, verify ? user.id : null]);
       paymentId = ins.insertId;
       await addBookingNote(b.id, user.id, `Advance ${Number(adv.amount).toFixed(2)} via ${adv.method}${adv.trx_id ? ` (${adv.trx_id})` : ''} · ${verify ? 'verified' : 'waiting for accounts to verify'}`);
     }

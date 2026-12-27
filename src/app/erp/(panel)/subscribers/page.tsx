@@ -23,7 +23,7 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
         actions={<a href={`/api/erp/subscribers/export?status=${sp.status || ''}`} className={btn.secondary}><Download className="size-4" />Export CSV</a>} />
       <form className="mb-4 flex flex-wrap gap-2" role="search">
         <input name="q" defaultValue={sp.q} placeholder="Search email" aria-label="Search email" className={`${inputCls} max-w-xs`} />
-        <select name="status" defaultValue={sp.status || ''} aria-label="Status" className={`${inputCls} w-auto`}>
+        <select name="status" defaultValue={sp.status || ''} aria-label="Status" className={`${inputCls} w-auto!`}>
           <option value="">All</option><option value="active">Active</option><option value="unsubscribed">Unsubscribed</option>
         </select>
         <button className={btn.secondary}>Filter</button>

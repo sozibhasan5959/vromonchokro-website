@@ -3,7 +3,8 @@ import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
 import { parseId } from '@/lib/server/admin-resource';
 import { addBookingNote, createBooking } from '@/lib/server/bookings';
-import { addRequestNote, getPlan, getRequest } from '@/lib/server/dream';
+import { ownPlan } from '@/lib/server/scope';
+import { addRequestNote, getRequest } from '@/lib/server/dream';
 import { planTotals } from '@/lib/dream';
 
 /** The guest agreed: the plan becomes a normal booking with its price, so payment and invoice work as for every booking. */
@@ -11,8 +12,7 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
   return handle(async () => {
     const user = await adminGuard(req, (u) => can.customTours(u) && can.manageBookings(u));
     const id = parseId((await params).id);
-    const p = await getPlan(id);
-    if (!p) throw new HttpError(404, 'Not found');
+    const p = await ownPlan(user, id);
     if (p.booking_id) return json({ ok: true, id: p.booking_id });
     if (p.name.trim().length < 2 || p.phone.replace(/\D/g, '').length < 6) throw new HttpError(422, "Write the guest's name and phone number first, then save.");
     const { total } = planTotals(p.data);

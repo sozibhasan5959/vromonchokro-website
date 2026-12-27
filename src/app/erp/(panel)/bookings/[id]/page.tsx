@@ -11,6 +11,8 @@ import { lp } from '@/lib/i18n';
 import { BookingNoteForm, BookingWorkflow, DetailsForm, InternalNote, PaymentActions, PaymentForm, PricingForm, ShareLink, TripPlanForm, DeleteBooking } from '@/components/admin/BookingAdmin';
 import { Badge, Card, btn, fmtDate } from '@/components/admin/ui';
 import { fmtDay, isDayTrip, nights } from '@/components/invoice/Invoice';
+import { DeleteOne } from '@/components/admin/BulkDelete';
+import { seesBooking } from '@/lib/server/scope';
 import { BookingDesk, MinPaySelect } from '@/components/admin/BookingDesk';
 import { minPercent, paySettings } from '@/lib/server/booking-pay';
 import { getSettings } from '@/lib/repos/content';
@@ -28,7 +30,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
   const startEdit = (await searchParams).edit === '1';
   if (!Number.isInteger(id) || id <= 0) notFound();
   const b = await getBooking(id);
-  if (!b) notFound();
+  if (!b || !seesBooking(me, b)) notFound();
   const room = b.room_id ? await queryOne<{ name: string; property: string; property_id: number }>(
     'SELECT COALESCE(r.name_en, r.name_bn) AS name, COALESCE(p.name_en, p.name_bn) AS property, p.id AS property_id FROM property_rooms r JOIN properties p ON p.id = r.property_id WHERE r.id = ?', [b.room_id]).catch(() => null) : null;
   // Every room of a multi-room booking (older bookings have only bookings.room_id).
@@ -82,7 +84,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
           <Link href={`/erp/bookings/${id}/invoice`} className={btn.primary}><FileText className="size-4" />Invoice (print / PDF)</Link>
         </div>
       </div>
-      <BookingDesk staff={staff} canEdit={canEdit} canRelease={canEdit || canVerify} canAssign={can.assign(me)} total={tot.total} due={tot.due} waiting={payments.filter((p) => p.status === 'pending').length}
+      <BookingDesk me={me.id} staff={staff} canEdit={canEdit} canRelease={canEdit || canVerify} canAssign={can.assign(me)} total={tot.total} due={tot.due} waiting={payments.filter((p) => p.status === 'pending').length}
         b={{ id, status: b.status, assigned_to: b.assigned_to ?? null, checkout_staff: b.checkout_staff ?? null, email: b.email ?? null,
           checked_in_at: b.checked_in_at, in_at: fmtDate(b.checked_in_at, true), in_by: nameOf(b.checked_in_by), checked_out_at: b.checked_out_at, out_at: fmtDate(b.checked_out_at, true), out_by: nameOf(b.checked_out_by),
           invoice_released_at: b.invoice_released_at, released_at: fmtDate(b.invoice_released_at, true), released_by: nameOf(b.invoice_released_by), invoice_mailed_at: b.invoice_mailed_at }} />
@@ -124,7 +126,7 @@ export default async function BookingDetail({ params, searchParams }: { params: 
                         <td className="pr-2"><span className="font-semibold capitalize">{p.method}</span>{p.trx_id ? <div className="font-mono text-xs">{p.trx_id}</div> : null}{p.sender ? <div className="text-xs text-ink-500">from {p.sender}</div> : null}{p.proof_doc_id ? <a href={`/api/erp/bookings/${id}/documents/${p.proof_doc_id}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-forest-800 underline" data-testid="proof-link">Screenshot</a> : null}{p.note ? <div className="text-xs text-ink-500">{p.note}</div> : null}</td>
                         <td className="text-right font-semibold tabular-nums">{tk(p.amount)}{p.claimed_amount !== null && Number(p.claimed_amount) !== Number(p.amount) ? <div className="text-xs font-semibold text-ember-700" data-testid="claimed">wrote {tk(p.claimed_amount)}</div> : null}</td>
                         <td className="px-3 py-2"><Badge value={p.status} /><div className="mt-1.5"><PaymentActions p={p} staff={staff} me={me.id} canVerify={canVerify} /></div></td>
-                        <td className="text-xs text-ink-700">{p.recorded_name ? <div>Recorded: {p.recorded_name}</div> : null}{p.confirmed_name ? <div>Confirmed: {p.confirmed_name}</div> : null}</td>
+                        <td className="text-xs text-ink-700">{p.submitted_by === 'gateway' ? <div>Paid online</div> : p.received_name ? <div>Received: <b>{p.received_name}</b></div> : null}{p.confirmed_name ? <div>Checked: {p.confirmed_name}</div> : null}{can.deleteBookings(me) ? <DeleteOne type="payments" id={Number(p.id)} what={`payment ${tk(p.amount)}`} /> : null}</td>
                       </tr>
                     ))}
                   </tbody>

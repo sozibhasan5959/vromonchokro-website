@@ -166,6 +166,7 @@ export function PaymentForm({ id, staff, me, canVerify, due }: { id: number; sta
       <label className="text-sm">Method<select name="method" className={`${inputCls} mt-1`}>{METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       <label className="text-sm">Transaction ID / receipt no. (optional)<input name="trx_id" className={`${inputCls} mt-1`} /></label>
       <label className="text-sm">Sender number / account<input name="sender" className={`${inputCls} mt-1`} /></label>
+      <label className="text-sm">Who received the money<select name="received_by" defaultValue={me} data-testid="received-by" className={`${inputCls} mt-1`}>{staff.map((s) => <option key={s.id} value={s.id}>{staffLabel(s)}</option>)}</select></label>
       <ShotInput file={shot} onFile={setShot} />
       <label className="text-sm">Note<input name="note" className={`${inputCls} mt-1`} /></label>
       {canVerify ? (

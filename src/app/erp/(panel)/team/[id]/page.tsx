@@ -4,6 +4,8 @@ import { ArrowLeft, MessageCircle, Navigation, Phone } from 'lucide-react';
 import { can, requireUser } from '@/lib/server/auth';
 import { query, queryOne } from '@/lib/db';
 import { dhakaToday, dmy } from '@/lib/dates';
+import { MyScore } from '@/components/admin/Scores';
+import { scores } from '@/lib/server/performance';
 import { activeStaff, ago, latestStatuses, workload, type StaffRow, type StatusRow } from '@/lib/server/team';
 import { mapUrl } from '@/components/admin/StatusCard';
 import { Avatar, NewTask, ProfileForm, StatusUpdater } from '@/components/admin/TeamAdmin';
@@ -22,15 +24,18 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   if (!u || !u.is_active) notFound();
   const head = can.headTeam(me);
   const self = me.id === id;
+  if (!head && !self) notFound(); // nobody sees a colleague's work
+  const month = dhakaToday().slice(0, 7);
   const seeGps = head || self;
-  const [history, open, done, enq, bk, activity, staff, load, latest] = await Promise.all([
+  const [history, open, done, enq, bk, activity, staff, load, latest, [score]] = await Promise.all([
     query<StatusRow>('SELECT s.*, t.title AS task_title FROM staff_status s LEFT JOIN tasks t ON t.id = s.task_id WHERE s.user_id = ? ORDER BY s.id DESC LIMIT 40', [id]).catch(() => []),
-    query<TaskRow>(`${TASK_SELECT} WHERE t.assigned_to = ? AND t.status IN ('todo','in_progress') ORDER BY FIELD(t.priority,'urgent','high','normal','low'), t.due_date IS NULL, t.due_date`, [id]).catch(() => []),
+    query<TaskRow>(`${TASK_SELECT} WHERE t.assigned_to = ? AND t.status IN ('todo','in_progress','review') ORDER BY FIELD(t.priority,'urgent','high','normal','low'), t.due_date IS NULL, t.due_date`, [id]).catch(() => []),
     query<TaskRow>(`${TASK_SELECT} WHERE t.assigned_to = ? AND t.status = 'done' ORDER BY t.completed_at DESC LIMIT 10`, [id]).catch(() => []),
     query<{ id: number; reference: string; name: string; status: string; item_title: string | null }>("SELECT id, reference, name, status, item_title FROM enquiries WHERE assigned_to = ? AND status IN ('new','contacted','follow_up') ORDER BY id DESC LIMIT 20", [id]),
     query<{ id: number; invoice_no: string; name: string; status: string; check_in: string | null }>("SELECT id, invoice_no, name, status, check_in FROM bookings WHERE assigned_to = ? AND status IN ('pending','confirmed') ORDER BY check_in IS NULL, check_in LIMIT 20", [id]).catch(() => []),
     head || self ? query<{ action: string; entity: string | null; entity_id: string | null; created_at: string }>(`SELECT action, entity, entity_id, created_at FROM activity_logs WHERE user_id = ?${can.manageUsers(me) ? '' : " AND NOT (entity <=> 'user' AND action NOT IN ('login','login_pin','status'))"} ORDER BY id DESC LIMIT 15`, [id]) : Promise.resolve([]),
     activeStaff(), workload(), latestStatuses(),
+    scores(`${month}-01`, dhakaToday(), id).catch(() => []),
   ]);
   const now = latest.get(id);
   const p = presenceOf(now?.presence);
@@ -41,7 +46,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <Link href="/erp/team" className="mb-4 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-900"><ArrowLeft className="size-4" />Team board</Link>
+      {head ? <Link href="/erp/team" className="mb-4 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-900"><ArrowLeft className="size-4" />Team board</Link> : null}
       <section className="mb-6 flex flex-wrap items-center gap-5 rounded-2xl border border-ink-100 bg-white p-5" data-testid="member-head">
         <Avatar src={u.avatar} name={u.name} size="lg" />
         <div className="min-w-0 flex-1">
@@ -64,14 +69,15 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
+          {score ? <MyScore s={score} title={self ? 'My results' : `Results of ${u.name}`} /> : null}
           {self ? <Card title="Update my status"><StatusUpdater last={now} tasks={open.map((t) => ({ id: t.id, title: t.title }))} /></Card> : null}
           <section id="tasks" className="scroll-mt-24">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500">Open tasks ({open.length}{l?.overdue ? `, ${l.overdue} overdue` : ''})</h2>
               {can.assign(me) || self ? <NewTask users={staff.filter((s) => can.assign(me) || s.id === me.id).map((s) => ({ id: s.id, name: s.name }))} me={can.assign(me) ? id : me.id} canAssign={can.assign(me)} compact /> : null}
             </div>
-            {open.length ? <ul className="overflow-hidden rounded-xl border border-ink-100 bg-white">{open.map((t) => <TaskLine key={t.id} t={t} today={today} showAssignee={false} />)}</ul> : <Empty>No open tasks.</Empty>}
+            {open.length ? <ul className="overflow-hidden rounded-xl border border-ink-100 bg-white">{open.map((t) => <TaskLine key={t.id} t={t} today={today} showAssignee={false} canUpdate={self} me={me.id} head={head} />)}</ul> : <Empty>No open tasks.</Empty>}
           </section>
           <Card title="Status history">
             {history.length ? (

@@ -9,7 +9,7 @@ import { btn, inputCls } from './ui';
 
 const STATUS_LABEL: Record<string, string> = { new: 'New', contacted: 'Contacted', follow_up: 'Follow-up', confirmed: 'Confirmed', cancelled: 'Cancelled' };
 
-export function EnquiryControls({ id, status, assignedTo, users, canAssign }: { id: number; status: string; assignedTo: number | null; canAssign: boolean; users: { id: number; name: string }[] }) {
+export function EnquiryControls({ id, status, assignedTo, users, canAssign, me }: { me: number; id: number; status: string; assignedTo: number | null; canAssign: boolean; users: { id: number; name: string }[] }) {
   const { api, toast } = useAdmin();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export function EnquiryControls({ id, status, assignedTo, users, canAssign }: { 
       </div>
       <div>
         <label htmlFor="assign" className="mb-2 block text-sm font-medium text-ink-700">Given to</label>
-        <AssignPicker id="assign" wide path={`/api/erp/enquiries/${id}`} value={assignedTo} users={users} disabled={!canAssign} />
+        <AssignPicker id="assign" wide path={`/api/erp/enquiries/${id}`} value={assignedTo} users={users} disabled={!canAssign} takeAs={me} />
       </div>
     </div>
   );
@@ -83,4 +83,4 @@ export function RowButton({ path, method, body, label, confirmText, danger, clas
 export function DeleteIcon() { return <Trash2 className="size-4" />; }
 
 /** Quick "who handles this" picker on the enquiry list. */
-export const AssignSelect = ({ id, assignedTo, users, canAssign }: { id: number; assignedTo: number | null; canAssign: boolean; users: { id: number; name: string }[] }) => <AssignPicker path={`/api/erp/enquiries/${id}`} value={assignedTo} users={users} disabled={!canAssign} />;
+export const AssignSelect = ({ id, assignedTo, users, canAssign, me }: { me: number; id: number; assignedTo: number | null; canAssign: boolean; users: { id: number; name: string }[] }) => <AssignPicker path={`/api/erp/enquiries/${id}`} value={assignedTo} users={users} disabled={!canAssign} takeAs={me} />;

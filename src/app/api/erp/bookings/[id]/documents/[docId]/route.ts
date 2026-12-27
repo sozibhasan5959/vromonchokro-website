@@ -5,6 +5,7 @@ import { adminGuard, handle, HttpError } from '@/lib/server/api';
 import { can } from '@/lib/server/auth';
 import { parseId } from '@/lib/server/admin-resource';
 import { queryOne } from '@/lib/db';
+import { ownBooking } from '@/lib/server/scope';
 import { getDoc } from '@/lib/server/documents';
 
 /** A customer document, for signed-in staff only. ?download=1 saves it instead of opening it. */
@@ -12,6 +13,7 @@ export function GET(req: Request, { params }: { params: Promise<{ id: string; do
   return handle(async () => {
     const user = await adminGuard(req, (u) => can.manageBookings(u) || can.viewPayments(u));
     const p = await params;
+    await ownBooking(user, parseId(p.id));
     // People who only work on payments see payment screenshots, not the guests' other papers.
     if (!can.manageBookings(user) && !(await queryOne('SELECT id FROM booking_payments WHERE booking_id = ? AND proof_doc_id = ?', [parseId(p.id), parseId(p.docId)]))) throw new HttpError(403, 'This is not open for you');
     const d = await getDoc(parseId(p.id), parseId(p.docId));

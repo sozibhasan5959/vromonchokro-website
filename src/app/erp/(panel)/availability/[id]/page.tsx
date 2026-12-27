@@ -1,3 +1,4 @@
+import { bookingScope } from '@/lib/server/scope';
 import { dmy } from '@/lib/dates';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -42,7 +43,7 @@ export default async function PropertyAvailability({ params, searchParams }: { p
         GROUP BY rb.room_id, rb.day, rb.source`, [id, from, to]),
     query<{ id: number; invoice_no: string; name: string; check_in: string; check_out: string; status: string; payment_status: string; sheet_status: string; sheet_error: string | null; room: string }>(
       `SELECT b.id, b.invoice_no, b.name, b.check_in, b.check_out, b.status, b.payment_status, b.sheet_status, b.sheet_error, COALESCE(r.name_en, r.name_bn) AS room
-         FROM bookings b JOIN property_rooms r ON r.id = b.room_id WHERE r.property_id = ? ORDER BY b.id DESC LIMIT 15`, [id]),
+         FROM bookings b JOIN property_rooms r ON r.id = b.room_id WHERE r.property_id = ? AND ${bookingScope(me)} ORDER BY b.id DESC LIMIT 15`, [id]),
   ]);
   // Shared rooms: each group (slot) takes one unit; its guests are separate bookings.
   const groups = await query<{ room_id: number; room: string; d: string; slot: number; kind: string; seats: number; cap: number | null; inv: string; n: number }>(

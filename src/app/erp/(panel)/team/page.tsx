@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { CalendarCheck2, ListChecks } from 'lucide-react';
+import { redirect } from 'next/navigation';
+import { Gauge, CalendarCheck2, ListChecks } from 'lucide-react';
 import { can, requireUser } from '@/lib/server/auth';
 import { query } from '@/lib/db';
 import { dhakaToday, dmy } from '@/lib/dates';
@@ -16,7 +17,8 @@ const GROUPS = [['working', 'Working now'], ['away', 'On leave'], ['out', 'Not i
 
 export default async function TeamPage() {
   const me = await requireUser(can.team);
-  const head = can.headTeam(me);
+  // Staff only see themselves; the whole board is for the manager and the owner.
+  if (!can.headTeam(me)) redirect(`/erp/team/${me.id}`);
   const today = dhakaToday();
   const [staff, status, load, att, tasks, myTasks] = await Promise.all([
     activeStaff(), latestStatuses(), workload(), attendanceToday(today), openTasks(),
@@ -36,7 +38,7 @@ export default async function TeamPage() {
   return (
     <>
       <PageTitle title="Team board" sub={`Who is in today (${dmy(today)}), where they are and what they are working on.`}
-        actions={<><Link href="/erp/attendance" className={btn.secondary}><CalendarCheck2 className="size-4" />Attendance</Link><Link href="/erp/tasks" className={btn.secondary}><ListChecks className="size-4" />Tasks</Link></>} />
+        actions={<><Link href="/erp/performance" className={btn.secondary}><Gauge className="size-4" />Results</Link><Link href="/erp/attendance" className={btn.secondary}><CalendarCheck2 className="size-4" />Attendance</Link><Link href="/erp/tasks" className={btn.secondary}><ListChecks className="size-4" />Tasks</Link></>} />
 
       <dl className="mb-6 grid grid-cols-2 divide-ink-100 overflow-hidden rounded-xl border border-ink-100 bg-white sm:grid-cols-5 sm:divide-x" data-testid="team-stats">
         {stats.map(([l, n, tone]) => <div key={l} className="px-4 py-3"><dt className="text-xs text-ink-500">{l}</dt><dd className={cn('text-2xl font-bold tabular-nums', tone)}>{n}</dd></div>)}
@@ -52,7 +54,7 @@ export default async function TeamPage() {
             <section key={g} aria-labelledby={`g-${g}`}>
               <h2 id={`g-${g}`} className="mb-3 text-sm font-semibold text-ink-700">{title} <span className="ml-1 rounded-full bg-sand-200 px-2 py-0.5 text-xs">{list.length}</span></h2>
               <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {list.map(({ u, st }) => <StatusCard key={u.id} u={u} s={status.get(u.id)} st={st} load={load.get(u.id)} tasks={tasks.get(u.id)} today={today} showGps={head || u.id === me.id} canAssign={can.assign(me)} isMe={u.id === me.id} />)}
+                {list.map(({ u, st }) => <StatusCard key={u.id} u={u} s={status.get(u.id)} st={st} load={load.get(u.id)} tasks={tasks.get(u.id)} today={today} showGps canAssign={can.assign(me)} isMe={u.id === me.id} />)}
               </ul>
             </section>
           );

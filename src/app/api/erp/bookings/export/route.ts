@@ -2,12 +2,13 @@ import { query } from '@/lib/db';
 import { adminGuard, handle } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
 import { csvResponse, toCsv } from '@/lib/server/csv';
+import { bookingScope } from '@/lib/server/scope';
 import { bookingWhere } from '@/lib/server/bookings';
 
 export function GET(req: Request) {
   return handle(async () => {
     const user = await adminGuard(req, can.manageBookings);
-    const w = bookingWhere(Object.fromEntries(new URL(req.url).searchParams.entries()));
+    const w = bookingWhere(Object.fromEntries(new URL(req.url).searchParams.entries()), bookingScope(user));
     const rows = await query<Record<string, any>>(
       `SELECT b.*, r.name AS received_name, a.name AS assigned_name, c.name AS confirmed_name FROM bookings b
          LEFT JOIN users r ON r.id = b.received_by LEFT JOIN users a ON a.id = b.assigned_to LEFT JOIN users c ON c.id = b.confirmed_by

@@ -2,7 +2,8 @@ import { execute } from '@/lib/db';
 import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
 import { parseId, readJson } from '@/lib/server/admin-resource';
-import { addRequestNote, cleanPlan, getPlan } from '@/lib/server/dream';
+import { ownPlan } from '@/lib/server/scope';
+import { addRequestNote, cleanPlan } from '@/lib/server/dream';
 import { cleanText } from '@/lib/server/sanitize';
 import { planTotals } from '@/lib/dream';
 
@@ -13,8 +14,7 @@ export function PUT(req: Request, { params }: P) {
   return handle(async () => {
     const user = await adminGuard(req, can.customTours);
     const id = parseId((await params).id);
-    const old = await getPlan(id);
-    if (!old) throw new HttpError(404, 'Not found');
+    await ownPlan(user, id);
     const b = await readJson(req);
     const title = cleanText(b.title, 200).trim();
     if (title.length < 2) throw new HttpError(422, 'Give the plan a title.', { title: 'Required' });
@@ -32,8 +32,7 @@ export function PATCH(req: Request, { params }: P) {
   return handle(async () => {
     const user = await adminGuard(req, can.customTours);
     const id = parseId((await params).id);
-    const p = await getPlan(id);
-    if (!p) throw new HttpError(404, 'Not found');
+    const p = await ownPlan(user, id);
     const { action } = await readJson(req);
     if (action === 'sent') {
       if (!p.name) throw new HttpError(422, "Write the guest's name first.");
@@ -54,8 +53,7 @@ export function DELETE(req: Request, { params }: P) {
   return handle(async () => {
     const user = await adminGuard(req, can.customTours);
     const id = parseId((await params).id);
-    const p = await getPlan(id);
-    if (!p) throw new HttpError(404, 'Not found');
+    const p = await ownPlan(user, id);
     if (p.status !== 'draft' && !can.deleteBookings(user)) throw new HttpError(422, 'This plan was already sent. Close it instead.');
     await execute('DELETE FROM tour_plans WHERE id = ?', [id]);
     await logActivity(user.id, 'delete', 'tour_plan', String(id), { plan_no: p.plan_no, title: p.title });

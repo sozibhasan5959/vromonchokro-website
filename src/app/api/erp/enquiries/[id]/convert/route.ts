@@ -1,7 +1,8 @@
 import { execute, queryOne } from '@/lib/db';
-import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
+import { adminGuard, handle, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
 import { parseId } from '@/lib/server/admin-resource';
+import { claim, ownEnquiry } from '@/lib/server/scope';
 import { addBookingNote, createBooking, resolveBookable } from '@/lib/server/bookings';
 
 /** Turn an enquiry into a booking (with an invoice), keeping a link both ways. */
@@ -9,8 +10,8 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
   return handle(async () => {
     const user = await adminGuard(req, can.manageBookings);
     const id = parseId((await params).id);
-    const e = await queryOne<Record<string, any>>('SELECT * FROM enquiries WHERE id = ?', [id]);
-    if (!e) throw new HttpError(404, 'Not found');
+    const e = await ownEnquiry(user, id);
+    if (await claim(user, 'enquiry', e)) e.assigned_to = user.id;
     const existing = await queryOne<{ id: number }>('SELECT id FROM bookings WHERE enquiry_id = ?', [id]);
     if (existing) return json({ id: existing.id });
     const slug = e.item_id && e.item_type ? (await queryOne<{ slug: string }>(`SELECT slug FROM ${e.item_type === 'tour' ? 'tours' : e.item_type === 'event' ? 'events' : e.item_type === 'visa' ? 'visas' : 'properties'} WHERE id = ?`, [e.item_id]))?.slug : null;

@@ -88,3 +88,18 @@ ERP > Tour packages > a tour > "Packages with prices": name, price per person, p
 cards; the guest picks one, a date and travellers, sees the total and goes on to payment. Children are not charged on the form (the team confirms
 the child price). A tour without packages is booked at its own "price from". The booking item is `tour:slug#key`; the key is made from the package
 name and price, so a page opened before a price change is refused instead of booking the old price.
+
+## Who received the money (migration 028)
+
+`booking_payments.received_by`: chosen when staff enter a payment ("Who received the money"); for a payment a guest reported it is the person who
+verifies it; gateway payments have nobody and show as "Paid online". The dashboard's Money part shows bookings worth / paid / due for the chosen
+dates, money received, waiting to be checked, total due, expenses, and a table per person split into cash, mobile banking and bank.
+Older payments got the person who entered or confirmed them.
+
+## Deleting (super admin, with password)
+
+- One payment: bin button in Payments and on the booking. Paid and due are counted again and the booking gets a note.
+- Several at once: tick rows in Bookings, Payments, Enquiries, Dream tours, Tour plans, Messages or AI chats, then Delete.
+- Everything: System > **Clear test data**. Tick kinds, optionally only up to a day, type DELETE. "Start invoice numbers from 00001 again" works only when
+  no booking is left. Tours, rooms, photos, settings, staff accounts and the activity log are not touched. Download a backup first; there is no undo.
+- Deleting a booking frees its rooms and clears its marks in the partner's Google Sheet.

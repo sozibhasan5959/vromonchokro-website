@@ -6,8 +6,8 @@ export const ENQ_KINDS = ['booking', 'custom', 'visa', 'property', 'general', 'q
 
 export type EnqFilter = { status?: string; kind?: string; q?: string; from?: string; to?: string; assigned?: string };
 
-export function enquiryWhere(f: EnqFilter) {
-  const where: string[] = [];
+export function enquiryWhere(f: EnqFilter, scope = '1 = 1') {
+  const where: string[] = [scope];
   const params: (string | number)[] = [];
   if (f.status && (ENQ_STATUSES as readonly string[]).includes(f.status)) { where.push('e.status = ?'); params.push(f.status); }
   if (f.kind && (ENQ_KINDS as readonly string[]).includes(f.kind)) { where.push('e.kind = ?'); params.push(f.kind); }
@@ -19,9 +19,9 @@ export function enquiryWhere(f: EnqFilter) {
   return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
 }
 
-export async function listEnquiries(f: EnqFilter, page: number) {
+export async function listEnquiries(f: EnqFilter, page: number, scope?: string) {
   page = Math.max(1, Math.floor(page) || 1);
-  const w = enquiryWhere(f);
+  const w = enquiryWhere(f, scope);
   const [{ n }] = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM enquiries e ${w.sql}`, w.params);
   const rows = await query<Record<string, any>>(
     `SELECT e.*, u.name AS assignee FROM enquiries e LEFT JOIN users u ON u.id = e.assigned_to ${w.sql} ORDER BY e.id DESC LIMIT 30 OFFSET ${(Math.max(1, page) - 1) * 30}`,

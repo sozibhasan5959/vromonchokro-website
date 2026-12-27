@@ -2,7 +2,7 @@ import { execute, queryOne } from '@/lib/db';
 import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
 import { parseId } from '@/lib/server/admin-resource';
-import { getBooking } from '@/lib/server/bookings';
+import { ownBooking } from '@/lib/server/scope';
 import { DocError, PROOF_KEY, saveDoc } from '@/lib/server/documents';
 
 const MSG: Record<string, string> = {
@@ -16,8 +16,8 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
     const user = await adminGuard(req, (u) => can.manageBookings(u) || can.viewPayments(u));
     const id = parseId((await params).id);
     const p = await queryOne<{ booking_id: number }>('SELECT booking_id FROM booking_payments WHERE id = ?', [id]);
-    const b = p ? await getBooking(p.booking_id) : null;
-    if (!b) throw new HttpError(404, 'Payment not found');
+    if (!p) throw new HttpError(404, 'Payment not found');
+    const b = await ownBooking(user, p.booking_id);
     const form = await req.formData().catch(() => null);
     try {
       const doc = await saveDoc(b, form?.get('file') as File, PROOF_KEY, { staff: user.id });

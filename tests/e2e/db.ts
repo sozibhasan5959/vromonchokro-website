@@ -5,7 +5,7 @@ import mysql from 'mysql2/promise';
 
 // Test helper only: connects with the same DB_* variables the app uses (loaded from .env).
 export async function db() {
-  return mysql.createConnection({
+  const conn = await mysql.createConnection({
     host: process.env.DB_HOST || '127.0.0.1',
     port: Number(process.env.DB_PORT || 3306),
     user: process.env.DB_USER,
@@ -14,6 +14,9 @@ export async function db() {
     dateStrings: true,
     timezone: '+06:00',
   });
+  // NOW() and CURDATE() mean Dhaka time, as in the app; otherwise "today" differs between 00:00 and 06:00.
+  await conn.query("SET time_zone = '+06:00'");
+  return conn;
 }
 
 export const E2E_EMAIL = 'e2e-admin@example.test';

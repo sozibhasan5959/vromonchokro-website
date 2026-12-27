@@ -131,8 +131,8 @@ export function Playground({ providers }: { providers: { id: number; label: stri
   return (
     <div className="space-y-3" data-testid="ai-playground">
       <div className="flex flex-wrap gap-2 text-sm">
-        <select value={locale} onChange={(e) => setLocale(e.target.value as 'bn' | 'en')} className={`${inputCls} w-auto`} aria-label="Language"><option value="bn">বাংলা page</option><option value="en">English page</option></select>
-        <select value={provider} onChange={(e) => setProvider(e.target.value)} className={`${inputCls} w-auto`} aria-label="Provider"><option value="">Normal order</option>{providers.map((p) => <option key={p.id} value={p.id}>Only {p.label}</option>)}</select>
+        <select value={locale} onChange={(e) => setLocale(e.target.value as 'bn' | 'en')} className={`${inputCls} w-auto!`} aria-label="Language"><option value="bn">বাংলা page</option><option value="en">English page</option></select>
+        <select value={provider} onChange={(e) => setProvider(e.target.value)} className={`${inputCls} w-auto!`} aria-label="Provider"><option value="">Normal order</option>{providers.map((p) => <option key={p.id} value={p.id}>Only {p.label}</option>)}</select>
         {turns.length ? <button type="button" className={btn.ghost} onClick={() => setTurns([])}><RotateCcw className="size-4" />New test chat</button> : null}
       </div>
       <div className="max-h-[420px] space-y-2 overflow-y-auto rounded-lg bg-sand-100 p-3 text-sm">

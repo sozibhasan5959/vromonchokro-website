@@ -31,9 +31,9 @@ export async function TeamToday({ me }: { me: SessionUser }) {
       <div className="min-w-0 rounded-xl border border-ink-100 bg-white p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500">My work</h2>
-          <span className="flex items-center gap-2 text-sm">{p ? <Chip tone={p.tone}>{my.label}</Chip> : <span className="text-ink-500">{my.label}</span>}<Link href={can.use('team')(me) ? '/erp/team' : `/erp/team/${me.id}`} className="font-semibold text-forest-800 underline">Update status</Link></span>
+          <span className="flex items-center gap-2 text-sm">{p ? <Chip tone={p.tone}>{my.label}</Chip> : <span className="text-ink-500">{my.label}</span>}<Link href={`/erp/team/${me.id}`} className="font-semibold text-forest-800 underline">Update status</Link></span>
         </div>
-        {tasks.length ? <ul className="-mx-5 border-t border-ink-100">{tasks.map((t) => <TaskLine key={t.id} t={t} today={dhakaToday()} showAssignee={false} canUpdate />)}</ul> : <p className="text-sm text-ink-500">No open tasks. <Link href="/erp/tasks" className="text-forest-800 underline">See tasks</Link></p>}
+        {tasks.length ? <ul className="-mx-5 border-t border-ink-100">{tasks.map((t) => <TaskLine key={t.id} t={t} today={dhakaToday()} showAssignee={false} canUpdate me={me.id} head={head} />)}</ul> : <p className="text-sm text-ink-500">No open tasks. <Link href="/erp/tasks" className="text-forest-800 underline">See tasks</Link></p>}
         {bookings.length ? (
           <div className="mt-5" data-testid="my-bookings">
             <h3 className="mb-1 text-sm font-semibold text-forest-950">Bookings given to me ({bookings.length})</h3>

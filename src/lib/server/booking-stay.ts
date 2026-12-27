@@ -3,6 +3,7 @@ import { execute, queryOne } from '../db';
 import { formatMoney, lp } from '../i18n';
 import { siteUrl } from '../seo';
 import { HttpError } from './api';
+import { seesBooking } from './scope';
 import { can, type SessionUser } from './auth';
 import { addBookingNote, getBooking, type Booking } from './bookings';
 
@@ -15,7 +16,7 @@ const tk = (n: number) => `৳${n.toLocaleString('en-IN', { maximumFractionDigit
 export const invoiceVisible = (b: Booking) => !!b.invoice_released_at && Number(b.total) > 0 && dueOf(b) <= 0 && b.status !== 'cancelled';
 
 /** Reservations and admins, or the person this booking (or its check-out) was given to. */
-export const canHandleStay = (u: Pick<SessionUser, 'id' | 'role'>, b: Booking) => can.editBookings(u) || Number(b.assigned_to) === u.id || Number(b.checkout_staff) === u.id;
+export const canHandleStay = (u: Pick<SessionUser, 'id' | 'role' | 'sections'>, b: Booking) => (can.editBookings(u) && seesBooking(u, b)) || Number(b.assigned_to) === u.id || Number(b.checkout_staff) === u.id;
 
 /**
  * Shows the invoice on the guest's page. The guest hears about it once at most: one e-mail, and only when the
@@ -91,7 +92,7 @@ export async function checkOutGuest(id: number, user: SessionUser, force: boolea
 export async function undoStay(id: number, user: SessionUser) {
   if (!can.editBookings(user)) throw new HttpError(403, 'Only reservations staff and admins can undo this.');
   const b = await getBooking(id);
-  if (!b) throw new HttpError(404, 'Not found');
+  if (!b || !seesBooking(user, b)) throw new HttpError(404, 'Not found');
   if (b.checked_out_at) {
     await execute("UPDATE bookings SET checked_out_at = NULL, checked_out_by = NULL, status = 'confirmed' WHERE id = ?", [id]);
     await addBookingNote(id, user.id, 'Check-out undone');

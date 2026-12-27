@@ -2,14 +2,14 @@ import 'server-only';
 import { execute, query, queryOne } from '../db';
 
 export const PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
-export const TASK_STATUSES = ['todo', 'in_progress', 'done', 'cancelled'] as const;
+export const TASK_STATUSES = ['todo', 'in_progress', 'review', 'done', 'cancelled'] as const;
 export const PRESENCE = ['office', 'field', 'meeting', 'on_tour', 'remote', 'leave', 'off'] as const;
 export type Presence = (typeof PRESENCE)[number];
 
 export const PRESENCE_LABEL: Record<Presence, string> = {
   office: 'In office', field: 'Field work', meeting: 'Client meeting', on_tour: 'On tour with guests', remote: 'Working remotely', leave: 'On leave', off: 'Off duty',
 };
-export const TASK_STATUS_LABEL: Record<string, string> = { todo: 'To do', in_progress: 'In progress', done: 'Done', cancelled: 'Cancelled' };
+export { TASK_STATUS_LABEL } from '../tasks';
 
 export type StaffRow = { id: number; name: string; email: string; phone: string | null; job_title: string | null; avatar: string | null; role: string; last_login_at: string | null };
 export type StatusRow = { id: number; user_id: number; presence: Presence; location: string | null; note: string | null; task_id: number | null; task_title?: string | null; lat: string | null; lng: string | null; created_at: string };
@@ -48,7 +48,7 @@ export async function attendanceToday(day: string) {
 /** Open tasks in hand per person, most urgent first. */
 export async function openTasks() {
   const rows = await query<{ id: number; title: string; status: string; assigned_to: number; due_date: string | null }>(
-    `SELECT id, title, status, assigned_to, DATE_FORMAT(due_date, '%Y-%m-%d') AS due_date FROM tasks WHERE status IN ('todo','in_progress') AND assigned_to IS NOT NULL
+    `SELECT id, title, status, assigned_to, DATE_FORMAT(due_date, '%Y-%m-%d') AS due_date FROM tasks WHERE status IN ('todo','in_progress','review') AND assigned_to IS NOT NULL
       ORDER BY (status = 'in_progress') DESC, FIELD(priority,'urgent','high','normal','low'), due_date IS NULL, due_date LIMIT 500`).catch(() => []);
   const m = new Map<number, typeof rows>();
   for (const r of rows) m.set(r.assigned_to, [...(m.get(r.assigned_to) || []), r]);

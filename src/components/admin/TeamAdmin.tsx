@@ -3,10 +3,11 @@
 import { DateInput } from '@/components/DateInput';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Check, Loader2, LocateFixed, MapPin, MessageSquarePlus, Plus, Send, Trash2, X } from 'lucide-react';
+import { Camera, Check, Loader2, LocateFixed, MapPin, MessageSquarePlus, Plus, Send, Trash2, Undo2, X } from 'lucide-react';
 import { useAdmin } from './AdminProvider';
 import { btn, inputCls } from './ui';
 import { cn } from '@/lib/cn';
+import { TASK_AREAS } from '@/lib/tasks';
 import { PRESENCE_OPTIONS } from './presence';
 
 type U = { id: number; name: string };
@@ -36,13 +37,14 @@ export function NewTask({ users, me, canAssign, link, compact, forUser }: { user
       onSubmit={async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
-        const ok = await run('new', '/api/erp/tasks', { method: 'POST', body: { title: f.get('title'), details: f.get('details'), assigned_to: f.get('assigned_to') || me, priority: f.get('priority'), due_date: f.get('due_date'), link_type: link?.type, link_id: link?.id } }, 'Task given');
+        const ok = await run('new', '/api/erp/tasks', { method: 'POST', body: { title: f.get('title'), details: f.get('details'), assigned_to: f.get('assigned_to') || me, priority: f.get('priority'), due_date: f.get('due_date'), area: f.get('area'), link_type: link?.type, link_id: link?.id } }, 'Task given');
         if (ok) { form.current?.reset(); setOpen(false); }
       }}>
       {link ? <p className="text-xs text-ink-500">About {link.label}</p> : null}
-      <label className="text-sm font-medium text-ink-700">What needs to be done<input name="title" required minLength={3} maxLength={255} placeholder="e.g. Call the guest and confirm the cabin type" className={`${inputCls} mt-1`} /></label>
-      <label className="text-sm font-medium text-ink-700">Details (optional)<textarea name="details" rows={2} className={`${inputCls} mt-1`} /></label>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <label className="text-sm font-medium text-ink-700">What needs to be done<input name="title" required minLength={3} maxLength={255} placeholder="e.g. Call the 12 guests who asked about Joler Gaan" className={`${inputCls} mt-1`} /></label>
+      <label className="text-sm font-medium text-ink-700">Details (optional)<textarea name="details" rows={2} placeholder="How it should be done, links, phone numbers" className={`${inputCls} mt-1`} /></label>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="text-sm font-medium text-ink-700">Part of the office<AreaSelect className="mt-1" /></label>
         <label className="text-sm font-medium text-ink-700">Give to
           <select name="assigned_to" defaultValue={forUser || me} disabled={!canAssign} className={`${inputCls} mt-1`}>
             {users.map((u) => <option key={u.id} value={u.id}>{u.id === me ? `${u.name} (me)` : u.name}</option>)}
@@ -61,14 +63,56 @@ export function NewTask({ users, me, canAssign, link, compact, forUser }: { user
   );
 }
 
+const AreaSelect = ({ value = '', className, onChange, disabled }: { value?: string; className?: string; onChange?: (v: string) => void; disabled?: boolean }) => (
+  <select name="area" {...(onChange ? { value, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value) } : { defaultValue: value })} disabled={disabled} className={cn(inputCls, className)} data-testid="task-area">
+    <option value="">Not set</option>{Object.entries(TASK_AREAS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+  </select>
+);
+
 const STATUS_BTNS: [string, string][] = [['todo', 'To do'], ['in_progress', 'Start working'], ['done', 'Mark done']];
 
-export function TaskStatus({ id, status, canChange }: { id: number; status: string; canChange: boolean }) {
+/** The giver looks at handed-in work: fine, or back with a note about what to change. */
+export function TaskReview({ id, name, said }: { id: number; name: string; said?: string | null }) {
+  const { busy, run } = useRun();
+  const [note, setNote] = useState('');
+  const [back, setBack] = useState(false);
+  return (
+    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4" data-testid="task-review">
+      <p className="font-semibold text-ink-900">{name} handed this in. Is it right?</p>
+      {said ? <p className="mt-1 whitespace-pre-line text-ink-700">{said}</p> : null}
+      {back ? (
+        <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); void run('back', `/api/erp/tasks/${id}`, { method: 'PATCH', body: { action: 'send_back', note } }, `Sent back to ${name} with your note`); }}>
+          <label className="text-sm font-medium text-ink-700">What is wrong, and how should it be done?<textarea rows={3} autoFocus required minLength={3} value={note} onChange={(e) => setNote(e.target.value)} className={`${inputCls} mt-1`} data-testid="fix-note" /></label>
+          <div className="flex gap-2"><button className={btn.primary} disabled={!!busy || note.trim().length < 3} data-testid="send-back">{busy === 'back' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Send back</button><button type="button" className={btn.secondary} onClick={() => setBack(false)}>Cancel</button></div>
+        </form>
+      ) : (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={btn.primary} disabled={!!busy} data-testid="approve" onClick={() => run('ok', `/api/erp/tasks/${id}`, { method: 'PATCH', body: { status: 'done' } }, 'Approved. The task is done.')}>{busy === 'ok' ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Yes, approve</button>
+          <button type="button" className={btn.secondary} disabled={!!busy} onClick={() => setBack(true)} data-testid="needs-changes"><Undo2 className="size-4" />Needs changes</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A note from the giver to the person doing the work, at any time. */
+export function TaskNote({ id, to }: { id: number; to: string }) {
+  const { busy, run } = useRun();
+  const [v, setV] = useState('');
+  return (
+    <form className="grid gap-2" data-testid="task-feedback" onSubmit={async (e) => { e.preventDefault(); if (await run('n', `/api/erp/tasks/${id}/comments`, { method: 'POST', body: { body: v } }, `Sent to ${to}`)) setV(''); }}>
+      <textarea rows={2} value={v} onChange={(e) => setV(e.target.value)} placeholder={`Write a note to ${to}, e.g. do it this way`} aria-label={`Note to ${to}`} className={inputCls} />
+      <div><button className={btn.primary} disabled={!!busy || !v.trim()}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Send note</button></div>
+    </form>
+  );
+}
+
+export function TaskStatus({ id, status, canChange, handIn }: { id: number; status: string; canChange: boolean; /** Given by somebody else: finished work is handed in below, not marked done here. */ handIn?: boolean }) {
   const { busy, run } = useRun();
   if (!canChange) return null;
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Task status">
-      {STATUS_BTNS.map(([v, l]) => (
+      {STATUS_BTNS.filter(([v]) => !handIn || v !== 'done').map(([v, l]) => (
         <button key={v} type="button" aria-pressed={status === v} disabled={!!busy || status === v}
           onClick={() => run(v, `/api/erp/tasks/${id}`, { method: 'PATCH', body: { status: v } }, v === 'done' ? 'Task done' : v === 'in_progress' ? 'Started. Your status now shows this task.' : 'Moved back to to-do')}
           className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold transition', status === v ? 'border-forest-800 bg-forest-800 text-white' : 'border-ink-100 bg-white text-ink-700 hover:border-forest-600')}>
@@ -79,7 +123,7 @@ export function TaskStatus({ id, status, canChange }: { id: number; status: stri
   );
 }
 
-export function TaskEditor({ id, users, value, canAssign, me }: { id: number; users: U[]; value: { assigned_to: number | null; priority: string; due_date: string | null; status: string }; canAssign: boolean; me: number }) {
+export function TaskEditor({ id, users, value, canAssign, me }: { id: number; users: U[]; value: { assigned_to: number | null; priority: string; due_date: string | null; status: string; area: string | null }; canAssign: boolean; me: number }) {
   const { busy, run } = useRun();
   const router = useRouter();
   const patch = (body: Record<string, unknown>, msg: string) => run('edit', `/api/erp/tasks/${id}`, { method: 'PATCH', body }, msg);
@@ -90,6 +134,7 @@ export function TaskEditor({ id, users, value, canAssign, me }: { id: number; us
           {users.map((u) => <option key={u.id} value={u.id}>{u.id === me ? `${u.name} (me)` : u.name}</option>)}
         </select>
       </label>
+      <label className="text-sm font-medium text-ink-700">Part of the office<AreaSelect className="mt-1" value={value.area || ''} disabled={!!busy} onChange={(v) => patch({ area: v }, 'Saved')} /></label>
       <label className="text-sm font-medium text-ink-700">Priority
         <select value={value.priority} disabled={!!busy} onChange={(e) => patch({ priority: e.target.value }, 'Priority saved')} className={`${inputCls} mt-1`}>
           <option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option>
@@ -107,14 +152,14 @@ export function TaskEditor({ id, users, value, canAssign, me }: { id: number; us
 }
 
 /** Progress update on a task: how far it is and what happened. Can be given as often as needed; every update is kept. */
-export function TaskUpdate({ id, progress, compact }: { id: number; progress: number; compact?: boolean }) {
+export function TaskUpdate({ id, progress, compact, handIn }: { id: number; progress: number; compact?: boolean; handIn?: boolean }) {
   const { busy, run } = useRun();
   const [open, setOpen] = useState(!compact);
   const [v, setV] = useState('');
   const [pct, setPct] = useState(progress);
   if (!open) return <button type="button" className="inline-flex items-center gap-1.5 text-sm font-semibold text-forest-800 underline-offset-2 hover:underline" onClick={() => { setPct(progress); setOpen(true); }} data-testid="give-update"><MessageSquarePlus className="size-4" />Give update</button>;
   const send = async (done: boolean) => {
-    if (await run(done ? 'd' : 'c', `/api/erp/tasks/${id}/comments`, { method: 'POST', body: { body: v, progress: done ? 100 : pct, done } }, done ? 'Task done' : 'Update saved')) { setV(''); if (compact) setOpen(false); }
+    if (await run(done ? 'd' : 'c', `/api/erp/tasks/${id}/comments`, { method: 'POST', body: { body: v, progress: done ? 100 : pct, done } }, done ? (handIn ? 'Handed in. You hear back when it is checked.' : 'Task done') : 'Update saved')) { setV(''); if (compact) setOpen(false); }
   };
   return (
     <form className={cn('grid gap-3', compact && 'rounded-lg bg-sand-100/70 p-3')} data-testid="task-update" onSubmit={(e) => { e.preventDefault(); void send(false); }}>
@@ -122,10 +167,10 @@ export function TaskUpdate({ id, progress, compact }: { id: number; progress: nu
         <label htmlFor={`pct-${id}`} className="flex justify-between text-sm font-medium text-ink-700"><span>How far is it</span><b className="tabular-nums text-forest-900">{pct}%</b></label>
         <input id={`pct-${id}`} type="range" min={0} max={100} step={10} value={pct} onChange={(e) => setPct(Number(e.target.value))} className="mt-1 w-full accent-forest-700" />
       </div>
-      <textarea id={compact ? `task-note-${id}` : 'task-note'} rows={2} value={v} onChange={(e) => setV(e.target.value)} placeholder="What happened, e.g. guest paid the advance, waiting for the hotel to reply" className={inputCls} aria-label="Progress note" />
+      <textarea id={compact ? `task-note-${id}` : 'task-note'} rows={2} value={v} onChange={(e) => setV(e.target.value)} placeholder={handIn ? 'What you did, with a link or number if there is one' : 'What happened, e.g. guest paid the advance, waiting for the hotel to reply'} className={inputCls} aria-label="Progress note" />
       <div className="flex flex-wrap gap-2">
         <button className={btn.primary} disabled={!!busy || (!v.trim() && pct === progress)}>{busy === 'c' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}Save update</button>
-        <button type="button" className={btn.secondary} disabled={!!busy} onClick={() => send(true)}>{busy === 'd' ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}Finished</button>
+        <button type="button" className={btn.secondary} disabled={!!busy || (handIn && v.trim().length < 3)} title={handIn && v.trim().length < 3 ? 'Write what you did first' : undefined} onClick={() => send(true)} data-testid="task-finish">{busy === 'd' ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{handIn ? 'Hand in finished work' : 'Finished'}</button>
         {compact ? <button type="button" className={btn.ghost} onClick={() => setOpen(false)} aria-label="Close"><X className="size-4" /></button> : null}
       </div>
     </form>

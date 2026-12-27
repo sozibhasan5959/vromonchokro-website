@@ -176,7 +176,7 @@ export const getBookingByToken = (token: string) =>
 
 export async function bookingPayments(id: number, publicOnly = false) {
   return query<Record<string, any>>(
-    `SELECT p.*, r.name AS recorded_name, c.name AS confirmed_name FROM booking_payments p
+    `SELECT p.*, r.name AS recorded_name, g.name AS received_name, c.name AS confirmed_name FROM booking_payments p LEFT JOIN users g ON g.id = p.received_by
        LEFT JOIN users r ON r.id = p.recorded_by LEFT JOIN users c ON c.id = p.confirmed_by
       WHERE p.booking_id = ?${publicOnly ? " AND p.status IN ('pending','verified','refunded')" : ''} ORDER BY p.id`, [id]);
 }
@@ -245,13 +245,15 @@ export function invoiceTotals(b: Booking, rooms: RoomInvoiceLine[] = []) {
 
 export type BookingFilter = { q?: string; status?: string; pay?: string; staff?: string; from?: string; to?: string; type?: string; stage?: string };
 
-export function bookingWhere(f: BookingFilter) {
-  const where: string[] = [];
+/** scope: whose bookings may be shown (bookingScope in scope.ts). */
+export function bookingWhere(f: BookingFilter, scope = '1 = 1') {
+  const where: string[] = [scope];
   const params: (string | number)[] = [];
   // Drafts (guest has not paid yet) have their own tab; every other view leaves them out.
   if (f.stage === 'unpaid') where.push("b.awaiting_payment = 1 AND b.status <> 'cancelled'");
   else where.push('b.awaiting_payment = 0');
   if (f.status && (BOOKING_STATUSES as readonly string[]).includes(f.status)) { where.push('b.status = ?'); params.push(f.status); }
+  if (f.pay === 'due') where.push("b.status <> 'cancelled' AND b.total > b.paid_amount");
   if (f.pay && (PAYMENT_STATUSES as readonly string[]).includes(f.pay)) { where.push('b.payment_status = ?'); params.push(f.pay); }
   if (f.type && (ITEM_TYPES as readonly string[]).includes(f.type)) { where.push('b.item_type = ?'); params.push(f.type); }
   if (f.q) {
@@ -266,9 +268,9 @@ export function bookingWhere(f: BookingFilter) {
   return { sql: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
 }
 
-export async function listBookings(f: BookingFilter, page: number) {
+export async function listBookings(f: BookingFilter, page: number, scope?: string) {
   page = Math.max(1, Math.floor(page) || 1);
-  const w = bookingWhere(f);
+  const w = bookingWhere(f, scope);
   const [{ n }] = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM bookings b ${w.sql}`, w.params);
   const rows = await query<Booking>(
     `SELECT b.*, a.name AS assignee, r.name AS receiver,

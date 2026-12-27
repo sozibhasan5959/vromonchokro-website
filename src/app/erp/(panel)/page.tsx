@@ -1,8 +1,14 @@
-import { dmy } from '@/lib/dates';
+import { dhakaToday, dmy } from '@/lib/dates';
 import Link from 'next/link';
-import { Inbox, CalendarDays, Map, Mail, AlertTriangle, ArrowRight } from 'lucide-react';
+import { CalendarPlus, FileText, ListPlus, Wallet, Inbox, CalendarDays, Map, Mail, AlertTriangle, ArrowRight } from 'lucide-react';
 import { query } from '@/lib/db';
-import { can, requireUser } from '@/lib/server/auth';
+import { can, requireUser, type SessionUser } from '@/lib/server/auth';
+import { bookingScope, enquiryScope } from '@/lib/server/scope';
+import { scores } from '@/lib/server/performance';
+import { staffList } from '@/lib/server/bookings';
+import { AddLead } from '@/components/admin/AddLead';
+import { MoneyPanel, type RangeSP } from '@/components/admin/Money';
+import { MyScore, ScoreTable } from '@/components/admin/Scores';
 import { Badge, Card, PageTitle, btn, fmtDate, inputCls } from '@/components/admin/ui';
 import { Search } from 'lucide-react';
 import { TeamToday } from '@/components/admin/TeamToday';
@@ -11,19 +17,22 @@ import { officePlace, officeRules, today as attendanceToday } from '@/lib/server
 
 export const metadata = { title: 'Dashboard' };
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ denied?: string } & RangeSP> }) {
   const me = await requireUser();
-  const { denied } = await searchParams;
+  const sp = await searchParams;
+  const { denied } = sp;
+  const eScope = enquiryScope(me, 'enquiries'), bScope = bookingScope(me, 'bookings');
+  const month = dhakaToday().slice(0, 7);
   const [[c], recent, byStatus, drafts] = await Promise.all([
     query<Record<string, number>>(`SELECT
-      (SELECT COUNT(*) FROM enquiries WHERE status = 'new') AS new_enq,
-      (SELECT COUNT(*) FROM enquiries WHERE created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS month_enq,
+      (SELECT COUNT(*) FROM enquiries WHERE status = 'new' AND ${eScope}) AS new_enq,
+      (SELECT COUNT(*) FROM enquiries WHERE created_at >= DATE_FORMAT(NOW(), '%Y-%m-01') AND ${eScope}) AS month_enq,
       (SELECT COUNT(*) FROM contact_messages WHERE is_read = 0) AS unread,
       (SELECT COUNT(*) FROM events WHERE status = 'published' AND COALESCE(end_at, start_at) >= NOW()) AS upcoming,
       (SELECT COUNT(*) FROM tours WHERE status = 'published') AS tours,
       (SELECT COUNT(*) FROM newsletter_subscribers WHERE status = 'active') AS subs`),
-    query<Record<string, any>>('SELECT id, reference, name, phone, item_title, kind, status, created_at FROM enquiries ORDER BY id DESC LIMIT 8'),
-    query<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM enquiries GROUP BY status'),
+    query<Record<string, any>>(`SELECT id, reference, name, phone, item_title, destination, kind, status, created_at FROM enquiries WHERE ${eScope} ORDER BY id DESC LIMIT 8`),
+    query<{ status: string; n: number }>(`SELECT status, COUNT(*) AS n FROM enquiries WHERE ${eScope} GROUP BY status`),
     query<{ t: string; id: number; title: string; status: string; updated_at: string }>(`
       (SELECT 'tours' AS t, id, title_bn AS title, status, updated_at FROM tours WHERE status IN ('draft','scheduled'))
       UNION ALL (SELECT 'events', id, title_bn, status, updated_at FROM events WHERE status IN ('draft','scheduled'))
@@ -32,19 +41,21 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   const showBookings = can.manageBookings(me);
   const [bk] = showBookings ? await query<Record<string, string>>(`SELECT
-      (SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND awaiting_payment = 0) AS pending,
-      (SELECT COUNT(*) FROM bookings WHERE awaiting_payment = 0 AND created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS month,
-      (SELECT COUNT(*) FROM bookings WHERE status = 'confirmed' AND check_in BETWEEN CURDATE() AND CURDATE() + INTERVAL 7 DAY) AS week,
-      (SELECT COUNT(*) FROM booking_payments WHERE status = 'pending') AS pay_pending,
-      (SELECT COALESCE(SUM(amount), 0) FROM booking_payments WHERE status = 'verified' AND confirmed_at >= DATE_FORMAT(NOW(), '%Y-%m-01')) AS collected,
-      (SELECT COALESCE(SUM(total - paid_amount), 0) FROM bookings WHERE status IN ('confirmed','completed') AND total > paid_amount) AS due`).catch(() => [null]) : [null];
-  // Expenses ledger (migration 006): month totals for staff who handle money.
-  const [ex] = showBookings && can.use('expenses')(me)
-    ? await query<{ spent: string; n: number }>("SELECT COALESCE(SUM(amount), 0) AS spent, COUNT(*) AS n FROM expenses WHERE spent_on >= DATE_FORMAT(NOW(), '%Y-%m-01')").catch(() => [null])
-    : [null];
-  const latestBookings = showBookings ? await query<Record<string, any>>('SELECT id, invoice_no, name, phone, item_title, destination, status, payment_status, check_in FROM bookings WHERE awaiting_payment = 0 ORDER BY id DESC LIMIT 6').catch(() => []) : [];
+      (SELECT COUNT(*) FROM bookings WHERE status = 'pending' AND awaiting_payment = 0 AND ${bScope}) AS pending,
+      (SELECT COUNT(*) FROM bookings WHERE awaiting_payment = 0 AND created_at >= DATE_FORMAT(NOW(), '%Y-%m-01') AND ${bScope}) AS month,
+      (SELECT COUNT(*) FROM bookings WHERE status = 'confirmed' AND check_in BETWEEN CURDATE() AND CURDATE() + INTERVAL 7 DAY AND ${bScope}) AS week,
+      (SELECT COUNT(*) FROM booking_payments p JOIN bookings b ON b.id = p.booking_id WHERE p.status = 'pending' AND ${bookingScope(me)}) AS pay_pending,
+      (SELECT COALESCE(SUM(total - paid_amount), 0) FROM bookings WHERE awaiting_payment = 0 AND status <> 'cancelled' AND total > paid_amount AND ${bScope}) AS due`).catch(() => [null]) : [null];
+  // The whole money picture is for people who see every booking and payment; the others see what they received themselves.
+  const money = showBookings && can.seeAll(me) && can.viewPayments(me);
+  const [mine, team] = await Promise.all([
+    can.headTeam(me) ? [] : scores(`${month}-01`, dhakaToday(), me.id).catch(() => []),
+    can.headTeam(me) ? scores(`${month}-01`, dhakaToday()).catch(() => []) : [],
+  ]);
+  const latestBookings = showBookings ? await query<Record<string, any>>(`SELECT id, invoice_no, name, phone, item_title, destination, status, payment_status, check_in FROM bookings WHERE awaiting_payment = 0 AND ${bScope} ORDER BY id DESC LIMIT 6`).catch(() => []) : [];
   const tk = (n: unknown) => `৳${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
   const seeEnq = can.manageEnquiries(me);
+  const quickUsers = seeEnq ? await staffList() : [];
   const stats = [
     { label: 'New enquiries', value: c.new_enq, href: '/erp/enquiries?status=new', icon: Inbox, tone: Number(c.new_enq) ? 'text-ember-600' : 'text-forest-800', show: seeEnq },
     { label: 'Enquiries this month', value: c.month_enq, href: '/erp/enquiries', icon: Inbox, tone: 'text-forest-800', show: seeEnq },
@@ -59,8 +70,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <>
       <PageTitle title={`Hello, ${me.name.split(' ')[0]}`} sub="Here is what needs attention today." />
       {denied ? <p className="mb-4 rounded-md bg-ember-50 px-4 py-3 text-sm text-ember-700">That section is not open for you.</p> : null}
+      <QuickActions me={me} users={quickUsers} />
       <AttendanceToday userId={me.id} />
+      {mine[0] ? <div className="mb-6"><MyScore s={mine[0]} title="My results" /></div> : null}
       <TeamToday me={me} />
+      {money ? <MoneyPanel sp={sp} base="/erp" expenses={can.use('expenses')(me)} /> : null}
+      {team.length > 1 ? (
+        <section className="mb-6"><div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="text-lg font-bold text-forest-950">Team results <span className="font-normal text-ink-500">this month</span></h2><Link href="/erp/performance" className="text-sm font-semibold text-forest-800 underline">Other dates</Link></div><ScoreTable rows={[...team].sort((a, b) => b.sales - a.sales || b.closed - a.closed || b.leads - a.leads)} /></section>
+      ) : null}
       {Number(c.upcoming) === 0 && can.use('events')(me) ? (
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-sand-300 bg-sand-200/60 px-4 py-3 text-sm text-ink-700">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-ember-600" />
@@ -76,19 +93,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <button className={btn.primary}><Search className="size-4" />Find</button>
             </form>
           </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             {([['To confirm', bk.pending, '/erp/bookings?status=pending'], ['Bookings this month', bk.month, '/erp/bookings'], ['Trips in next 7 days', bk.week, '/erp/bookings?status=confirmed'],
-              ...(can.viewPayments(me) ? [['Payments to verify', bk.pay_pending, '/erp/payments?status=pending'], ['Collected this month', tk(bk.collected), '/erp/payments?status=verified']] : []), ['Due from confirmed', tk(bk.due), '/erp/bookings?status=confirmed']] as [string, string, string][]).map(([l, v, h]) => (
+              ...(can.viewPayments(me) ? [['Payments to check', bk.pay_pending, '/erp/payments?status=pending']] : []), [can.seeAll(me) ? 'Total due' : 'Still due (mine and free)', tk(bk.due), '/erp/bookings?pay=due']] as [string, string, string][]).map(([l, v, h]) => (
               <Link key={l} href={h} className="rounded-lg bg-sand-100/70 p-3 hover:bg-sand-100"><p className="font-display text-2xl font-bold text-forest-900">{v}</p><p className="text-xs text-ink-500">{l}</p></Link>
             ))}
           </div>
-          {ex ? (
-            <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3" data-testid="finance-strip">
-              <Link href="/erp/r/expenses" className="rounded-lg border border-ink-100 p-3 hover:bg-sand-100/60"><p className="font-display text-xl font-bold text-ember-700">{tk(ex.spent)}</p><p className="text-xs text-ink-500">Expenses this month ({ex.n})</p></Link>
-              <div className="rounded-lg border border-ink-100 p-3"><p className={`font-display text-xl font-bold ${Number(bk.collected) - Number(ex.spent) < 0 ? 'text-ember-700' : 'text-forest-900'}`}>{tk(Number(bk.collected) - Number(ex.spent))}</p><p className="text-xs text-ink-500">Collected minus expenses</p></div>
-              <Link href="/erp/r/expenses/new" className="col-span-2 grid place-items-center rounded-lg border border-dashed border-ink-200 p-3 text-sm font-semibold text-forest-800 hover:bg-sand-100/60 md:col-span-1">+ Record an expense</Link>
-            </div>
-          ) : null}
           {latestBookings.length ? (
             <div className="-mx-5 mt-4 overflow-x-auto border-t border-ink-100">
               <table className="w-full min-w-[600px] text-sm"><tbody>
@@ -115,7 +125,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </div> : null}
-      <div className={`mt-6 grid gap-6 ${seeEnq ? 'xl:grid-cols-[1fr_340px]' : 'md:grid-cols-2'}`}>
+      <div className={`mt-6 grid items-start gap-6 ${seeEnq ? 'xl:grid-cols-[1fr_340px]' : 'md:grid-cols-2'}`}>
         {seeEnq ? <Card title="Latest enquiries">
           {recent.length ? (
             <div className="-mx-5 overflow-x-auto">
@@ -125,7 +135,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     <tr key={e.id} className="border-t border-ink-100 first:border-0">
                       <td className="px-5 py-3"><Link href={`/erp/enquiries/${e.id}`} className="font-semibold text-forest-800 hover:underline">{e.reference}</Link><div className="text-xs text-ink-500">{fmtDate(e.created_at, true)}</div></td>
                       <td className="px-2 py-3">{e.name}<div className="text-xs text-ink-500">{e.phone}</div></td>
-                      <td className="max-w-[240px] truncate px-2 py-3 text-ink-700">{e.item_title || e.kind}</td>
+                      <td className="max-w-[240px] truncate px-2 py-3 text-ink-700">{e.item_title || e.destination || e.kind}</td>
                       <td className="px-5 py-3 text-right"><Badge value={e.status} /></td>
                     </tr>
                   ))}
@@ -159,6 +169,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       </div>
     </>
+  );
+}
+
+/** The things people do most, one tap away. */
+function QuickActions({ me, users }: { me: SessionUser; users: { id: number; name: string }[] }) {
+  const go = [
+    can.manageBookings(me) && ['/erp/bookings/new', 'New booking', CalendarPlus], can.assign(me) && ['/erp/tasks', 'Give work', ListPlus],
+    can.use('expenses')(me) && ['/erp/r/expenses/new', 'Write an expense', Wallet], can.use('sales')(me) && ['/erp/sales', 'Daily report', FileText],
+  ].filter(Boolean) as [string, string, typeof Map][];
+  return (
+    <div className="mb-6 flex flex-wrap gap-2" data-testid="quick-actions">
+      {can.manageEnquiries(me) ? <AddLead users={users} me={me.id} canAssign={can.assign(me)} /> : null}
+      {go.map(([h, l, Icon]) => <Link key={h} href={h} className={btn.secondary}><Icon className="size-4" />{l}</Link>)}
+    </div>
   );
 }
 

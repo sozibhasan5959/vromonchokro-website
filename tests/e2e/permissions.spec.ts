@@ -63,7 +63,10 @@ test.describe.serial('one section per person', () => {
 
   test('PIN and password are changed by the super admin only, and nobody else sees that', async () => {
     await a.goto('/erp/account');
-    await expect(a.getByText(/PIN|password/i)).toHaveCount(0);
+    // Staff see no PIN or password fields, only a button to ask the super admin for new ones.
+    await expect(a.locator('input[type=password], [name=pin], [name=next]')).toHaveCount(0);
+    await expect(a.getByTestId('forgot-password')).toHaveCount(0);
+    await expect(a.getByRole('button', { name: 'Ask for a new PIN or password' })).toBeVisible();
     expect((await call(a, '/api/erp/account/pin', 'POST', { pin: '482915', password: process.env.E2E_PASSWORD })).status()).toBe(403);
     expect((await call(a, '/api/erp/account/password', 'POST', { current: process.env.E2E_PASSWORD, password: 'Another-pass-2468!' })).status()).toBe(403);
   });

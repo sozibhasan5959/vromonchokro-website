@@ -329,7 +329,10 @@ function RepeaterInput({ f, value, onChange }: { f: Field; value: Row[]; onChang
         <fieldset key={i} className="rounded-lg border border-ink-100 p-3">
           <legend className="px-1 text-xs font-semibold text-ink-500">#{i + 1}</legend>
           <div className="grid gap-3 sm:grid-cols-2">
-            {subs.map((s) => (
+            {subs.map((s) => s.images ? (
+              <div key={s.name} className="text-xs font-medium text-ink-700 sm:col-span-2"><p className="mb-1">{s.label}</p>
+                <GalleryInput value={String(row[s.name] || '').split('\n').filter(Boolean)} onChange={(v) => update(i, s.name, v.join('\n'))} /></div>
+            ) : (
               <label key={s.name} className={cn('block text-xs font-medium text-ink-700', s.textarea && 'sm:col-span-1')}>
                 {s.label}
                 {s.textarea

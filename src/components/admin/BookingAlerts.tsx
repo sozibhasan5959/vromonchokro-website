@@ -10,6 +10,7 @@ type Item = { id: number; kind: string; booking_id: number | null; url: string; 
 const HEAD: Record<string, [one: string, many: string]> = {
   booking: ['নতুন বুকিং এসেছে', 'টি নতুন বুকিং'], payment: ['পেমেন্ট জমা হয়েছে', 'টি পেমেন্ট জমা হয়েছে'], assign: ['আপনাকে কাজ দেওয়া হয়েছে', 'টি কাজ আপনাকে দেওয়া হয়েছে'],
   task: ['আপনাকে নতুন টাস্ক দেওয়া হয়েছে', 'টি নতুন টাস্ক'], task_update: ['টাস্কের আপডেট এসেছে', 'টি টাস্ক আপডেট'], dream: ['স্বপ্নের ট্যুর রিকোয়েস্ট', 'টি স্বপ্নের ট্যুর আপডেট'],
+  reset: ['PIN / পাসওয়ার্ড', 'টি PIN / পাসওয়ার্ড খবর'],
 };
 
 const money = (n: number) => `৳${Math.round(n).toLocaleString('en-IN')}`;
@@ -116,6 +117,8 @@ export function BookingAlerts({ bookings = true }: { bookings?: boolean }) {
   if (!items.length) return null;
   const many = items.length > 1;
   const kinds = new Set(items.map((i) => i.kind));
+  const more = kinds.size === 1 && kinds.has('reset') ? { href: '/erp/users#reset-requests', text: 'রিকোয়েস্ট দেখুন' }
+    : !bookings || (!kinds.has('booking') && !kinds.has('payment')) ? { href: '/erp/tasks', text: 'আমার কাজ দেখুন' } : { href: '/erp/bookings', text: 'সব বুকিং দেখুন' };
   const head = kinds.size === 1 ? HEAD[items[0].kind] || HEAD.booking : (['নতুন নোটিফিকেশন', 'টি নতুন নোটিফিকেশন'] as const);
 
   return (
@@ -152,7 +155,7 @@ export function BookingAlerts({ bookings = true }: { bookings?: boolean }) {
         </button>
       ) : (
         <div className="flex gap-2 border-t border-white/8 px-4 py-2.5">
-          <Link href={!bookings || (!kinds.has('booking') && !kinds.has('payment')) ? '/erp/tasks' : '/erp/bookings'} onClick={close} className="flex-1 rounded-lg bg-white px-3 py-2 text-center text-sm font-semibold text-forest-950 hover:bg-sand-100">{!bookings || (!kinds.has('booking') && !kinds.has('payment')) ? 'আমার কাজ দেখুন' : 'সব বুকিং দেখুন'}</Link>
+          <Link href={more.href} onClick={close} className="flex-1 rounded-lg bg-white px-3 py-2 text-center text-sm font-semibold text-forest-950 hover:bg-sand-100">{more.text}</Link>
           <button type="button" onClick={close} className="rounded-lg px-3 py-2 text-sm font-semibold text-white/80 hover:bg-white/10">ঠিক আছে</button>
         </div>
       )}

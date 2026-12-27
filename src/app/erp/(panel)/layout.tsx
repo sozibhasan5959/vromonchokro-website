@@ -25,6 +25,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   ).catch(() => [{ tasks: 0 }]);
   const onDuty = await watchingLocation(me.id);
   const [{ dream }] = await query<{ dream: number }>("SELECT COUNT(*) AS dream FROM tour_requests WHERE status = 'new'").catch(() => [{ dream: 0 }]);
+  const resets = can.manageUsers(me) ? (await query<{ n: number }>("SELECT COUNT(*) AS n FROM reset_requests r JOIN users u ON u.id = r.user_id AND u.is_active = 1 WHERE r.status = 'pending'").catch(() => [{ n: 0 }]))[0].n : 0;
   const I = (href: string, label: string, icon: IconKey, badge?: number) => ({ href, label, icon, badge });
   const all: { title: string; items: (ReturnType<typeof I> | false)[] }[] = [
     { title: 'Overview', items: [I('/erp', 'Dashboard', 'dashboard'), I('/erp/tasks', 'My tasks', 'tasks', Number(tasks)), I('/erp/team', 'Team board', 'team'), I('/erp/attendance', 'Attendance', 'attendance'), I('/erp/sales', 'Sales reports', 'sales')] },
@@ -36,7 +37,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     { title: 'Offers & memories', items: [I('/erp/r/offers', 'Offers & promo codes', 'offers'), I('/erp/memories', 'Guest memories', 'memories', Number(mem))] },
     { title: 'Homepage', items: [I('/erp/r/home-sections', 'Homepage builder', 'home-sections'), I('/erp/hero', 'Hero section', 'hero-slides'), I('/erp/r/testimonials', 'Reviews & testimonials', 'testimonials'), I('/erp/r/faqs', 'FAQ', 'faqs'), I('/erp/r/gallery', 'Gallery & reels', 'gallery'), I('/erp/media', 'Media library', 'media')] },
     { title: 'Site', items: [I('/erp/settings', 'Settings', 'settings'), I('/erp/customize', 'Customize', 'customize'), I('/erp/site-text', 'Website text', 'site-text'), I('/erp/payment-settings', 'Payment methods', 'payment-settings'), I('/erp/assistant', 'AI assistant', 'assistant'), I('/erp/r/menu', 'Menus', 'menu'), I('/erp/seo', 'SEO & go-live', 'seo'), I('/erp/r/page-seo', 'Page banners & SEO', 'page-seo'), I('/erp/r/redirects', 'Redirects', 'redirects')] },
-    { title: 'System', items: [I('/erp/notifications', 'Notifications', 'notifications'), can.manageUsers(me) && I('/erp/users', 'Staff & permissions', 'users'), !can.manageUsers(me) && me.grants.length > 0 && I('/erp/access', 'Open sections', 'users'), I('/erp/logs', 'Activity log', 'logs'), can.backup(me) && I('/erp/backup', 'Backup & export', 'backup'), I('/erp/account', 'My account', 'account')] },
+    { title: 'System', items: [I('/erp/notifications', 'Notifications', 'notifications'), can.manageUsers(me) && I('/erp/users', 'Staff & permissions', 'users', Number(resets)), !can.manageUsers(me) && me.grants.length > 0 && I('/erp/access', 'Open sections', 'users'), I('/erp/logs', 'Activity log', 'logs'), can.backup(me) && I('/erp/backup', 'Backup & export', 'backup'), I('/erp/account', 'My account', 'account')] },
   ];
   // Only what is open for this person; the pages and APIs check it again.
   const groups = all.map((g) => ({ title: g.title, items: g.items.filter((i): i is ReturnType<typeof I> => !!i && mayOpen(me, i.href)) })).filter((g) => g.items.length);

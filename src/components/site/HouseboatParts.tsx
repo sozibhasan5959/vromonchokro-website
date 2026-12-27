@@ -2,17 +2,20 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Images, MapPin, Share2, Ship } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Hotel, Images, MapPin, Mountain, Plane, Share2, Ship } from 'lucide-react';
 import { CImage } from './CImage';
 import { LightboxDialog } from './Lightbox';
 import { cn } from '@/lib/cn';
 
-type Labels = { back: string; share: string; copied: string; photos: string; houseboat: string; from: string; perPerson?: string; cta: string; all: string; boat: string; cabins: string };
+type Labels = { back: string; share: string; copied: string; photos: string; badge: string; from: string; perPerson?: string; cta: string; all: string; boat: string; cabins: string };
 
-/** Houseboat hero: a full-width photo slider with the name over it, back link, share and "all photos". */
-export function HouseboatHero({ images, name, summary, location, backHref, labels, price, priceNote }: {
-  images: string[]; name: string; summary: string; location: string; backHref: string; labels: Labels; price: string | null; priceNote: string | null;
+const ICON = { boat: Ship, resort: Hotel, tour: Mountain, abroad: Plane };
+
+/** Hero of a houseboat, resort or tour: a full-width photo slider with the name over it, back link, share and "all photos". */
+export function HouseboatHero({ images, name, summary, location, backHref, labels, price, priceNote, icon = 'boat' }: {
+  images: string[]; name: string; summary: string; location: string; backHref: string; labels: Labels; price: string | null; priceNote: string | null; icon?: keyof typeof ICON;
 }) {
+  const Icon = ICON[icon];
   const [i, setI] = useState(0);
   const [box, setBox] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
@@ -48,12 +51,12 @@ export function HouseboatHero({ images, name, summary, location, backHref, label
             ) : null}
           </div>
         ))}
-        {!count ? <span className="absolute inset-0 grid place-items-center text-forest-700"><Ship className="size-16" /></span> : null}
+        {!count ? <span className="absolute inset-0 grid place-items-center text-forest-700"><Icon className="size-16" /></span> : null}
         <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-forest-950 via-forest-950/45 to-forest-950/10" />
         <div className="absolute inset-x-0 bottom-0 flex flex-col gap-5 p-5 sm:p-8 lg:flex-row lg:items-end lg:justify-between lg:p-10">
           <div className="max-w-3xl text-white">
             <p className="flex flex-wrap items-center gap-2 text-xs font-bold">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-forest-950"><Ship aria-hidden className="size-3.5" />{labels.houseboat}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-forest-950"><Icon aria-hidden className="size-3.5" />{labels.badge}</span>
               {location ? <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 font-semibold normal-case tracking-normal backdrop-blur"><MapPin aria-hidden className="size-3.5" />{location}</span> : null}
             </p>
             <h1 className="mt-3 text-[2.1rem] font-bold leading-[1.1] drop-shadow-sm sm:text-5xl lg:text-[3.4rem]">{name}</h1>

@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     const d = parsed.data;
     if (looksLikeBot(d)) return json({ ok: true, url: lp(d.locale, '/') });
     const item = await resolveBookable(d.item, d.locale);
-    if (d.item && !item && !d.destination) return json({ error: 'formError', fields: { item: 'required' } }, 422);
+    if (d.item && !item && !d.destination) return json({ error: 'formError', fields: { item: d.item.includes('#') ? 'tpChanged' : 'required' } }, 422);
     const today = new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
     if (d.check_in && d.check_in < today) return json({ error: 'formError', fields: { check_in: 'required' } }, 422);
     const ps = paySettings((await getSettings()).booking);

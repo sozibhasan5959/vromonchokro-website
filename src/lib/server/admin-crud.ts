@@ -121,10 +121,12 @@ function coerce(f: Field, col: string, raw: unknown, errors: Record<string, stri
     }
     case 'repeater': {
       const arr = Array.isArray(raw) ? raw : [];
-      const keys = (f.subfields || []).map((s) => s.name);
+      const subs = f.subfields || [];
       const clean = arr
         .filter((x) => x && typeof x === 'object')
-        .map((x) => Object.fromEntries(keys.map((k) => [k, cleanText((x as Row)[k], 5000)])))
+        .map((x) => Object.fromEntries(subs.map((s) => [s.name, s.images
+          ? String((x as Row)[s.name] ?? '').split('\n').map((v) => v.trim()).filter(isImageRef).slice(0, 20).join('\n')
+          : cleanText((x as Row)[s.name], 5000)])))
         .filter((x) => Object.values(x).some(Boolean))
         .slice(0, 60);
       return clean.length ? JSON.stringify(clean) : null;

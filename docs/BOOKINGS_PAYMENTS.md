@@ -81,3 +81,10 @@ Check-in and check-out may be the same date. A room then blocks that one night. 
 - Fully paid: the guest's link says the payment was successful and has no payment form. **Show invoice to customer** (accounts, admin, reservations) puts the PDF on that page; possible only with nothing due. With an e-mail address on the booking and a mailbox set in ERP > Notifications, one e-mail is sent, never more.
 - **Check in / Check out** on the booking and on the dashboard ("Bookings given to me"). Allowed for reservations, admins and the staff member the booking (or its check-out) was given to. Check-out finishes the booking and shows the invoice when nothing is due; with money due it follows by itself when the rest is verified.
 - Confirming a booking sends the guest nothing; their link shows "booking confirmed".
+
+## Tour packages with prices
+
+ERP > Tour packages > a tour > "Packages with prices": name, price per person, photos, short note, what is included. The tour page shows them as
+cards; the guest picks one, a date and travellers, sees the total and goes on to payment. Children are not charged on the form (the team confirms
+the child price). A tour without packages is booked at its own "price from". The booking item is `tour:slug#key`; the key is made from the package
+name and price, so a page opened before a price change is refused instead of booking the old price.

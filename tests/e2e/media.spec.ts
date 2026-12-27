@@ -20,12 +20,13 @@ test('package page uses the minimal view, opens photos, and lists inclusions onc
   await page.goto('/bn/tours/sajek-trip-every-thursday');
   await expect(page.locator('[data-package-view] h1')).toContainText('সাজেক');
   await expect(page.getByText('খাগড়াছড়িতে ফ্রেশ হওয়ার জন্য রুম সুবিধা')).toHaveCount(1);
-  await page.locator('[data-cover-zoom]').click();
+  await page.getByTestId('hb-gallery').getByRole('button').first().click();
   await expect(page.locator('dialog[data-lightbox][open]')).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.goto('/tours/padma-mawa-river-cruising-day-long');
-  await expect(page.locator('[data-cover-zoom]')).toContainText(/\(\d+\)/);
+  await page.getByTestId('hb-all-photos').click();
+  await expect(page.locator('dialog[data-lightbox][open]')).toBeVisible();
 });
 
 test('footer carries a small ERP Login link; robots.txt does not advertise it', async ({ page, request }) => {

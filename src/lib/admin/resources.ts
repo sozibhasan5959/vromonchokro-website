@@ -15,7 +15,7 @@ export type Field = {
   help?: string;
   options?: { value: string; label: string }[];
   relation?: { table: 'destinations' | 'blog_categories' | 'menu_items'; label: string; where?: string };
-  subfields?: { name: string; label: string; textarea?: boolean }[]; // repeater
+  subfields?: { name: string; label: string; textarea?: boolean; /** Photos from the library, stored one address per line. */ images?: boolean }[]; // repeater
   group?: 'main' | 'side' | 'seo';
   default?: string | number | boolean;
 };
@@ -84,13 +84,14 @@ export const RESOURCES: Resource[] = [
       { name: 'highlights', label: 'Highlights (one per line)', type: 'lines', i18n: true },
       { name: 'inclusions', label: 'Included (one per line)', type: 'lines', i18n: true },
       { name: 'exclusions', label: 'Not included (one per line)', type: 'lines', i18n: true },
+      { name: 'packages', label: 'Packages with prices', type: 'repeater', help: 'Standard, Deluxe, 4 star hotel … Each package shows on the tour page as a card with its photos and price, and the guest books that one. Leave empty when the tour has only one price.', subfields: [{ name: 'name_bn', label: 'Package name (বাংলা)' }, { name: 'name_en', label: 'Package name (English)' }, { name: 'price', label: 'Price per person (empty = on request)' }, { name: 'images', label: 'Photos', images: true }, { name: 'note_bn', label: 'Short description (বাংলা)', textarea: true }, { name: 'note_en', label: 'Short description (English)', textarea: true }, { name: 'includes_bn', label: 'What this package has, one per line (বাংলা)', textarea: true }, { name: 'includes_en', label: 'What this package has, one per line (English)', textarea: true }] },
       { name: 'itinerary', label: 'Day-by-day itinerary', type: 'repeater', subfields: [{ name: 'title_bn', label: 'Day title (বাংলা)' }, { name: 'title_en', label: 'Day title (English)' }, { name: 'body_bn', label: 'Plan (বাংলা)', textarea: true }, { name: 'body_en', label: 'Plan (English)', textarea: true }] },
       { name: 'gallery', label: 'Gallery', type: 'gallery' },
       { name: 'doc_items', label: 'Documents to collect from the customer', type: 'repeater', help: 'Each item becomes an upload box on the customer\'s booking page (passport copy, photo, NID...). Files reach this booking in the ERP. Required: type no for optional items.', subfields: [{ name: 'label_bn', label: 'Document (বাংলা)' }, { name: 'label_en', label: 'Document (English)' }, { name: 'note_bn', label: 'Hint (বাংলা)' }, { name: 'note_en', label: 'Hint (English)' }, { name: 'required', label: 'Required? (yes / no)' }] },
       { name: 'category', label: 'Category', type: 'select', group: 'side', required: true, default: 'domestic', options: [{ value: 'domestic', label: 'Domestic' }, { value: 'international', label: 'International' }, { value: 'offbeat', label: 'Offbeat' }] },
       DEST,
       { name: 'cover_image', label: 'Cover image', type: 'image', group: 'side' },
-      { name: 'price_from', label: 'Price from', type: 'money', group: 'side', help: 'Leave empty to show "Price on request".' },
+      { name: 'price_from', label: 'Price from', type: 'money', group: 'side', help: 'Leave empty to show "Price on request". With packages, write the lowest price: the tour cards show it.' },
       MIN_PAY,
       CURRENCY,
       { name: 'price_note', label: 'Price note', type: 'text', i18n: true, max: 255, group: 'side', help: 'e.g. per person, from Dhaka' },
@@ -175,7 +176,7 @@ export const RESOURCES: Resource[] = [
       { name: 'amenities', label: 'Amenities (one per line)', type: 'lines', i18n: true },
       { name: 'facts', label: 'Key facts', type: 'repeater', subfields: [{ name: 'label_bn', label: 'Label (বাংলা)' }, { name: 'label_en', label: 'Label (English)' }, { name: 'value', label: 'Value' }] },
       ...(type === 'houseboat' ? [{ name: 'decks', label: 'Decks (boat layout)', type: 'repeater', help: 'One row per deck, front to back or bottom to top: Main deck, Upper deck, Roof deck. Then in Rooms & photos give each cabin its deck, side and row; the website draws the boat with every cabin. "At the front" / "At the back" label the ends of the deck (Lobby, Dining, Front deck …).', subfields: [{ name: 'name_bn', label: 'Deck (বাংলা)' }, { name: 'name_en', label: 'Deck (English)' }, { name: 'note_bn', label: 'Highlight (বাংলা)' }, { name: 'note_en', label: 'Highlight (English)' }, { name: 'front_bn', label: 'At the front (বাংলা)' }, { name: 'front_en', label: 'At the front (English)' }, { name: 'back_bn', label: 'At the back (বাংলা)' }, { name: 'back_en', label: 'At the back (English)' }] } satisfies Field] : []),
-      { name: 'onboard', label: 'Onboard details', type: 'repeater', help: 'Short sections shown as cards: Cruising area, Lobby & lounge, Dining, Rooftop, Safety, Food menu …', subfields: [{ name: 'title_bn', label: 'Title (বাংলা)' }, { name: 'title_en', label: 'Title (English)' }, { name: 'body_bn', label: 'Text (বাংলা)', textarea: true }, { name: 'body_en', label: 'Text (English)', textarea: true }] },
+      { name: 'onboard', label: type === 'resort' ? 'At the resort' : 'Onboard details', type: 'repeater', help: type === 'resort' ? 'Short sections shown as cards: Location, Restaurant, Pool, Beach, Safety …' : 'Short sections shown as cards: Cruising area, Lobby & lounge, Dining, Rooftop, Safety, Food menu …', subfields: [{ name: 'title_bn', label: 'Title (বাংলা)' }, { name: 'title_en', label: 'Title (English)' }, { name: 'body_bn', label: 'Text (বাংলা)', textarea: true }, { name: 'body_en', label: 'Text (English)', textarea: true }] },
       { name: 'tags', label: 'Tags (one per line)', type: 'lines', i18n: true, help: 'Short words shown as chips at the end of the page: Family, Couple, Sunset view …' },
       { name: 'gallery', label: 'Gallery', type: 'gallery' },
       DEST,

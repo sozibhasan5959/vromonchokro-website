@@ -203,6 +203,6 @@ test.describe.serial('houseboat boat layout', () => {
     const href = await page.locator('a[href^="/resorts/"]').first().getAttribute('href');
     await page.goto(href!);
     await expect(page.getByTestId('boat-layout')).toHaveCount(0);
-    await expect(page.getByTestId('hb-hero')).toHaveCount(0);
+    await expect(page.getByTestId('hb-hero')).toBeVisible(); // resorts share the design, without the boat;
   });
 });

@@ -1,4 +1,5 @@
 import 'server-only';
+import { parsePackages } from '../tour-packages';
 import { dayRateOf, discounted, pricingOf, sharePrice } from '../room-pricing';
 import { execute, query, queryOne, PUBLISHED } from '../db';
 import { lp, type Locale } from '../i18n';
@@ -81,8 +82,9 @@ async function catalog(locale: Locale): Promise<Item[]> {
   ]);
   for (const r of tours) {
     const title = pick(r, 'title', locale);
+    const pk = parsePackages(r.packages);
     items.push({ kind: 'tour', text: `${title} ${pick(r, 'location', locale)} ${r.title_bn} ${r.title_en} ${pick(r, 'summary', locale)}`,
-      line: `Tour: ${title} | ${pick(r, 'location', locale)} | ${pick(r, 'duration', locale)} | ${tk(r.price_from) ? `from ${tk(r.price_from)} per person` : 'price on request'} | ${lp(locale, `/tours/${r.slug}`)}`,
+      line: `Tour: ${title} | ${pick(r, 'location', locale)} | ${pick(r, 'duration', locale)} | ${tk(r.price_from) ? `from ${tk(r.price_from)} per person` : 'price on request'}${pk.length ? ` | packages, per person: ${pk.map((p) => `${locale === 'en' ? p.name_en : p.name_bn} ${p.price ? tk(p.price) : 'price on request'} (book as "tour:${r.slug}#${p.key}")`).join('; ')}` : ''} | ${lp(locale, `/tours/${r.slug}`)}`,
       detail: [strip(pick(r, 'summary', locale), 500), pick(r, 'price_note', locale) && `Price note: ${strip(pick(r, 'price_note', locale), 200)}`,
         pick(r, 'highlights', locale) && `Highlights: ${strip(pick(r, 'highlights', locale), 400)}`, pick(r, 'inclusions', locale) && `Included: ${strip(pick(r, 'inclusions', locale), 400)}`,
         pick(r, 'exclusions', locale) && `Not included: ${strip(pick(r, 'exclusions', locale), 300)}`].filter(Boolean).join(' ') });
@@ -188,7 +190,7 @@ export function systemPrompt(s: AssistantSettings, locale: Locale, context: stri
       ? [
         'You can take a booking request in this chat, using the commands below. The guest then pays on the payment page the website links to; you cannot take a payment in the chat. Staff verify every payment and confirm the booking by phone: never say a booking is confirmed.',
         'COMMANDS: write a command on its own line at the very end of your reply. The website runs it and adds the result (invoice number, amounts, links) to your reply itself; the guest never sees the command. Use valid JSON. One command per reply.',
-        '[[BOOKING {"item":"<path from the CATALOGUE, e.g. /tours/xyz>","name":"<full name>","phone":"<mobile, e.g. 01712345678>","date":"YYYY-MM-DD","end_date":"YYYY-MM-DD or empty","adults":2,"children":0,"note":"<room choice, pickup or other wishes>"}]] : only after you read the details back and the guest said yes. Ask for anything missing first, one question at a time. Dates must be today or later.',
+        '[[BOOKING {"item":"<path from the CATALOGUE, e.g. /tours/xyz, or the "book as" code of the package they chose>","name":"<full name>","phone":"<mobile, e.g. 01712345678>","date":"YYYY-MM-DD","end_date":"YYYY-MM-DD or empty","adults":2,"children":0,"note":"<room choice, pickup or other wishes>"}]] : only after you read the details back and the guest said yes. If the tour has packages, ask which one. Never show the "book as" code to the guest. Ask for anything missing first, one question at a time. Dates must be today or later.',
         '[[PAYMENT {}]] : when the guest wants to pay, or gives a transaction ID, for the booking made in this chat. The website answers with the link where the payment is submitted. Never say a payment was received.',
         '[[HANDOFF {"reason":"<short reason>","name":"<if known>","phone":"<if known>"}]] : when the guest wants a person, a custom or group trip, a change, cancellation, refund or complaint, or anything the data does not answer. Ask for their mobile number first if you do not have it.',
         '[[FLAG {"reason":"<short reason>"}]] : when the guest is abusive, trolling, spamming, testing you or clearly not a real customer. Then reply briefly and politely.',

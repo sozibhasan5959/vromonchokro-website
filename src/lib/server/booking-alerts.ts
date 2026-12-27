@@ -124,12 +124,12 @@ export function queueBookingAlert(id: number) {
   t.unref?.();
 }
 
-type Alert = { kind: 'booking' | 'payment' | 'assign' | 'task' | 'task_update' | 'dream'; user_id?: number | null; actor_id?: number | null; booking_id?: number | null; title?: string; body?: string; url?: string };
+type Alert = { kind: 'booking' | 'payment' | 'assign' | 'task' | 'task_update' | 'dream' | 'reset'; user_id?: number | null; actor_id?: number | null; booking_id?: number | null; title?: string; body?: string; url?: string };
 const addAlert = (a: Alert) => execute('INSERT INTO staff_alerts (kind, user_id, actor_id, booking_id, title, body, url) VALUES (?, ?, ?, ?, ?, ?, ?)',
   [a.kind, a.user_id ?? null, a.actor_id ?? null, a.booking_id ?? null, a.title?.slice(0, 255) ?? null, a.body?.slice(0, 500) ?? null, a.url ?? null]);
 
 /** Tell one person about work given to them (or an update on work they gave): popup in the ERP and a phone notification. */
-export async function notifyPerson(userId: number | null | undefined, actorId: number, a: { kind: 'assign' | 'task' | 'task_update' | 'dream'; title: string; body: string; url: string; booking_id?: number }) {
+export async function notifyPerson(userId: number | null | undefined, actorId: number, a: { kind: 'assign' | 'task' | 'task_update' | 'dream' | 'reset'; title: string; body: string; url: string; booking_id?: number }) {
   if (!userId || userId === actorId) return;
   try {
     await addAlert({ ...a, user_id: userId, actor_id: actorId });

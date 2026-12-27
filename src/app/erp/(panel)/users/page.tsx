@@ -1,6 +1,7 @@
 import { query } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
-import { NewUserForm, UserRowControls } from '@/components/admin/UserForms';
+import { pendingResets } from '@/lib/server/reset-requests';
+import { NewUserForm, ResetRequests, UserRowControls } from '@/components/admin/UserForms';
 import { PermissionButton, SectionSummary } from '@/components/admin/Permissions';
 import { parseSections } from '@/lib/sections';
 import { Card, PageTitle, fmtDate } from '@/components/admin/ui';
@@ -10,9 +11,11 @@ export const metadata = { title: 'Staff & permissions' };
 export default async function UsersPage() {
   const me = await requireUser(can.manageUsers);
   const users = await query<any>('SELECT id, name, email, phone, job_title, (pin_hash IS NOT NULL) AS has_pin, role, sections, `grants`, is_active, last_login_at, created_at, (locked_until IS NOT NULL AND locked_until > NOW()) AS locked FROM users ORDER BY is_active DESC, role, name');
+  const resets = (await pendingResets()).map((r) => ({ ...r, when: fmtDate(r.created_at, true) }));
   return (
     <>
       <PageTitle title="Staff & permissions" sub="Give each person their own PIN, a role, and only the sections they need. Only you can see this page." />
+      <ResetRequests rows={resets} />
       <div className="overflow-x-auto rounded-xl border border-ink-100 bg-white">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="border-b border-ink-100 bg-sand-100/60 text-left text-xs font-semibold uppercase tracking-wide text-ink-500">

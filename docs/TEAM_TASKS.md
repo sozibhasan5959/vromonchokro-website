@@ -62,3 +62,13 @@ works over HTTPS, and only the owner/admin and the person see the map link.
   - Inside the range: counted at once. Outside: saved in red as "Outside" and not counted; the person can clock in again at the office the same day.
   - While someone is clocked in and the ERP is open, their distance is checked every 5 minutes. More than 60 minutes outside clocks them out at the time they left (server check every minute). A browser cannot report a location while the ERP is closed.
   - A GPS reading worse than 500 m is refused; up to 50 m of its error margin is given to the person.
+
+## Forgotten PIN or password
+
+- **Super admin, signed in**: My account > "Forgot your PIN / password?" sets a new one without the old one. Other devices are signed out and
+  other super admins get an alert. Nobody else can do this (the API answers 403).
+- **Staff**: "Forgot your PIN or password?" on the sign-in page, or My account > "Ask for a new PIN or password". The request reaches super
+  admins only (popup, phone push, badge on Staff & permissions), never Telegram. The sign-in page answers the same for unknown people.
+- **Accepting**: Staff & permissions > New PIN or password requests > type or make a PIN/password, hand it over in person. The person is signed
+  out everywhere and signs in with the new one.
+- If `ERP_OWNER_PIN` is set on the host it keeps working after a reset. Remove it in Hostinger if someone else may know it.

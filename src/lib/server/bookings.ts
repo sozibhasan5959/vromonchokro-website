@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { execute, query, queryOne } from '../db';
 import { cleanText } from './sanitize';
 import { HttpError } from './api';
+import { parsePackages } from '../tour-packages';
 
 export const BOOKING_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled'] as const;
 export const PAYMENT_STATUSES = ['unpaid', 'partial', 'paid', 'refunded'] as const;
@@ -16,7 +17,7 @@ export type Bookable = {
 };
 
 const SOURCES: Record<Exclude<ItemType, 'custom' | 'ticket'>, string> = {
-  tour: `SELECT id, slug, title_bn, title_en, price_from AS price, currency, location_bn, location_en, duration_bn, duration_en, sort_order
+  tour: `SELECT id, slug, title_bn, title_en, price_from AS price, currency, location_bn, location_en, duration_bn, duration_en, sort_order, packages
            FROM tours WHERE status = 'published' OR (status = 'scheduled' AND publish_at <= NOW())`,
   event: `SELECT id, slug, title_bn, title_en, price_from AS price, currency, location_bn, location_en, duration_bn, duration_en, 0 AS sort_order
             FROM events WHERE status = 'published' AND (end_at IS NULL OR end_at >= NOW() OR start_at >= NOW())`,
@@ -39,23 +40,35 @@ function toBookable(type: Exclude<ItemType, 'custom' | 'ticket'>, r: Record<stri
   };
 }
 
+/** One entry per package of a tour, priced as that package: key "tour:slug#package". */
+function tourPackages(base: Bookable, raw: unknown, locale: string): Bookable[] {
+  return parsePackages(raw).map((p) => ({
+    ...base, key: `${base.key}#${p.key}`, price: p.price, title: `${base.title} · ${locale === 'en' ? p.name_en : p.name_bn}`,
+    title_bn: `${base.title_bn} · ${p.name_bn}`, title_en: `${base.title_en} · ${p.name_en}`,
+  }));
+}
+
 /** Everything a customer can pick in the booking form. Visa services are applied for through the enquiry form. */
 export async function listBookables(locale: string, opts: { visa?: boolean } = {}): Promise<Bookable[]> {
   const out: Bookable[] = [];
   for (const type of (opts.visa ? ['tour', 'event', 'resort', 'houseboat', 'visa'] : ['tour', 'event', 'resort', 'houseboat']) as ('tour' | 'event' | 'resort' | 'houseboat' | 'visa')[]) {
     const rows = await query<Record<string, any>>(`${SOURCES[type]} ORDER BY sort_order, id DESC LIMIT 200`);
-    out.push(...rows.map((r) => toBookable(type, r, locale)));
+    for (const r of rows) { const b = toBookable(type, r, locale); out.push(b, ...(type === 'tour' ? tourPackages(b, r.packages, locale) : [])); }
   }
   return out;
 }
 
 /** Resolve the booked item from the database. Never trust a title or price sent by the browser. */
 export async function resolveBookable(key: string | undefined, locale: string): Promise<Bookable | null> {
-  const m = /^(tour|event|resort|houseboat|visa):([\wঀ-৿-]{1,160})$/.exec(key || '');
+  const m = /^(tour|event|resort|houseboat|visa):([\wঀ-৿-]{1,160})(?:#([a-z0-9]{1,10}))?$/.exec(key || '');
   if (!m) return null;
   const type = m[1] as Exclude<ItemType, 'custom' | 'ticket'>;
   const row = await queryOne<Record<string, any>>(`SELECT * FROM (${SOURCES[type]}) x WHERE slug = ? LIMIT 1`, [m[2]]);
-  return row ? toBookable(type, row, locale) : null;
+  if (!row) return null;
+  const base = toBookable(type, row, locale);
+  // A package that was renamed or repriced since the page was opened is not found: the guest has to look again.
+  if (m[3]) return type === 'tour' ? tourPackages(base, row.packages, locale).find((p) => p.key === key) || null : null;
+  return base;
 }
 
 /** Item details for invoices (location, duration), looked up live so edits in the ERP show up. */

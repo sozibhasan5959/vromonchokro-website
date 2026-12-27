@@ -22,6 +22,7 @@ export function LoginForm({ next, pinFirst = false }: { next?: string; pinFirst?
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'pin' | 'email'>(pinFirst ? 'pin' : 'email');
+  const [forgot, setForgot] = useState(false);
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -35,6 +36,7 @@ export function LoginForm({ next, pinFirst = false }: { next?: string; pinFirst?
       setError((err as Error).message); setBusy(false);
     }
   }
+  if (forgot) return <ForgotForm onBack={() => setForgot(false)} />;
   return (
     <form key={mode} onSubmit={onSubmit} className="space-y-4" noValidate>
       {mode === 'pin' ? (
@@ -50,6 +52,41 @@ export function LoginForm({ next, pinFirst = false }: { next?: string; pinFirst?
       <button type="button" onClick={() => { setMode(mode === 'pin' ? 'email' : 'pin'); setError(''); }} className="w-full text-center text-sm text-ink-500 underline-offset-4 hover:text-forest-800 hover:underline">
         {mode === 'pin' ? 'Use email and password instead' : 'Sign in with PIN'}
       </button>
+      <button type="button" onClick={() => setForgot(true)} className="w-full text-center text-sm font-semibold text-forest-800 underline-offset-4 hover:underline" data-testid="forgot-open">Forgot your PIN or password?</button>
+    </form>
+  );
+}
+
+/** Staff who cannot sign in ask the admin for a new PIN or password. The answer never says whether the account exists. */
+function ForgotForm({ onBack }: { onBack: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  const back = <button type="button" onClick={onBack} className="w-full text-center text-sm text-ink-500 underline-offset-4 hover:text-forest-800 hover:underline">Back to sign in</button>;
+  if (sent) return (
+    <div className="space-y-4" data-testid="forgot-sent">
+      <p role="status" className="rounded-md bg-forest-50 px-4 py-3 text-sm text-forest-900">If we found your account, the admin now has your request. They will set a new PIN or password and give it to you in person.</p>
+      {back}
+    </div>
+  );
+  return (
+    <form className="space-y-4" onSubmit={async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget);
+      setBusy(true); setError('');
+      try { await post('/api/erp/auth/forgot', { who: f.get('who'), note: f.get('note') }); setSent(true); }
+      catch (err) { setError((err as Error).message === 'tooMany' ? 'Too many requests. Try again in 15 minutes, or call the office.' : (err as Error).message); }
+      finally { setBusy(false); }
+    }}>
+      <p className="text-sm text-ink-700">Only the admin can set a new one. Tell us who you are and they get your request.</p>
+      <Field label="Your phone number, e-mail or full name" id="who" autoComplete="username" autoFocus minLength={3} maxLength={190} />
+      <div>
+        <label htmlFor="note" className="mb-1.5 block text-sm font-medium text-ink-700">Message (optional)</label>
+        <input id="note" name="note" maxLength={250} className={inputCls} />
+      </div>
+      {error ? <p role="alert" className="rounded-md bg-ember-50 px-3 py-2 text-sm text-ember-700">{error}</p> : null}
+      <button className={`${btn.primary} w-full py-2.5`} disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}Send request to the admin</button>
+      {back}
     </form>
   );
 }

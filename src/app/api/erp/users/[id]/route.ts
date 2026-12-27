@@ -3,6 +3,7 @@ import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import bcrypt from 'bcryptjs';
 import { ROLES, can, hashPassword, logActivity, passwordProblems, pinProblems, pinTaken } from '@/lib/server/auth';
 import { parseId, readJson } from '@/lib/server/admin-resource';
+import { closeResets } from '@/lib/server/reset-requests';
 import { cleanText } from '@/lib/server/sanitize';
 import { parseSections, SECTION_KEYS } from '@/lib/sections';
 
@@ -69,6 +70,7 @@ export function PATCH(req: Request, { params }: { params: Promise<{ id: string }
       throw new HttpError(422, 'At least one active super admin must remain.');
     }
     await execute(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, [...vals, id]);
+    if (b.pin || b.password) await closeResets(id, me.id);
     if (endSessions && id !== me.id) await execute('DELETE FROM sessions WHERE user_id = ?', [id]);
     await logActivity(me.id, 'update', 'user', String(id), { ...b, password: b.password ? '(changed)' : undefined, pin: b.pin !== undefined ? '(changed)' : undefined });
     return json({ ok: true });

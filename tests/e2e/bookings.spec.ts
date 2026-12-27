@@ -23,22 +23,25 @@ test.describe.serial('booking, invoice and payment flow', () => {
   test('guest fills the short form and goes to the payment page; the booking is not pending yet', async ({ page }) => {
     await page.goto('/tours/sreemangal-tour');
     const form = page.getByTestId('booking-form');
-    await page.locator('#bk-in').fill('2030-01-10');
-    await page.locator('#bk-out').fill('2030-01-12');
-    await form.getByRole('button', { name: 'Adults +' }).click();
-    await expect(page.locator('#bk-adults')).toHaveValue('3');
-    await form.getByRole('button', { name: 'Adults −' }).click();
-    await expect(page.locator('#bk-adults')).toHaveValue('2');
-    await expect(page.getByTestId('booking-estimate')).toBeVisible();
-    await form.getByRole('button', { name: 'Continue' }).click();
-    // Step 2 validates before sending. The form has no payment fields any more.
+    // A "2 Nights 3 Days" tour: one tap on the calendar sets both dates.
+    await page.getByTestId('tour-start').click();
+    await page.locator('#tour-calendar').getByRole('button', { name: 'Next month' }).click();
+    await page.locator('#tour-calendar button[data-day$="-10"]').first().click();
+    await expect(page.getByTestId('tour-summary')).toContainText('2 nights');
+    await page.getByTestId('tour-guests').click();
+    await page.getByRole('button', { name: '+ Adults' }).click();
+    await expect(page.getByTestId('booking-estimate')).toContainText('23,997');
+    await page.getByRole('button', { name: '− Adults' }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByTestId('booking-estimate')).toContainText('15,998');
+    // The form has no payment fields: paying is the next page.
     await expect(page.locator('#bk-trx')).toHaveCount(0);
     await page.waitForTimeout(2600);
-    await form.getByRole('button', { name: 'Continue to payment' }).click();
+    await form.getByRole('button', { name: 'Book and pay' }).click();
     await expect(page.locator('#bk-name')).toHaveAttribute('aria-invalid', 'true');
     await page.locator('#bk-name').fill('E2E Booker');
     await page.locator('#bk-phone').fill('01712345678');
-    await form.getByRole('button', { name: 'Continue to payment' }).click();
+    await form.getByRole('button', { name: 'Book and pay' }).click();
     await page.waitForURL(/\/booking\/[a-f0-9]{32}\/pay$/);
     await expect(page.getByTestId('pay-title')).toHaveText('Pay to complete your booking');
     await expect(page.getByTestId('pay-summary')).toContainText('15,998');

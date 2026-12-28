@@ -89,6 +89,14 @@ test.describe.serial('ERP: booking taken by phone or at the office', () => {
     await expect(sheet).toContainText('BBQ dinner');
     await expect(page.locator('.inv-sheet[data-copy="office"]')).toBeVisible();
     if (SHOTS) await sheet.screenshot({ path: `${SHOTS}/invoice-signature.png` });
+    // No signature lines on any template or language; a small developer credit under the closing line.
+    for (const template of ['signature', 'classic', 'modern', 'compact']) for (const lang of ['en', 'bn']) {
+      await page.goto(`/erp/bookings/${id}/invoice?copies=both&template=${template}&lang=${lang}`);
+      await expect(page.locator(`.inv-sheet[data-template="${template}"]`)).toHaveCount(2);
+      await expect(page.locator('.inv-sheet').filter({ hasText: /Customer signature|Authorised signature|স্বাক্ষর/ })).toHaveCount(0);
+      await expect(page.getByTestId('invoice-dev')).toHaveText(['Developed by Sozib Hasan', 'Developed by Sozib Hasan']);
+      if (SHOTS) await page.locator('.inv-sheet').first().screenshot({ path: `${SHOTS}/inv-${template}-${lang}.png` });
+    }
     await page.goto(`/erp/bookings/${id}/invoice?copies=office&template=modern`);
     await expect(page.locator('.inv-sheet[data-copy="customer"]')).toHaveCount(0);
     await expect(page.locator('.inv-sheet[data-copy="office"]')).toHaveAttribute('data-template', 'modern');

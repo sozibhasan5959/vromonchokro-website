@@ -44,7 +44,6 @@ export async function loadInvoiceData(b: Booking, lang: InvLang, opts: { office?
     },
     terms: (lang === 'en' ? inv.terms_en : inv.terms_bn) || inv.terms_en || '',
     footer: (lang === 'en' ? inv.footer_en : inv.footer_bn) || inv.footer_en || '',
-    signature: inv.signature_label || (lang === 'en' ? 'Authorised signature' : 'অনুমোদিত স্বাক্ষর'),
     staff: staff ?? undefined,
     methods: methods.filter((m) => m.kind === 'manual' && m.details.length).map((m) => ({ title: m.title, details: m.details })),
   };

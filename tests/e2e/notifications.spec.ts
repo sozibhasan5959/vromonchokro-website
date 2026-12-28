@@ -379,6 +379,8 @@ test.describe.serial('booking alerts', () => {
     await page.goto('/erp/never-opened-page');
     await expect(page.getByText('ইন্টারনেট সংযোগ নেই')).toBeVisible();
     await context.setOffline(false);
+    await expect(page.getByText('ইন্টারনেট সংযোগ নেই')).toBeHidden(); // the offline page reloads itself once the internet is back
+    await page.waitForLoadState();
 
     // Notifications page shows the device card and install steps.
     await page.goto('/erp/notifications');

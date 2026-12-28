@@ -1,4 +1,5 @@
 import { dmy } from '@/lib/dates';
+import { DEV } from '@/components/site/developer-credit/profile';
 import React from 'react';
 import { formatMoney } from '@/lib/i18n';
 import type { Bookable, Booking, InvoiceLine } from '@/lib/server/bookings';
@@ -27,7 +28,6 @@ export type InvoiceData = {
   business: { name: string; address: string; phone: string; email: string; website: string; logo: string };
   terms: string;
   footer: string;
-  signature: string;
   staff?: { received?: string | null; assigned?: string | null; confirmed?: string | null };
   methods?: { title: string; details: [string, string][] }[];
 };
@@ -37,7 +37,7 @@ const L = {
     invoice: 'INVOICE', customerCopy: 'CUSTOMER COPY', officeCopy: 'OFFICE COPY', no: 'Invoice no.', date: 'Issue date', status: 'Booking status', pay: 'Payment',
     billTo: 'Billed to', trip: 'Booking details', item: 'Description', qty: 'Qty', rate: 'Rate', amount: 'Amount', subtotal: 'Subtotal', discount: 'Discount',
     total: 'Total', paid: 'Paid', due: 'Balance due', payments: 'Payments received', method: 'Method', trx: 'Transaction', by: 'Confirmed by', terms: 'Terms & notes',
-    sigCustomer: 'Customer signature', service: 'Service', package: 'Package', location: 'Location', duration: 'Duration', checkIn: 'Check-in', checkOut: 'Check-out', travel: 'Travel date', ret: 'Return date',
+    service: 'Service', package: 'Package', location: 'Location', duration: 'Duration', checkIn: 'Check-in', checkOut: 'Check-out', travel: 'Travel date', ret: 'Return date',
     nights: 'Nights', guests: 'Guests', rooms: 'Rooms', adults: 'adults', children: 'children', phone: 'Phone', email: 'Email', address: 'Address',
     office: 'Office use', received: 'Received by', handled: 'Handled by', confirmedBy: 'Booking confirmed by', note: 'Internal note', estimate: 'Estimate. Final price to be confirmed by our team.',
     toConfirm: 'To be confirmed', howToPay: 'How to pay', ref: 'Write the invoice number as the payment reference.',
@@ -53,7 +53,7 @@ const L = {
     invoice: 'ইনভয়েস', customerCopy: 'কাস্টমার কপি', officeCopy: 'অফিস কপি', no: 'ইনভয়েস নং', date: 'তারিখ', status: 'বুকিং স্ট্যাটাস', pay: 'পেমেন্ট',
     billTo: 'গ্রাহক', trip: 'বুকিংয়ের বিবরণ', item: 'বিবরণ', qty: 'পরিমাণ', rate: 'দর', amount: 'টাকা', subtotal: 'সাবটোটাল', discount: 'ছাড়',
     total: 'মোট', paid: 'পরিশোধিত', due: 'বাকি', payments: 'প্রাপ্ত পেমেন্ট', method: 'মাধ্যম', trx: 'ট্রানজেকশন', by: 'নিশ্চিত করেছেন', terms: 'শর্তাবলি ও নোট',
-    sigCustomer: 'গ্রাহকের স্বাক্ষর', service: 'সেবা', package: 'প্যাকেজ', location: 'লোকেশন', duration: 'সময়কাল', checkIn: 'চেক-ইন', checkOut: 'চেক-আউট', travel: 'যাত্রার তারিখ', ret: 'ফেরার তারিখ',
+    service: 'সেবা', package: 'প্যাকেজ', location: 'লোকেশন', duration: 'সময়কাল', checkIn: 'চেক-ইন', checkOut: 'চেক-আউট', travel: 'যাত্রার তারিখ', ret: 'ফেরার তারিখ',
     nights: 'রাত', guests: 'অতিথি', rooms: 'রুম', adults: 'প্রাপ্তবয়স্ক', children: 'শিশু', phone: 'ফোন', email: 'ইমেইল', address: 'ঠিকানা',
     office: 'অফিস ব্যবহারের জন্য', received: 'বুকিং গ্রহণ করেছেন', handled: 'দায়িত্বে', confirmedBy: 'বুকিং কনফার্ম করেছেন', note: 'ইন্টারনাল নোট', estimate: 'আনুমানিক মূল্য। চূড়ান্ত মূল্য আমাদের টিম নিশ্চিত করবে।',
     toConfirm: 'নিশ্চিত করা হবে', howToPay: 'পেমেন্টের মাধ্যম', ref: 'পেমেন্টের রেফারেন্সে ইনভয়েস নম্বর লিখুন।',
@@ -276,18 +276,19 @@ export function Invoice({ data, template, copy, lang }: { data: InvoiceData; tem
       ) : null}
 
       <div style={{ marginTop: 'auto', paddingTop: '5mm' }}>
-        {data.terms ? <div style={{ fontSize: '0.82em', color: '#4a5752', marginBottom: '7mm' }}><b style={{ color: accent }}>{t.terms}: </b>{data.terms}</div> : null}
-        {template !== 'compact' ? (
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20mm', marginBottom: '5mm' }}>
-            {[t.sigCustomer, data.signature].map((s) => <div key={s} style={{ flex: 1, borderTop: '0.3mm solid #6b7a73', paddingTop: '1.5mm', textAlign: 'center', color: '#60657a', fontSize: '0.85em' }}>{s}</div>)}
-          </div>
-        ) : null}
+        {data.terms ? <div style={{ fontSize: '0.82em', color: '#4a5752', marginBottom: '4mm' }}><b style={{ color: accent }}>{t.terms}: </b>{data.terms}</div> : null}
         <p style={{ textAlign: 'center', fontSize: '0.82em', color: '#60657a', borderTop: template === 'compact' ? '0.3mm solid #e3e8e5' : undefined, paddingTop: '2mm' }}>
           {data.footer} {biz.website ? `· ${biz.website}` : ''}
         </p>
+        <DevLine />
       </div>
     </article>
   );
+}
+
+/** Tiny developer credit under the closing line of every invoice. */
+function DevLine() {
+  return <p data-testid="invoice-dev" style={{ textAlign: 'center', fontSize: '0.6em', lineHeight: 1.4, color: '#8b90a3', marginTop: '1mm' }}>Developed by {DEV.name}</p>;
 }
 
 /** Item rows, grouped (Rooms, Services, Food…) when a booking has more than one kind of line. */
@@ -460,11 +461,9 @@ function SignatureInvoice({ data, copy, lang }: { data: InvoiceData; copy: Copy;
         ) : null}
 
         <div style={{ marginTop: 'auto', paddingTop: '6mm' }}>
-          {data.terms ? <p style={{ fontSize: '0.8em', color: '#4a5752', marginBottom: '8mm' }}><b style={{ color: green }}>{t.terms}: </b>{data.terms}</p> : null}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16mm', marginBottom: '5mm' }}>
-            {[t.sigCustomer, data.signature].map((x) => <div key={x} style={{ flex: 1, borderTop: '0.3mm solid #6b7a73', paddingTop: '1.5mm', textAlign: 'center', color: muted, fontSize: '0.82em' }}>{x}</div>)}
-          </div>
+          {data.terms ? <p style={{ fontSize: '0.8em', color: '#4a5752', marginBottom: '5mm' }}><b style={{ color: green }}>{t.terms}: </b>{data.terms}</p> : null}
           <p style={{ textAlign: 'center', fontSize: '0.8em', color: muted }}>{data.footer && data.footer.toLowerCase().includes(t.thanks.toLowerCase().slice(0, 12)) ? <b style={{ color: green }}>{data.footer}</b> : <><b style={{ color: green }}>{t.thanks}</b>{data.footer ? ` · ${data.footer}` : ''}</>}</p>
+          <DevLine />
         </div>
       </div>
     </article>

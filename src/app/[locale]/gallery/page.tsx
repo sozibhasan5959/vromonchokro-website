@@ -7,7 +7,7 @@ import { LightboxScope } from '@/components/site/Lightbox';
 import { ReelTile } from '@/components/site/VideoPlayer';
 import { getPageSeo, listGallery } from '@/lib/repos/content';
 import { ctx } from '@/lib/page';
-import { isLocale, lp, pick } from '@/lib/i18n';
+import { isLocale, lp, pick, pageIntro } from '@/lib/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { parseVideo } from '@/lib/video';
 import { cn } from '@/lib/cn';
@@ -35,7 +35,7 @@ export default async function GalleryPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHero locale={locale} title={title} intro={pick(seo, 'description', locale) || t.galleryIntro} image={seo?.og_image} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} intro={pageIntro(seo, locale, t.galleryIntro)} image={seo?.og_image} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x py-12 md:py-16">
         {albums.length > 1 ? (
           <nav aria-label="Albums" className="mb-10 flex flex-wrap justify-center gap-2">

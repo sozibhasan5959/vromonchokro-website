@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { CalendarDays, Clock, MapPin, ArrowRight, BedDouble, Users } from 'lucide-react';
 import { Img } from './Img';
 import { cn } from '@/lib/cn';
-import { digits, formatDate, formatMoney, lp, pick, type Locale } from '@/lib/i18n';
+import { VisaFee } from './VisaFee';
+import { digits, formatDate, formatMoney, lp, parseJson, pick, type Locale } from '@/lib/i18n';
 import type { Dict } from '@/lib/dictionary';
 import type { Row } from '@/lib/repos/content';
 
@@ -20,10 +21,11 @@ export function Price({ amount, currency, locale, t, note, className }: { amount
 
 const catLabel = (c: string, t: Dict) => (c === 'international' ? t.international : c === 'offbeat' ? t.offbeat : t.domestic);
 
-/** Standard package card (grids, rails, listings). */
+/** Standard package card (grids, rails, listings). An upcoming group trip (event row) gets its departure date on the photo. */
 export function TourCard({ tour, locale, t, priority }: { tour: Row; locale: Locale; t: Dict; priority?: boolean }) {
   const title = pick(tour, 'title', locale);
-  const href = lp(locale, `/tours/${tour.slug}`);
+  const leaves = tour.start_at ? formatDate(String(tour.start_at).slice(0, 10), locale) : '';
+  const href = lp(locale, `/${leaves ? 'events' : 'tours'}/${tour.slug}`);
   const price = formatMoney(tour.price_from, tour.currency, locale);
   const place = pick(tour, 'dest', locale) || pick(tour, 'location', locale);
   const duration = pick(tour, 'duration', locale);
@@ -32,7 +34,7 @@ export function TourCard({ tour, locale, t, priority }: { tour: Row; locale: Loc
       <div className="relative">
         <Img src={tour.cover_image} alt={title} sizes="(min-width:1024px) 30vw, (min-width:640px) 45vw, 90vw" priority={priority} className="aspect-[4/3]" imgClassName="transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.05]" />
         <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
-          {Number(tour.is_featured) ? <span className="rounded-full bg-ember-600 px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wide text-white shadow">★ {t.cardTopChoice}</span> : <span />}
+          {leaves ? <span className="flex items-center gap-1 rounded-full bg-ember-600 px-2.5 py-1 text-xs font-bold text-white shadow"><CalendarDays aria-hidden className="size-3.5" />{leaves}</span> : Number(tour.is_featured) ? <span className="rounded-full bg-ember-600 px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wide text-white shadow">★ {t.cardTopChoice}</span> : <span />}
           <span className="rounded-full bg-white/95 px-2.5 py-1 text-[0.7rem] font-semibold text-forest-800">{catLabel(tour.category, t)}</span>
         </div>
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
@@ -149,24 +151,46 @@ export function DestinationTile({ d, locale, t, className, sizes = '(min-width:1
   );
 }
 
-export function VisaRow({ v, locale, t }: { v: Row; locale: Locale; t: Dict }) {
+/** The fee is never in the list itself: "See visa fee" opens it (on the visa page) or goes to that visa's page. */
+export function VisaRow({ v, locale, t, reveal }: { v: Row; locale: Locale; t: Dict; reveal?: boolean }) {
+  const href = lp(locale, `/visa/${v.slug}`);
+  const btn = 'relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-forest-200 bg-white px-3.5 py-2 text-sm font-semibold text-forest-900 transition-colors hover:border-forest-800 hover:bg-forest-800 hover:text-white';
   return (
-    <li className="group relative">
-      <div className="flex items-center gap-4 border-b border-sand-200 py-4 transition-colors group-hover:border-forest-600">
+    <li className="group relative border-b border-sand-200 py-4 transition-colors hover:border-forest-600" data-testid="visa-row">
+      <div className="flex items-center gap-4">
         <Img src={v.cover_image} alt="" sizes="56px" className="size-14 shrink-0 rounded-full" />
         <div className="min-w-0 flex-1">
-          <h3 className="font-bold text-forest-950">
-            <Link href={lp(locale, `/visa/${v.slug}`)} className="after:absolute after:inset-0">{pick(v, 'title', locale)}</Link>
+          <h3 className="font-bold leading-snug text-forest-950">
+            <Link href={href} className="after:absolute after:inset-0">{pick(v, 'title', locale)}</Link>
           </h3>
-          <p className="flex items-center gap-1.5 text-sm text-ink-500"><Clock aria-hidden className="size-3.5" />{pick(v, 'processing_time', locale)}</p>
+          <p className="flex items-center gap-1.5 text-sm text-ink-500"><Clock aria-hidden className="size-3.5 shrink-0" />{pick(v, 'processing_time', locale)}</p>
         </div>
-        <p className="text-right">
-          <span className="block text-xs text-ink-500">{t.visaFee}</span>
-          <span className="font-display text-lg font-bold text-forest-900">{formatMoney(v.fee, v.currency, locale)}</span>
-        </p>
-        <ArrowRight aria-hidden className="size-5 shrink-0 text-ink-300 transition-transform group-hover:translate-x-1 group-hover:text-forest-700" />
+        {reveal ? null : <Link href={`${href}#fee`} className={btn} aria-label={`${t.seeVisaFee}: ${pick(v, 'title', locale)}`}>{t.seeVisaFee}<ArrowRight aria-hidden className="size-4" /></Link>}
+        {reveal ? <VisaFee id={`fee-${v.id}`} name={pick(v, 'title', locale)} show={t.seeVisaFee} hide={t.hideVisaFee} btn={btn}>
+          <VisaFeeCard v={v} locale={locale} t={t} />
+          <Link href={href} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-forest-800 hover:underline">{t.visaPapersLink}<ArrowRight aria-hidden className="size-4" /></Link>
+        </VisaFee> : null}
       </div>
     </li>
+  );
+}
+
+/** Fee with its lines (embassy fee, service charge ...) as set in the ERP. */
+export function VisaFeeCard({ v, locale, t }: { v: Row; locale: Locale; t: Dict }) {
+  const lines = parseJson<Row[]>(v.fee_items, []).filter((x) => x && (x.label_bn || x.label_en));
+  const fee = formatMoney(v.fee, v.currency, locale);
+  const note = pick(v, 'fee_note', locale);
+  const amount = (a: unknown) => (/^[\d,.\s]+$/.test(String(a ?? '')) && String(a).trim() ? formatMoney(Number(String(a).replace(/[,\s]/g, '')), v.currency, locale) : String(a ?? ''));
+  return (
+    <div data-testid="visa-fee">
+      <p className="flex items-baseline justify-between gap-4"><span className="text-sm text-ink-500">{t.visaFee}</span><span className="font-display text-xl font-bold text-ember-600">{fee || t.cardCallPrice}</span></p>
+      {lines.length ? (
+        <dl className="mt-2 space-y-1 border-t border-sand-200 pt-2 text-sm">
+          {lines.map((x, i) => <div key={i} className="flex justify-between gap-4"><dt className="text-ink-700">{pick(x, 'label', locale)}</dt><dd className="font-semibold text-ink-900">{amount(x.amount)}</dd></div>)}
+        </dl>
+      ) : null}
+      {note ? <p className="mt-2 text-sm text-ink-500">{note}</p> : null}
+    </div>
   );
 }
 

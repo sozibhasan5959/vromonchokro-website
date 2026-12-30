@@ -7,6 +7,7 @@ import { DestinationTile, EventCard, PropertyCard, TourCard, VisaRow } from '@/c
 import { listDestinations, listEvents, listProperties, listTours, listVisas } from '@/lib/repos/content';
 import { ctx, firstParam } from '@/lib/page';
 import { digits, isLocale, lp } from '@/lib/i18n';
+import { partText } from '@/lib/site-parts';
 import { buildMetadata } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -18,10 +19,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 const norm = (s: string) => s.toLowerCase().normalize('NFC');
 
 export default async function SearchPage({ params, searchParams }: Props) {
-  const { locale, t } = await ctx(params);
+  const { locale, t, settings } = await ctx(params);
   const sp = await searchParams;
   const q = (firstParam(sp.q) || '').trim().slice(0, 80);
   const date = firstParam(sp.date) || '';
+  const end = /^\d{4}-\d{2}-\d{2}$/.test(firstParam(sp.end) || '') ? firstParam(sp.end)! : '';
   const type = firstParam(sp.type) || '';
   const adults = (firstParam(sp.adults) || '').replace(/\D/g, '').slice(0, 3);
   const children = (firstParam(sp.children) || '').replace(/\D/g, '').slice(0, 3);
@@ -40,13 +42,13 @@ export default async function SearchPage({ params, searchParams }: Props) {
     visas: only('visa') ? visas.filter((x) => match(x.title_bn, x.title_en, x.country_bn, x.country_en)) : [],
   };
   const total = r.dests.length + r.tours.length + r.events.length + r.props.length + r.visas.length;
-  const planHref = `${lp(locale, '/plan-trip')}?${new URLSearchParams({ ...(q && { q }), ...(date && { date }), ...(pax && { pax }), ...(children && { children }) }).toString()}`;
-  const allHref = type ? `${lp(locale, '/search')}?${new URLSearchParams({ ...(q && { q }), ...(date && { date }), ...(adults && { adults }), ...(children && { children }), ...(pax && { pax }) }).toString()}` : null;
+  const planHref = `${lp(locale, '/plan-trip')}?${new URLSearchParams({ ...(q && { q }), ...(date && { date }), ...(end && { end }), ...(pax && { pax }), ...(children && { children }) }).toString()}`;
+  const allHref = type ? `${lp(locale, '/search')}?${new URLSearchParams({ ...(q && { q }), ...(date && { date }), ...(end && { end }), ...(adults && { adults }), ...(children && { children }), ...(pax && { pax }) }).toString()}` : null;
 
   return (
     <>
       <PageHero locale={locale} title={q ? `“${q}”` : t.searchResults} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: t.searchResults }]}>
-        <div className="mt-8"><SearchDock locale={locale} floating={false} options={searchOptions(dests, visas, props, locale)} initial={{ type, q, date, adults: adults || pax, children }} /></div>
+        <div className="mt-8"><SearchDock locale={locale} text={partText('search', locale, settings.ui_text?.[locale])} floating={false} options={searchOptions(dests, visas, props, locale)} initial={{ type, q, date, end, adults: adults || pax, children }} /></div>
       </PageHero>
       <div className="container-x space-y-14 py-12">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

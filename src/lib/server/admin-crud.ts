@@ -2,6 +2,7 @@ import 'server-only';
 import { revalidateTag } from 'next/cache';
 import { execute, query, queryOne } from '../db';
 import { columnsOf, scopeOf, type Field, type Resource } from '../admin/resources';
+import { groupOf, isOff } from '../doc-library';
 import { cleanHtml, cleanText } from './sanitize';
 import { HttpError } from './api';
 
@@ -65,7 +66,7 @@ function coerce(f: Field, col: string, raw: unknown, errors: Record<string, stri
   const empty = raw === undefined || raw === null || raw === '';
   const fail = (msg: string) => { errors[col] = msg; return undefined; };
   const requiredHere = f.required && (!f.i18n || col.endsWith('_bn'));
-  if (empty && f.type !== 'checkbox' && f.type !== 'gallery' && f.type !== 'repeater') return requiredHere ? fail('Required') : null;
+  if (empty && f.type !== 'checkbox' && f.type !== 'gallery' && f.type !== 'repeater' && f.type !== 'docs') return requiredHere ? fail('Required') : null;
 
   switch (f.type) {
     case 'text': case 'textarea': case 'lines': {
@@ -118,6 +119,13 @@ function coerce(f: Field, col: string, raw: unknown, errors: Record<string, stri
       const arr = Array.isArray(raw) ? raw : [];
       const clean = arr.map((x) => String(x).trim()).filter(isImageRef).slice(0, 80);
       return clean.length ? JSON.stringify(clean) : null;
+    }
+    case 'docs': {
+      const rows = (Array.isArray(raw) ? raw : []).filter((x) => x && typeof x === 'object').slice(0, 60).map((x: Row) => ({
+        label_bn: cleanText(x.label_bn, 190), label_en: cleanText(x.label_en, 190), note_bn: cleanText(x.note_bn, 300), note_en: cleanText(x.note_en, 300),
+        required: isOff(x.required) ? 'no' : 'yes', for: groupOf(x.for), show: isOff(x.show) ? 'no' : 'yes',
+      })).filter((x) => x.label_bn || x.label_en);
+      return rows.length ? JSON.stringify(rows) : null;
     }
     case 'repeater': {
       const arr = Array.isArray(raw) ? raw : [];

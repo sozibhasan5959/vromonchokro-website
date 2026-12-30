@@ -46,6 +46,7 @@ async function guest(browser: Browser, path = '/') {
   await ctx.addInitScript(() => { try { sessionStorage.setItem('vc-intro-off', '1'); sessionStorage.setItem('vc-popup-off', '1'); } catch { /* */ } });
   const page = await ctx.newPage();
   await page.goto(path);
+  await page.getByTestId('support-open').click();
   await page.getByTestId('ai-open').click();
   return { ctx, page, panel: page.getByTestId('ai-panel') };
 }

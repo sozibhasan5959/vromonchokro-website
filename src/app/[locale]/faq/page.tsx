@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { PageHero, FaqList, JsonLd } from '@/components/site/misc';
 import { getPageSeo, listFaqs } from '@/lib/repos/content';
 import { ctx } from '@/lib/page';
-import { isLocale, pick } from '@/lib/i18n';
+import { isLocale, pick, pageIntro } from '@/lib/i18n';
 import { buildMetadata } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: string }> };
@@ -17,7 +17,7 @@ export default async function FaqPage({ params }: Props) {
   const title = pick(seo, 'title', locale) || t.faq;
   return (
     <>
-      <PageHero locale={locale} title={title} image={seo?.og_image} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} image={seo?.og_image} intro={pageIntro(seo, locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x max-w-4xl py-12 md:py-16"><FaqList items={items} /></div>
       <JsonLd data={{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map((i) => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: i.a } })) }} />
     </>

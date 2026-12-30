@@ -1,6 +1,7 @@
 import { queryOne } from '@/lib/db';
 import { can, requireUser } from '@/lib/server/auth';
 import { DICTIONARIES } from '@/lib/dictionary';
+import { PART_LINES } from '@/lib/site-parts';
 import { SiteTextForm } from '@/components/admin/SiteTextForm';
 import { PageTitle } from '@/components/admin/ui';
 
@@ -11,8 +12,8 @@ export default async function SiteTextPage() {
   const row = await queryOne<{ setting_value: string }>("SELECT setting_value FROM settings WHERE setting_key = 'ui_text'");
   let o: { bn?: Record<string, string>; en?: Record<string, string> } = {};
   try { o = JSON.parse(row?.setting_value || '{}'); } catch { /* defaults */ }
-  const bn = DICTIONARIES.bn as Record<string, string>;
-  const en = DICTIONARIES.en as Record<string, string>;
+  const bn: Record<string, string> = { ...(DICTIONARIES.bn as Record<string, string>), ...PART_LINES.bn };
+  const en: Record<string, string> = { ...(DICTIONARIES.en as Record<string, string>), ...PART_LINES.en };
   const rows = Object.keys(bn).map((key) => ({ key, bn: bn[key], en: en[key] }));
   return (
     <>

@@ -41,7 +41,13 @@ export function POST(req: Request) {
     const videos = files.filter((x) => !images.includes(x));
     if (images.length > maxPhotos) fields.files = 'tooManyPhotos';
     if (videos.length > 1 || (videos.length && !videoMb)) fields.files = 'oneVideo';
-    if (!files.length && !social) fields.files = 'memoryNeedMedia';
+    // "Write a review" sends words and stars only; a shared memory needs a photo, a video or a link.
+    const review = f('kind') === 'review';
+    if (review) {
+      if (files.length || social) fields.files = 'fileType';
+      if (cleanText(f('story'), 2000).length < 10) fields.story = 'reviewNeedStory';
+      if (!ratingOf(f('rating'))) fields.rating = 'reviewNeedRating';
+    } else if (!files.length && !social) fields.files = 'memoryNeedMedia';
     if (Object.keys(fields).length) return json({ error: 'formError', fields }, 422);
 
     const saved: string[] = [];

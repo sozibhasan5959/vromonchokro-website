@@ -4,6 +4,7 @@
 
 - Homepage section "Custom tour" (`home_sections` key `dream_tour`: text, photo, on/off and position in ERP > Homepage).
 - `/bn/plan-trip` and `/en/plan-trip`: four steps (where, when and who, travel and stay, budget and contact). `?q=Sajek` opens it with the place chosen. `?service=air` still shows the ordinary enquiry form for air ticket fares.
+- `?region=international` or `domestic` sets the form for abroad or Bangladesh. Details: `docs/WEBSITE_CMS.md`.
 - Saved by `POST /api/public/dream-tour` in `tour_requests`, never in `enquiries`. Reference `DT-yymmdd-XXXX`.
 - One Telegram message, one ERP popup and one phone notification go out for each request, to everyone who has the section "Dream tours & plans".
 

@@ -191,7 +191,7 @@ test.describe.serial('offers, promo codes, memories, featured video', () => {
     await expect(page.getByTestId('money-panel')).toContainText('Expenses');
     // Website parts are folded in the menu until someone opens or searches them.
     await page.locator('nav').getByRole('button', { name: 'Offers & memories' }).click();
-    await expect(page.locator('nav').getByRole('link', { name: 'Guest memories' })).toBeVisible();
+    await expect(page.locator('nav').getByRole('link', { name: 'Memories & reviews' })).toBeVisible();
     await ctx.close();
   });
 });
@@ -203,7 +203,7 @@ test('header menu follows the BookingPaper order with a DEALS badge, gallery and
   expect(labels).toEqual(['Home', 'Destinations', 'Packages', 'Ships', 'Resorts', 'Visa', 'Offers DEALS', 'Gallery', 'About', 'Contact']);
   await expect(nav.getByRole('link', { name: 'Destinations' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('header').getByRole('link', { name: 'Book a Trip' })).toHaveAttribute('href', '/book');
-  await expect(page.getByRole('link', { name: 'Admin Portal' })).toHaveAttribute('href', '/erp/login');
+  await expect(page.getByRole('link', { name: 'Admin Portal' })).toHaveCount(0);
 
   await nav.getByRole('link', { name: 'Gallery' }).click();
   await page.waitForURL(/\/gallery$/);

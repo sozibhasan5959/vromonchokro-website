@@ -29,9 +29,13 @@ test('package page uses the minimal view, opens photos, and lists inclusions onc
   await expect(page.locator('dialog[data-lightbox][open]')).toBeVisible();
 });
 
-test('footer carries a small ERP Login link; robots.txt does not advertise it', async ({ page, request }) => {
+test('the team signs in at /admin; the website and robots.txt do not advertise it', async ({ page, request }) => {
   await page.goto('/');
-  await expect(page.locator('footer a[href="/erp/login"]')).toHaveText('ERP Login');
+  await expect(page.locator('a[href*="/erp"], a[href*="/admin"]')).toHaveCount(0);
   expect(await (await request.get('/robots.txt')).text()).not.toContain('erp');
-  expect((await request.get('/admin')).status()).toBe(404);
+  const res = await request.get('/admin', { maxRedirects: 0 });
+  expect(res.status()).toBe(307);
+  expect(res.headers().location).toMatch(/\/erp$/);
+  await page.goto('/admin');
+  await expect(page).toHaveURL(/\/erp\/login/);
 });

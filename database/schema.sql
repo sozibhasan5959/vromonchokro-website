@@ -530,6 +530,7 @@ CREATE TABLE IF NOT EXISTS page_seo (
   description_bn VARCHAR(500) NULL,
   description_en VARCHAR(500) NULL,
   og_image VARCHAR(500) NULL,
+  show_intro TINYINT(1) NOT NULL DEFAULT 1,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_page_seo_key (page_key)
@@ -1478,12 +1479,14 @@ CREATE TABLE IF NOT EXISTS tour_requests (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   reference VARCHAR(20) NOT NULL,
   source VARCHAR(20) NOT NULL DEFAULT 'website' COMMENT 'website, whatsapp, phone, facebook, office',
+  region VARCHAR(15) NULL COMMENT 'domestic, international',
   status VARCHAR(20) NOT NULL DEFAULT 'new' COMMENT 'new, planning, offered, won, closed',
   locale CHAR(2) NOT NULL DEFAULT 'bn',
   name VARCHAR(120) NOT NULL,
   phone VARCHAR(30) NOT NULL,
   email VARCHAR(190) NULL,
   group_type VARCHAR(20) NULL COMMENT 'couple, family, friends, office, solo',
+  couples SMALLINT UNSIGNED NULL,
   adults SMALLINT UNSIGNED NOT NULL DEFAULT 2,
   children SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   boarding VARCHAR(160) NULL COMMENT 'Where they start from',
@@ -1491,6 +1494,7 @@ CREATE TABLE IF NOT EXISTS tour_requests (
   start_date DATE NULL,
   flexible TINYINT(1) NOT NULL DEFAULT 0,
   transport VARCHAR(255) NULL COMMENT 'JSON list',
+  air_ticket VARCHAR(10) NULL COMMENT 'with, without (trips abroad)',
   stay_class VARCHAR(20) NULL COMMENT 'budget, standard, premium, luxury',
   rooms SMALLINT UNSIGNED NULL,
   stay_wish VARCHAR(255) NULL COMMENT 'A resort or kind of room they want',
@@ -1509,7 +1513,8 @@ CREATE TABLE IF NOT EXISTS tour_requests (
   PRIMARY KEY (id),
   UNIQUE KEY uq_tour_requests_ref (reference),
   KEY idx_tour_requests_status (status, id),
-  KEY idx_tour_requests_assigned (assigned_to)
+  KEY idx_tour_requests_assigned (assigned_to),
+  KEY idx_tour_requests_phone (phone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS tour_request_notes (
@@ -1637,4 +1642,9 @@ PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 -- Leads a staff member wrote down themselves (WhatsApp, phone, Facebook).
 SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enquiries' AND COLUMN_NAME = 'created_by');
 SET @s := IF(@c = 0, 'ALTER TABLE enquiries ADD COLUMN created_by INT UNSIGNED NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- Visa: what the fee is made of, line by line.
+SET @c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'visas' AND COLUMN_NAME = 'fee_items');
+SET @s := IF(@c = 0, 'ALTER TABLE visas ADD COLUMN fee_items TEXT NULL', 'SELECT 1');
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;

@@ -110,7 +110,7 @@ export function CustomizeForm({ initial }: { initial: Customize }) {
             </div>
             <div className="space-y-2 border-t border-ink-100 pt-4">
               <div className="flex items-center justify-between">
-                <b className="flex items-center gap-1.5 text-sm text-ink-900"><UserRound className="size-4" />&ldquo;My booking&rdquo; link</b>
+                <b className="flex items-center gap-1.5 text-sm text-ink-900"><UserRound className="size-4" />Person icon (find my booking)</b>
                 <button type="button" onClick={() => set('show_track', !c.show_track)} aria-pressed={c.show_track} aria-label={`${c.show_track ? 'Hide' : 'Show'} My booking link`}
                   className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1', c.show_track ? 'bg-forest-50 text-forest-800 ring-forest-200' : 'bg-sand-100 text-ink-500 ring-ink-100')}>
                   {c.show_track ? <Eye className="size-4" /> : <EyeOff className="size-4" />}{c.show_track ? 'Shown' : 'Hidden'}
@@ -119,8 +119,16 @@ export function CustomizeForm({ initial }: { initial: Customize }) {
               <input className={inputCls} value={c.track_label_bn} onChange={(e) => set('track_label_bn', e.target.value)} placeholder="আমার বুকিং" aria-label="My booking label (Bangla)" maxLength={40} />
               <input className={inputCls} value={c.track_label_en} onChange={(e) => set('track_label_en', e.target.value)} placeholder="My booking" aria-label="My booking label (English)" maxLength={40} />
             </div>
-            <p className="text-xs text-ink-500">Menu items themselves are edited in Menus. Other buttons and labels: Website text.</p>
+            <p className="text-xs text-ink-500">The two names are what the icon says when someone points at it. Menu items are edited in Menus.</p>
           </div>
+        </Card>
+        <Card title="Support button">
+          <p className="mb-3 text-sm text-ink-500">What opens when a guest presses Support at the bottom of the website.</p>
+          <ul className="space-y-1">
+            {([['support_ai', 'AI assistant'], ['support_call', 'Phone call'], ['support_messenger', 'Messenger'], ['support_whatsapp', 'WhatsApp']] as const).map(([k, l]) => (
+              <li key={k}><button type="button" aria-pressed={c[k]} aria-label={`${c[k] ? 'Hide' : 'Show'} ${l}`} onClick={() => set(k, !c[k])} className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm font-semibold text-ink-900 hover:bg-sand-100">{l}<span className={cn('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1', c[k] ? 'bg-forest-50 text-forest-800 ring-forest-200' : 'bg-sand-100 text-ink-500 ring-ink-100')}>{c[k] ? <Eye className="size-4" /> : <EyeOff className="size-4" />}{c[k] ? 'Shown' : 'Hidden'}</span></button></li>
+            ))}
+          </ul>
         </Card>
         <button type="button" className={cn(btn.primary, 'w-full py-3 text-base')} onClick={save} disabled={saving || lowMain || lowAccent}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Save</button>
       </div>

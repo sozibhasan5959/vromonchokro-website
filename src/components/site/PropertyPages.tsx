@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { PageHero, JsonLd, breadcrumbLd } from './misc';
 import { PropertyCard } from './cards';
 import { getPageSeo, getProperty, listProperties } from '@/lib/repos/content';
-import { formatMoney, lines, lp, parseJson, pick, type Locale } from '@/lib/i18n';
+import { formatMoney, lines, lp, parseJson, pick, type Locale, pageIntro } from '@/lib/i18n';
 import type { Dict } from '@/lib/dictionary';
 import { siteUrl, absUrl, excerpt } from '@/lib/seo';
 import type { Row } from '@/lib/repos/content';
@@ -18,7 +18,7 @@ export async function PropertyListing({ type, locale, t }: { type: Type; locale:
   const title = pick(seo, 'title', locale) || (type === 'houseboat' ? t.houseboats : t.resorts);
   return (
     <>
-      <PageHero locale={locale} title={title} intro={pick(seo, 'description', locale)} image={seo?.og_image} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} intro={pageIntro(seo, locale)} image={seo?.og_image} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x py-12 md:py-16">
         <div className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">{items.map((p) => <PropertyCard key={p.id} p={p} locale={locale} t={t} />)}</div>
       </div>

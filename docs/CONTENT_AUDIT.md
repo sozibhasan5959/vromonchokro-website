@@ -30,7 +30,7 @@ Audit of the live site, done through the WordPress REST API and the rendered pag
 - Address: Suite #203, Level #02, 64/68, Eastern Commercial Complex, in front of Kamalapur Railway Station, Kamalapur, Motijheel, Dhaka-1000
 - Phones: 01888001280, 01894442421 · WhatsApp +8801888001280
 - Email: info@vromonchokro.com, sales@vromonchokro.com
-- Hours: 10:00 AM – 12:00 AM · Established 2017 · 3,500+ guests
+- Hours: 10:00 AM – 6:00 PM (updated by the client) · Established 2017 · 3,500+ guests
 - Facebook and Instagram links found; YouTube link was empty.
 
 ## Deliberately not migrated

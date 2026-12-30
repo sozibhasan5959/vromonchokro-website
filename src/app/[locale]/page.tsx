@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Anchor, ShieldCheck, Compass as CompassIcon, MapPinned, CalendarCheck, BedDouble, CalendarClock, Compass, FileCheck2, Phone, Plane, Quote, Ship, UsersRound } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Anchor, ShieldCheck, Compass as CompassIcon, MapPinned, CalendarCheck, CalendarClock, FileCheck2, Phone } from 'lucide-react';
 import { RegionTabs } from '@/components/site/RegionTabs';
 import { HeroSlider } from '@/components/site/HeroSlider';
 import { heroConfig, heroPoster, heroVideo } from '@/lib/hero';
@@ -15,6 +15,12 @@ import { Img } from '@/components/site/Img';
 import { CImage } from '@/components/site/CImage';
 import { OfferCampaign, OfferCard } from '@/components/site/Offers';
 import { MemoryCard } from '@/components/site/Memories';
+import { MovingRail } from '@/components/site/MovingRail';
+import { allReviews, isTextReview, ReviewCard } from '@/components/site/Reviews';
+import { ReviewButton } from '@/components/site/ReviewForm';
+import { reviewLabels } from '@/lib/review-labels';
+import { openingHours } from '@/lib/hours';
+import { partText } from '@/lib/site-parts';
 import { ReelTile, VideoPlayer } from '@/components/site/VideoPlayer';
 import { ShareBar } from '@/components/site/ShareBar';
 import { parseVideo } from '@/lib/video';
@@ -49,65 +55,31 @@ function MoreLink({ href, label, tone = 'light' }: { href?: string | null; label
   );
 }
 
+/** One place abroad, one in Bangladesh, and so on until both lists are used up. */
+const mix = (a: Row[], b: Row[]) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter(Boolean);
+const railLabels = (t: Dict) => ({ prev: t.railPrev, next: t.railNext, pause: t.railPause, play: t.railPlay });
+
 async function Destinations({ s, locale, t }: P) {
   const all = await listDestinations({});
   if (!all.length) return null;
-  const rail = (items: Row[]) => (
-    <div className="scroll-rail container-x auto-cols-[72%] gap-4 sm:auto-cols-[40%] lg:auto-cols-[calc((100%-3rem)/4)]">
-      {items.map((d, n) => (
-        <DestinationTile key={d.id} d={d} locale={locale} t={t} className={n % 3 === 1 ? 'aspect-[3/4] lg:mt-10' : 'aspect-[3/4]'} />
-      ))}
-    </div>
-  );
   const home = all.filter((d) => d.region !== 'international');
   const abroad = all.filter((d) => d.region === 'international');
+  const rail = (items: Row[], label: string) => (
+    <MovingRail label={label} labels={railLabels(t)} itemClass="w-[15.5rem] shrink-0 sm:w-[17.5rem] xl:w-[19rem]"
+      items={items.map((d) => <DestinationTile key={d.id} d={d} locale={locale} t={t} sizes="19rem" className="aspect-[3/4]" />)} />
+  );
   const tabs = [
-    { key: 'all', label: t.homeDestAll, items: all },
+    { key: 'all', label: t.homeDestAll, items: mix(abroad, home) },
     { key: 'bd', label: t.homeDestBd, items: home },
     { key: 'intl', label: t.homeDestAbroad, items: abroad },
   ].filter((x) => x.items.length);
   return (
-    <section className="border-y border-sand-200 bg-white py-20 md:py-24">
+    <section className="border-y border-sand-200 bg-white py-16 md:py-20">
       <div className="container-x">
         <SectionHead {...head(s, locale)} center kicker={t.homeDestKicker} />
       </div>
-      <RegionTabs label={t.homeDestRegion} tabs={tabs.map((x) => ({ key: x.key, label: x.label, count: digits(x.items.length, locale), content: rail(x.items) }))} />
+      <RegionTabs label={t.homeDestRegion} tabs={tabs.map((x) => ({ key: x.key, label: x.label, count: digits(x.items.length, locale), content: rail(x.items, x.label) }))} />
       <MoreLink href={head(s, locale).href} label={head(s, locale).linkLabel} />
-    </section>
-  );
-}
-
-const SERVICE_ICONS = { tour: Compass, event: UsersRound, houseboat: Ship, resort: BedDouble, visa: FileCheck2, air: Plane };
-
-async function ServiceStrip({ locale, t }: { locale: Locale; t: Dict }) {
-  const [tours, events, upcoming, props, visas] = await Promise.all([listTours({}), listEvents({}), listEvents({ when: 'upcoming' }), listProperties(), listVisas()]);
-  const n = (line: string, x: number) => line.replace('{n}', digits(x, locale));
-  const items: { key: keyof typeof SERVICE_ICONS; title: string; line: string; href: string }[] = [
-    { key: 'tour', title: t.svcTour, line: n(t.svcTourLine, tours.length), href: '/tours' },
-    { key: 'event', title: t.svcEvent, line: upcoming.length ? n(t.svcEventUpcoming, upcoming.length) : n(t.svcEventPast, events.length), href: '/events' },
-    { key: 'houseboat', title: t.svcHouseboat, line: n(t.svcHouseboatLine, props.filter((p) => p.type === 'houseboat').length), href: '/houseboats' },
-    { key: 'resort', title: t.svcResort, line: n(t.svcResortLine, props.filter((p) => p.type === 'resort').length), href: '/resorts' },
-    { key: 'visa', title: t.svcVisa, line: n(t.svcVisaLine, visas.length), href: '/visa' },
-    { key: 'air', title: t.svcAir, line: t.svcAirLine, href: '/plan-trip?service=air' },
-  ];
-  return (
-    <section aria-label={t.homeServicesLabel} className="pt-4 md:pt-8">
-      <ul className="container-x grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {items.map(({ key, title, line, href }) => {
-          const Icon = SERVICE_ICONS[key];
-          return (
-            <li key={key}>
-              <Link href={lp(locale, href)} className="group flex h-full flex-col items-start gap-3 rounded-[var(--radius-card)] border border-sand-200 bg-white p-3.5 transition-all hover:-translate-y-0.5 hover:border-forest-600 hover:shadow-[var(--shadow-lift)] sm:flex-row sm:items-center lg:flex-col lg:items-start lg:p-5">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-forest-50 text-forest-800 transition-colors group-hover:bg-forest-800 group-hover:text-white"><Icon aria-hidden className="size-5" /></span>
-                <span className="min-w-0">
-                  <span className="block font-bold leading-snug text-forest-950">{title}</span>
-                  <span className="block text-sm text-ink-500">{line}</span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
     </section>
   );
 }
@@ -330,37 +302,31 @@ function WhyUs({ s, locale, t, settings }: P & { settings: Row }) {
   );
 }
 
+/** Tall photos (or reels, when there are any) across the whole page, always moving; a click opens the big photo. */
 async function Reels({ s, locale, t }: P) {
-  const [reels, photos] = await Promise.all([listGallery('reel', s.max_items), listGallery('photo', s.max_items)]);
-  const items = reels.length ? reels : photos.slice(5);
+  const n = Math.max(16, s.max_items || 0);
+  const [reels, photos] = await Promise.all([listGallery('reel', n), listGallery('photo', n + 5)]);
+  // The first five photos are already in "A day on the river".
+  const items = reels.length ? reels : photos.length > 9 ? photos.slice(5) : photos;
   if (!items.length) return null;
   return (
-    <section className="bg-forest-950 py-20 text-white md:py-28">
+    <section className="overflow-hidden bg-forest-950 py-16 text-white md:py-24" data-testid="home-gallery">
       <div className="container-x">
         <SectionHead {...head(s, locale)} tone="dark" center kicker={t.homeReelsKicker} />
       </div>
       <LightboxScope>
-      <ul className="scroll-rail container-x auto-cols-[58%] gap-3 sm:auto-cols-[30%] lg:auto-cols-[calc((100%-4.5rem)/6)]">
-        {items.map((g) => {
-          const v = parseVideo(g.video_url);
-          return (
-            <li key={g.id} className="relative">
-              {v ? (
-                <ReelTile video={v} poster={g.image} title={pick(g, 'title', locale)} closeLabel={t.close} openLabel={t.openOn} />
-              ) : g.video_url ? (
-                <a href={g.video_url} target="_blank" rel="noopener noreferrer" className="group block">
-                  <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-xl" />
-                  <span className="absolute inset-x-3 bottom-3 text-sm font-medium">{pick(g, 'title', locale)}</span>
-                </a>
-              ) : (
-                <button type="button" data-zoom={g.image} data-zoom-alt={pick(g, 'title', locale)} aria-label={pick(g, 'title', locale) || 'Photo'} className="group block w-full cursor-zoom-in overflow-hidden rounded-md">
-                  <Img src={g.image} alt={pick(g, 'title', locale)} sizes="(min-width:1024px) 16vw, 50vw" className="aspect-[9/16] rounded-md" imgClassName="transition-transform duration-700 group-hover:scale-105" />
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+        <MovingRail tone="dark" label={pick(s, 'heading', locale)} labels={railLabels(t)} gapClass="gap-3 pr-3 md:gap-4 md:pr-4" itemClass="relative w-[15rem] shrink-0 sm:w-[18rem] xl:w-[20.5rem]"
+          items={items.map((g) => {
+            const v = parseVideo(g.video_url);
+            const title = pick(g, 'title', locale);
+            if (v) return <ReelTile key={g.id} video={v} poster={g.image} title={title} closeLabel={t.close} openLabel={t.openOn} />;
+            const photo = <Img src={g.image} alt={title} sizes="(min-width:1280px) 330px, 290px" className="aspect-[9/16] rounded-2xl" imgClassName="transition-transform duration-700 group-hover:scale-105" />;
+            return g.video_url ? (
+              <a key={g.id} href={g.video_url} target="_blank" rel="noopener noreferrer" className="group block">{photo}<span className="absolute inset-x-3 bottom-3 text-sm font-medium">{title}</span></a>
+            ) : (
+              <button key={g.id} type="button" data-zoom={g.image} data-zoom-alt={title} aria-label={title || 'Photo'} className="group block w-full cursor-zoom-in">{photo}</button>
+            );
+          })} />
       </LightboxScope>
     </section>
   );
@@ -412,16 +378,15 @@ async function OffersBlock({ s, locale, t }: P) {
 }
 
 async function MemoriesBlock({ s, locale, t }: P) {
-  const items = await listMemories(Math.max(4, s.max_items || 8));
+  const items = (await listMemories(60)).filter((m) => !isTextReview(m)).slice(0, Math.max(8, s.max_items || 8));
   return (
-    <section className="bg-sand-100/60 py-16 md:py-24" data-testid="home-memories">
+    <section className="overflow-hidden bg-sand-100/60 py-16 md:py-24" data-testid="home-memories">
       <div className="container-x">
         <SectionHead {...head(s, locale)} kicker={t.homeMemoriesKicker} />
         {items.length ? (
           <LightboxScope>
-            <ul className="scroll-rail auto-cols-[78%] gap-4 sm:auto-cols-[42%] lg:auto-cols-[calc((100%-3rem)/4)]">
-              {items.map((m) => <li key={m.id}><MemoryCard m={m} locale={locale} t={t} compact /></li>)}
-            </ul>
+            <MovingRail label={pick(s, 'heading', locale)} labels={railLabels(t)} gapClass="gap-5 pr-5 py-1" itemClass="w-[17rem] shrink-0 sm:w-[20rem]"
+              items={items.map((m) => <MemoryCard key={m.id} m={m} locale={locale} t={t} compact />)} />
           </LightboxScope>
         ) : <p className="text-ink-500">{t.noMemories}</p>}
         <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -433,43 +398,19 @@ async function MemoriesBlock({ s, locale, t }: P) {
   );
 }
 
-/** "Read on Google / Facebook" link for reviews copied from a public profile (set in the ERP). */
-function ReviewSource({ r, t }: { r: { source?: unknown; source_url?: unknown }; t: P['t'] }) {
-  const url = typeof r.source_url === 'string' && /^https:\/\//.test(r.source_url) ? r.source_url : '';
-  if (!url) return null;
-  const name = r.source === 'google' ? 'Google' : r.source === 'facebook' ? 'Facebook' : (() => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'link'; } })();
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-forest-800 underline-offset-4 hover:underline">
-      {t.readReview.replace('{name}', name)}<span aria-hidden>↗</span>
-    </a>
-  );
-}
-
 async function Testimonials({ s, locale, t }: P) {
-  const items = await listTestimonials();
-  if (!items.length) return null;
-  const [lead, ...rest] = items.slice(0, s.max_items);
+  const [own, guests] = await Promise.all([listTestimonials(), listMemories(200)]);
+  const items = allReviews(own, guests, locale).slice(0, Math.max(3, s.max_items || 6));
   return (
-    <section className="py-20 md:py-28">
+    <section className="py-16 md:py-24" id="reviews" data-testid="home-reviews">
       <div className="container-x">
-        <SectionHead title={pick(s, 'heading', locale)} subtitle={pick(s, 'subheading', locale)} />
-        <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr]">
-          <figure className="relative">
-            <Quote aria-hidden className="size-12 text-ember-500" />
-            <blockquote className="mt-4 text-2xl font-medium leading-relaxed text-forest-950 md:text-[2rem]">{pick(lead, 'quote', locale)}</blockquote>
-            <figcaption className="mt-6 text-ink-500">— {lead.name || t.guest}{lead.tour_label ? `, ${lead.tour_label}` : ''}</figcaption>
-            <ReviewSource r={lead} t={t} />
-          </figure>
-          <div className="space-y-8 border-sand-200 lg:border-l lg:pl-10">
-            {rest.map((r) => (
-              <figure key={r.id}>
-                <blockquote className="text-lg text-ink-700">{pick(r, 'quote', locale)}</blockquote>
-                <figcaption className="mt-2 text-sm text-ink-500">— {r.name || t.guest}{r.tour_label ? `, ${r.tour_label}` : ''}</figcaption>
-                <ReviewSource r={r} t={t} />
-              </figure>
-            ))}
-          </div>
-        </div>
+        <SectionHead center title={pick(s, 'heading', locale)} subtitle={pick(s, 'subheading', locale) || t.reviewSub} />
+        {items.length ? (
+          <ul className={cn('grid gap-5', items.length === 1 ? 'mx-auto max-w-2xl' : items.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3')}>
+            {items.map((r) => <li key={r.id}><ReviewCard r={r} t={t} /></li>)}
+          </ul>
+        ) : <p className="text-center text-lg text-ink-500">{t.reviewFirst}</p>}
+        <div className="mt-8 text-center"><ReviewButton l={reviewLabels(t)} /></div>
       </div>
     </section>
   );
@@ -532,6 +473,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const heroVid = heroCfg.mode === 'video' ? heroVideo(heroCfg.video) : null;
   const base = siteUrl(settings.seo);
   const b = settings.business || {};
+  const open = openingHours(b.hours_en);
 
   const render = (s: S) => {
     const p: P = { s, locale, t };
@@ -565,17 +507,16 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           slides={slides.map((sl) => ({ id: sl.id, title: pick(sl, 'title', locale), image: sl.image }))}
           heading={pick(hero, 'heading', locale)}
           sub={pick(hero, 'subheading', locale)}
-          badge={pick(heroCfg as unknown as Row, 'badge', locale) || t.homeHeroBadge.replace('{name}', pick(b, 'name', locale))}
+          badge={pick(heroCfg as unknown as Row, 'badge', locale)}
           video={heroVid}
           poster={heroVid ? heroPoster(heroCfg, slides[0]?.image) : null}
           overlay={heroCfg.overlay}
           speed={heroCfg.speed}
           show={{ badge: heroCfg.show_badge, heading: heroCfg.show_heading, sub: heroCfg.show_sub, search: heroCfg.show_search, dots: heroCfg.show_dots }}
         >
-          <SearchDock locale={locale} options={searchOptions(dests, visas, props, locale)} />
+          <SearchDock locale={locale} text={partText('search', locale, settings.ui_text?.[locale])} options={searchOptions(dests, visas, props, locale)} />
         </HeroSlider>
       ) : null}
-      <ServiceStrip locale={locale} t={t} />
       {/* Packages lead, as on the reference design; the rest follow the order set in the ERP. */}
       {[...visible.filter((s) => s.section_key === 'featured_video'), ...visible.filter((s) => s.section_key === 'domestic_tours'), ...visible.filter((s) => !['hero', 'domestic_tours', 'featured_video'].includes(s.section_key))].map(render)}
       <JsonLd
@@ -591,7 +532,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           email: b.email,
           foundingDate: String(b.established || ''),
           address: { '@type': 'PostalAddress', streetAddress: b.address_en, addressLocality: 'Dhaka', postalCode: '1000', addressCountry: 'BD' },
-          openingHoursSpecification: { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], opens: '10:00', closes: '23:59' },
+          ...(open ? { openingHoursSpecification: { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], ...open } } : {}),
           sameAs: Object.values(settings.social || {}).filter(Boolean),
         }}
       />

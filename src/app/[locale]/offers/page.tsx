@@ -4,7 +4,7 @@ import { PageHero } from '@/components/site/misc';
 import { OfferCampaign, OfferCard } from '@/components/site/Offers';
 import { getPageSeo, listOffers } from '@/lib/repos/content';
 import { ctx } from '@/lib/page';
-import { isLocale, pick } from '@/lib/i18n';
+import { isLocale, pick, pageIntro } from '@/lib/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { dhakaToday } from '@/lib/dates';
 
@@ -24,7 +24,7 @@ export default async function OffersPage({ params }: Props) {
   const wa = settings.business?.whatsapp;
   return (
     <>
-      <PageHero locale={locale} title={title} intro={pick(seo, 'description', locale) || t.offersIntro} image={seo?.og_image} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} intro={pageIntro(seo, locale, t.offersIntro)} image={seo?.og_image} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x space-y-10 py-12 md:py-16">
         {campaigns.map((o) => <OfferCampaign key={o.id} o={o} locale={locale} t={t} today={today} />)}
         {rest.length ? (

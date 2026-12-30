@@ -94,15 +94,18 @@ test.describe.serial('booking, invoice and payment flow', () => {
 
   test('invoice number + phone finds the booking', async ({ page }) => {
     await page.goto('/booking/track');
-    await page.locator('#tr-inv').fill(invoice);
-    await page.locator('#tr-phone').fill('01712345678');
+    await page.locator('#tr-q').fill(invoice);
     await page.getByRole('button', { name: 'Find' }).click();
+    await expect(page.getByTestId('track-hit')).toHaveCount(1);
+    await expect(page.getByTestId('track-hit')).toContainText(invoice);
+    await expect(page.getByTestId('track-hit')).not.toContainText('01712345678');
+    // The number alone shows where it stands; a wrong phone opens nothing, the right one opens the booking.
+    await page.locator('#tr-second').fill('01799999999');
+    await page.getByRole('button', { name: 'Open it' }).click();
+    await expect(page.getByTestId('track-error')).toContainText('do not match');
+    await page.locator('#tr-second').fill('01712345678');
+    await page.getByRole('button', { name: 'Open it' }).click();
     await page.waitForURL(new RegExp(bookingUrl));
-    await page.goto('/booking/track');
-    await page.locator('#tr-inv').fill(invoice);
-    await page.locator('#tr-phone').fill('01799999999');
-    await page.getByRole('button', { name: 'Find' }).click();
-    await expect(page.getByText('No booking matches these details.')).toBeVisible();
   });
 
   test('Bengali guest books, pays the advance by bKash and sees the pending page', async ({ page }) => {

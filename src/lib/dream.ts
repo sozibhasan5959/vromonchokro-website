@@ -22,8 +22,23 @@ export const WISHES: Record<string, L2> = {
   sea: { bn: 'সমুদ্রের পাশে থাকা', en: 'Stay by the sea' }, clouds: { bn: 'মেঘ দেখা যায় এমন রুম', en: 'Room with a cloud view' }, hills: { bn: 'পাহাড় ও ঝরনা', en: 'Hills and waterfalls' },
   boat: { bn: 'নৌকা / হাউসবোট', en: 'Boat or houseboat' }, bbq: { bn: 'বারবিকিউ / ক্যাম্পফায়ার', en: 'BBQ or campfire' }, photo: { bn: 'ফটোগ্রাফি', en: 'Photography' },
   honeymoon: { bn: 'হানিমুন সাজসজ্জা', en: 'Honeymoon decoration' }, kids: { bn: 'বাচ্চাদের জন্য সুবিধা', en: 'Good for children' }, elders: { bn: 'বয়স্কদের জন্য আরামদায়ক', en: 'Comfortable for elders' },
-  guide: { bn: 'সাথে গাইড', en: 'A guide with us' }, quiet: { bn: 'নিরিবিলি জায়গা', en: 'Quiet places' }, shopping: { bn: 'কেনাকাটা', en: 'Shopping' },
+  visa: { bn: 'ভিসার কাজে সাহায্য', en: 'Help with the visa' }, guide: { bn: 'সাথে গাইড', en: 'A guide with us' }, quiet: { bn: 'নিরিবিলি জায়গা', en: 'Quiet places' }, shopping: { bn: 'কেনাকাটা', en: 'Shopping' },
 };
+export type Region = 'domestic' | 'international';
+export const REGIONS: Record<Region, L2> = { domestic: { bn: 'বাংলাদেশে', en: 'In Bangladesh' }, international: { bn: 'দেশের বাইরে', en: 'Abroad' } };
+export const AIR: Record<string, L2> = { with: { bn: 'এয়ার টিকেটসহ', en: 'With air ticket' }, without: { bn: 'এয়ার টিকেট ছাড়া', en: 'Without air ticket' } };
+
+/** Wishes that make sense for this trip: no decoration for an office tour, no visa inside Bangladesh. */
+export function wishesFor(region: string, group: string): string[] {
+  return Object.keys(WISHES).filter((k) => !(k === 'visa' && region !== 'international') && !(k === 'honeymoon' && group && group !== 'couple') && !(k === 'kids' && ['couple', 'solo'].includes(group)));
+}
+/** Which well-known hotel to name as an example, by the first place chosen (keys of plan.hotels in the website text). */
+const HOTEL_AT: [string, RegExp][] = [
+  ['coxs', /cox|কক্স/i], ['sajek', /sajek|সাজেক/i], ['sreemangal', /sreemangal|srimangal|শ্রীমঙ্গল/i], ['nepal', /nepal|kathmandu|pokhara|নেপাল|কাঠমান্ডু|পোখারা/i],
+  ['malaysia', /malaysia|kuala|langkawi|মালয়েশিয়া|কুয়ালা/i], ['thailand', /thailand|bangkok|phuket|pattaya|থাইল্যান্ড|ব্যাংকক|ফুকেট/i], ['singapore', /singapore|সিঙ্গাপুর/i], ['srilanka', /sri ?lanka|colombo|শ্রীলঙ্কা|শ্রীলংকা/i],
+];
+export const hotelKey = (place: string | undefined, region: string) => (place && HOTEL_AT.find(([, re]) => re.test(place.normalize('NFC')))?.[0]) || (region === 'international' ? 'abroad' : 'bd');
+
 export const SOURCES: Record<string, string> = { website: 'Website', whatsapp: 'WhatsApp', phone: 'Phone', facebook: 'Facebook', office: 'Office visit' };
 export const REQUEST_STATUS: Record<string, string> = { new: 'New', planning: 'Making the plan', offered: 'Plan sent', accepted: 'Guest agreed', booked: 'Booked', closed: 'Closed' };
 export const PLAN_STATUS: Record<string, string> = { draft: 'Draft', sent: 'Sent', accepted: 'Guest agreed', booked: 'Booked', closed: 'Closed' };

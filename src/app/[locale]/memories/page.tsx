@@ -3,10 +3,13 @@ import { Camera } from 'lucide-react';
 import { PageHero } from '@/components/site/misc';
 import { MemoryCard } from '@/components/site/Memories';
 import { MemoryForm } from '@/components/site/MemoryForm';
+import { allReviews, isTextReview, ReviewCard } from '@/components/site/Reviews';
+import { ReviewButton } from '@/components/site/ReviewForm';
+import { reviewLabels } from '@/lib/review-labels';
 import { LightboxScope } from '@/components/site/Lightbox';
-import { getPageSeo, listMemories } from '@/lib/repos/content';
+import { getPageSeo, listMemories, listTestimonials } from '@/lib/repos/content';
 import { ctx } from '@/lib/page';
-import { isLocale, pick } from '@/lib/i18n';
+import { isLocale, pick, pageIntro } from '@/lib/i18n';
 import { buildMetadata } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: string }> };
@@ -17,7 +20,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function MemoriesPage({ params }: Props) {
   const { locale, t, settings } = await ctx(params);
-  const [items, seo] = await Promise.all([listMemories(120), getPageSeo('memories')]);
+  const [all, seo, quotes] = await Promise.all([listMemories(120), getPageSeo('memories'), listTestimonials()]);
+  const items = all.filter((x) => !isTextReview(x));
+  const reviews = allReviews(quotes, all, locale);
   const m = settings.media || {};
   const open = m.memories_enabled !== false;
   const maxPhotos = Math.min(12, Math.max(1, Number(m.memories_max_photos) || 6));
@@ -25,7 +30,11 @@ export default async function MemoriesPage({ params }: Props) {
   const title = pick(seo, 'title', locale) || t.memoriesTitle;
   return (
     <>
-      <PageHero locale={locale} title={title} intro={pick(seo, 'description', locale) || t.memoriesIntro} image={seo?.og_image} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} intro={pageIntro(seo, locale, t.memoriesIntro)} image={seo?.og_image} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <section className="container-x pt-12 md:pt-16" id="reviews">
+        <div className="flex flex-wrap items-center justify-between gap-4"><h2 className="text-2xl font-bold text-forest-950 md:text-3xl">{t.reviewSub}</h2><ReviewButton l={reviewLabels(t)} /></div>
+        {reviews.length ? <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{reviews.map((r) => <ReviewCard key={r.id} r={r} t={t} />)}</div> : <p className="mt-4 text-ink-500">{t.reviewFirst}</p>}
+      </section>
       <div className="container-x grid gap-12 py-12 md:py-16 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div>
           {items.length ? (

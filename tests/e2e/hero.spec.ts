@@ -29,6 +29,7 @@ test.describe.serial('ERP hero section: photos, cinematic video, text on/off', (
     if (process.env.SHOTS_DIR) await erp.screenshot({ path: `${process.env.SHOTS_DIR}/erp-hero.png`, fullPage: true });
     await erp.getByLabel('Headline (English)', { exact: true }).fill('E2E Hero: The rivers are calling');
     await erp.getByLabel('Badge (English)', { exact: true }).fill('E2E badge text');
+    await erp.getByRole('button', { name: 'Show small badge' }).click();
     await erp.getByRole('button', { name: 'Hide subheadline' }).click();
     await expect(erp.getByRole('button', { name: 'Show subheadline' })).toHaveAttribute('aria-pressed', 'false');
     await erp.getByRole('button', { name: 'Save hero' }).click();

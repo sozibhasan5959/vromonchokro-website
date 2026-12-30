@@ -6,7 +6,7 @@ import { getSettings } from '@/lib/repos/content';
 import { lines, lp, parseJson, type Locale } from '@/lib/i18n';
 import { dhakaToday, dmy } from '@/lib/dates';
 import {
-  addDays, daysFromStops, DEFAULT_TERMS, emptyPlan, GROUPS, ITEM_GROUPS, labelOf, MEALS, nightsOf, planTotals, questionsIn, SOURCES, STAY, TRANSPORT, UNITS, WISHES,
+  addDays, AIR, daysFromStops, DEFAULT_TERMS, emptyPlan, GROUPS, ITEM_GROUPS, labelOf, MEALS, nightsOf, planTotals, questionsIn, REGIONS, SOURCES, STAY, TRANSPORT, UNITS, WISHES,
   type ItemGroup, type PlanData, type PlanItem, type Stop, type Unit,
 } from '../dream';
 import { can, staffWho } from './auth';
@@ -23,7 +23,7 @@ import type { DreamInput } from '../validation';
 type Raw = Record<string, any>;
 export type DreamRequest = {
   id: number; reference: string; source: string; status: string; locale: 'bn' | 'en'; name: string; phone: string; email: string | null;
-  group_type: string | null; adults: number; children: number; boarding: string | null; stops: Stop[]; start_date: string | null; flexible: boolean;
+  region: 'domestic' | 'international' | null; air_ticket: string | null; couples: number | null; group_type: string | null; adults: number; children: number; boarding: string | null; stops: Stop[]; start_date: string | null; flexible: boolean;
   transport: string[]; stay_class: string | null; rooms: number | null; stay_wish: string | null; meals: string | null; wishes: string[];
   budget: number | null; budget_per: 'person' | 'total'; message: string | null; assigned_to: number | null; created_by: number | null; booking_id: number | null; created_at: string;
 };
@@ -37,10 +37,20 @@ export async function getRequest(id: number) {
 }
 export const addRequestNote = (id: number, userId: number | null, note: string) => execute('INSERT INTO tour_request_notes (request_id, user_id, note) VALUES (?, ?, ?)', [id, userId, note.slice(0, 5000)]);
 
+/** Couples are counted in pairs, and someone travelling solo is one person, whatever the form sent. */
+function people(d: DreamInput) {
+  if (d.group_type === 'solo') return { couples: null, adults: 1, children: 0 };
+  if (d.group_type === 'couple' && typeof d.couples === 'number') return { couples: d.couples, adults: d.couples * 2, children: d.children };
+  return { couples: null, adults: d.adults, children: d.children };
+}
+const endOf = (r: DreamRequest) => (r.start_date ? addDays(r.start_date, nightsOf(r.stops)) : '');
+
 const rowOf = (d: DreamInput) => ({
-  locale: d.locale, name: cleanText(d.name, 120), phone: d.phone, email: d.email || null, group_type: d.group_type || null, adults: d.adults, children: d.children,
-  boarding: d.boarding ? cleanText(d.boarding, 160) : null, stops: JSON.stringify(d.stops.map((s) => ({ place: cleanText(s.place, 120), nights: s.nights }))),
-  start_date: d.start_date || null, flexible: d.flexible ? 1 : 0, transport: JSON.stringify(d.transport), stay_class: d.stay_class || null,
+  locale: d.locale, name: cleanText(d.name, 120), phone: d.phone, email: d.email || null, group_type: d.group_type || null, ...people(d),
+  // Abroad it is a flight with or without our ticket; buses, trains and a boarding point are for trips inside Bangladesh.
+  region: d.region || null, air_ticket: d.region === 'international' ? d.air_ticket || null : null,
+  boarding: d.boarding && d.region !== 'international' ? cleanText(d.boarding, 160) : null, stops: JSON.stringify(d.stops.map((s) => ({ place: cleanText(s.place, 120), nights: s.nights }))),
+  start_date: d.start_date || null, flexible: d.flexible ? 1 : 0, transport: JSON.stringify(d.region === 'international' ? [] : d.transport), stay_class: d.stay_class || null,
   rooms: typeof d.rooms === 'number' ? d.rooms : null, stay_wish: d.stay_wish ? cleanText(d.stay_wish, 255) : null, meals: d.meals || null, wishes: JSON.stringify(d.wishes),
   budget: typeof d.budget === 'number' && d.budget > 0 ? d.budget : null, budget_per: d.budget_per, message: d.message ? cleanText(d.message, 3000) : null,
 });
@@ -78,9 +88,10 @@ export function queueDreamAlert(id: number) {
       await sendTelegram([
         `✨ <b>নতুন কাস্টম ট্যুর রিকোয়েস্ট</b> · ${esc(r.reference)}`,
         `👤 ${esc(r.name)} · 📞 ${esc(r.phone)}`,
-        `🗺 ${r.boarding ? `${esc(r.boarding)} → ` : ''}${esc(route(r.stops))}`,
-        `📅 ${r.start_date ? dmy(r.start_date) : 'তারিখ ঠিক হয়নি'}${r.flexible ? ' (আগে-পরে হতে পারে)' : ''}`,
-        `👥 ${r.adults} জন বড়${r.children ? `, ${r.children} শিশু` : ''}${r.group_type ? ` · ${labelOf(GROUPS, r.group_type, 'bn')}` : ''}`,
+        `🗺 ${r.region === 'international' ? 'বিদেশ: ' : ''}${r.boarding ? `${esc(r.boarding)} → ` : ''}${esc(route(r.stops))}`,
+        `📅 ${r.start_date ? `${dmy(r.start_date)}${endOf(r) !== r.start_date ? ` থেকে ${dmy(endOf(r))}` : ''}` : 'তারিখ ঠিক হয়নি'}${r.flexible ? ' (আগে-পরে হতে পারে)' : ''}`,
+        `👥 ${r.couples ? `${r.couples} কাপল, ` : ''}${r.adults} জন বড়${r.children ? `, ${r.children} শিশু` : ''}${r.group_type ? ` · ${labelOf(GROUPS, r.group_type, 'bn')}` : ''}`,
+        r.air_ticket ? `✈️ ${labelOf(AIR, r.air_ticket, 'bn')}` : '',
         r.transport.length ? `🚌 ${r.transport.map((x) => labelOf(TRANSPORT, x, 'bn')).join(', ')}` : '',
         r.stay_class || r.stay_wish ? `🛏 ${[labelOf(STAY, r.stay_class, 'bn'), r.stay_wish ? esc(r.stay_wish) : ''].filter(Boolean).join(' · ')}` : '',
         r.budget ? `💰 বাজেট ${money(r.budget)} ${r.budget_per === 'person' ? 'জনপ্রতি' : 'মোট'}` : '',
@@ -148,6 +159,7 @@ export async function createPlan(by: number, o: { request?: DreamRequest | null;
       data.days = daysFromStops(r.stops, lang);
       const people = r.adults + r.children;
       for (const x of r.stops) if (x.nights) data.items.push({ g: 'stay', title: [r.stay_wish, x.place].filter(Boolean).join(', '), note: labelOf(STAY, r.stay_class, lang), unit: 'room', qty: r.rooms || Math.max(1, Math.ceil(r.adults / 2)), times: x.nights, rate: 0, cost: null });
+      if (r.air_ticket === 'with') data.items.push({ g: 'transport', title: bn ? 'এয়ার টিকেট' : 'Air ticket', note: bn ? 'যাওয়া ও আসা' : 'Return', unit: 'person', qty: people, times: 1, rate: 0, cost: null });
       for (const x of r.transport.slice(0, 1)) data.items.push({ g: 'transport', title: labelOf(TRANSPORT, x, lang), note: bn ? 'যাওয়া ও আসা' : 'Return', unit: x === 'car' ? 'vehicle' : 'person', qty: x === 'car' ? 1 : people, times: 1, rate: 0, cost: null });
       data.answers = questionsIn(r.message || '').map((q) => ({ q, a: '' }));
     }
@@ -187,6 +199,12 @@ export async function planBusiness(lang: Locale): Promise<PlanBusiness> {
     name: v('name') || 'VromonChokro', address: v('address'), phone: [b.phone_primary, b.phone_alt].filter(Boolean).join(', '), email: b.email || '', website: siteUrl(s.seo).replace(/^https?:\/\//, ''), whatsapp: b.whatsapp || '', logo: s.invoice?.logo || '',
     methods: (await publicMethods(lang)).filter((m) => m.kind === 'manual' && m.details.length).map((m) => ({ title: m.title, details: m.details })),
   };
+}
+/** Name, contact and logo for the guest's own trip PDF. */
+export async function tripBusiness(lang: Locale) {
+  const [b, s] = await Promise.all([planBusiness(lang), getSettings() as Promise<Raw>]);
+  const own = s.appearance?.site_logo;
+  return { name: b.name, address: b.address, phone: b.phone, email: b.email, website: b.website, logo: typeof own === 'string' && own.startsWith('/uploads/') ? own : '/brand/logo-white.png' };
 }
 export const planUrl = (p: Pick<PlanRow, 'lang' | 'token'>) => `${siteUrl()}${lp(p.lang, `/plan/${p.token}`)}`;
 
@@ -236,11 +254,12 @@ export function planMessage(p: PlanRow, business: string): string {
 export function requestFacts(r: DreamRequest): [string, string][] {
   const l = 'en' as const;
   return ([
-    ['Starts from', r.boarding || ''],
+    ['Trip', r.region ? REGIONS[r.region][l] : ''], ['Starts from', r.boarding || ''],
     ['Travel date', `${r.start_date ? dmy(r.start_date) : 'Not decided'}${r.flexible ? ' (can move a few days)' : ''}`],
+    ['Return date', endOf(r) && endOf(r) !== r.start_date ? dmy(endOf(r)) : ''],
     ['Length', nightsOf(r.stops) ? `${nightsOf(r.stops)} nights` : 'Day trip'],
-    ['People', `${r.adults} adult${r.adults > 1 ? 's' : ''}${r.children ? `, ${r.children} child${r.children > 1 ? 'ren' : ''}` : ''}${r.group_type ? ` · ${labelOf(GROUPS, r.group_type, l)}` : ''}`],
-    ['Travel by', r.transport.map((x) => labelOf(TRANSPORT, x, l)).join(', ')],
+    ['People', `${r.couples ? `${r.couples} couple${r.couples > 1 ? 's' : ''}, ` : ''}${r.adults} adult${r.adults > 1 ? 's' : ''}${r.children ? `, ${r.children} child${r.children > 1 ? 'ren' : ''}` : ''}${r.group_type ? ` · ${labelOf(GROUPS, r.group_type, l)}` : ''}`],
+    ['Air ticket', labelOf(AIR, r.air_ticket, l)], ['Travel by', r.transport.map((x) => labelOf(TRANSPORT, x, l)).join(', ')],
     ['Kind of stay', labelOf(STAY, r.stay_class, l)], ['Rooms', r.rooms ? String(r.rooms) : ''], ['Resort or room they want', r.stay_wish || ''],
     ['Meals', labelOf(MEALS, r.meals, l)], ['They would like', r.wishes.map((x) => labelOf(WISHES, x, l)).join(', ')],
     ['Budget', r.budget ? `${money(r.budget)} ${r.budget_per === 'person' ? 'per person' : 'in total'}` : ''], ['Came from', SOURCES[r.source] || r.source],

@@ -141,12 +141,15 @@ const manyOf = (keys: string[]) => z.array(z.string()).max(30).optional().transf
 /** The custom trip a guest puts together (website), or staff type in from WhatsApp or a call. */
 export const dreamSchema = z.object({
   stops: z.array(z.object({ place: z.string().trim().min(2).max(120), nights: z.coerce.number().int().min(0).max(60).default(1) })).min(1, 'required').max(12),
+  region: oneOf(['domestic', 'international']),
   boarding: z.string().trim().max(160).optional(),
   start_date: isoDate,
   flexible: z.coerce.boolean().default(false),
   group_type: oneOf(Object.keys(GROUPS)),
+  couples: z.union([z.literal(''), z.null(), z.coerce.number().int().min(1).max(200)]).optional(),
   adults: z.coerce.number().int().min(1).max(500).default(2),
   children: z.coerce.number().int().min(0).max(500).default(0),
+  air_ticket: oneOf(['with', 'without']),
   transport: manyOf(Object.keys(TRANSPORT)),
   stay_class: oneOf(Object.keys(STAY)),
   rooms: z.union([z.literal(''), z.null(), z.coerce.number().int().min(1).max(200)]).optional(),

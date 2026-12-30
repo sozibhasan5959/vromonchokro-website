@@ -28,10 +28,17 @@ export type Customize = {
   track_label_bn: string;
   track_label_en: string;
   show_track: boolean;
+  /** What the Support button offers. */
+  support_ai: boolean;
+  support_call: boolean;
+  support_messenger: boolean;
+  support_whatsapp: boolean;
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+const on = (v: unknown) => (typeof v === 'boolean' ? v : true);
 
 export function customizeConfig(raw: unknown): Customize {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -50,7 +57,11 @@ export function customizeConfig(raw: unknown): Customize {
     book_url: /^\/(?!\/)\S*$/.test(url) || /^https:\/\/\S+$/.test(url) ? url : '',
     track_label_bn: str(r.track_label_bn, 40),
     track_label_en: str(r.track_label_en, 40),
-    show_track: typeof r.show_track === 'boolean' ? r.show_track : true,
+    show_track: on(r.show_track),
+    support_ai: on(r.support_ai),
+    support_call: on(r.support_call),
+    support_messenger: on(r.support_messenger),
+    support_whatsapp: on(r.support_whatsapp),
   };
 }
 

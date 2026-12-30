@@ -40,7 +40,7 @@ const settings = {
     phone_primary: '01888001280', phone_alt: '01894442421',
     email: 'info@vromonchokro.com', email_sales: 'sales@vromonchokro.com',
     whatsapp: '8801888001280',
-    hours_bn: 'প্রতিদিন সকাল ১০:০০টা – রাত ১২:০০টা', hours_en: 'Daily, 10:00 AM – 12:00 AM',
+    hours_bn: 'প্রতিদিন সকাল ১০:০০টা – সন্ধ্যা ৬:০০টা', hours_en: 'Daily, 10:00 AM – 6:00 PM',
     established: 2017, guests_served: 3500,
     map_embed_url: '',
     latitude: '', longitude: '',
@@ -189,8 +189,8 @@ const faqs = [
     'হ্যাঁ। ডলার রেট, বিমান ভাড়া, হোটেল চার্জ বা সরকারি কর পরিবর্তন হলে প্যাকেজ মূল্য সমন্বয় হতে পারে। চূড়ান্ত কনফার্মেশনের আগে মূল্য স্থায়ী নয়।',
     'Yes. Prices can be adjusted for exchange rate, airfare, hotel charge or tax changes. Prices are not fixed until final confirmation.'],
   ['general', 'আপনাদের অফিস কোথায় এবং কখন খোলা থাকে?', 'Where is your office and when are you open?',
-    'স্যুট #২০৩, লেভেল #০২, ইস্টার্ন কমার্শিয়াল কমপ্লেক্স (কমলাপুর রেলওয়ে স্টেশনের সামনে), মতিঝিল, ঢাকা-১০০০। প্রতিদিন সকাল ১০টা থেকে রাত ১২টা পর্যন্ত।',
-    'Suite #203, Level #02, Eastern Commercial Complex (in front of Kamalapur Railway Station), Motijheel, Dhaka-1000. Open daily from 10 AM to 12 AM.'],
+    'স্যুট #২০৩, লেভেল #০২, ইস্টার্ন কমার্শিয়াল কমপ্লেক্স (কমলাপুর রেলওয়ে স্টেশনের সামনে), মতিঝিল, ঢাকা-১০০০। প্রতিদিন সকাল ১০টা থেকে সন্ধ্যা ৬টা পর্যন্ত।',
+    'Suite #203, Level #02, Eastern Commercial Complex (in front of Kamalapur Railway Station), Motijheel, Dhaka-1000. Open daily from 10 AM to 6 PM.'],
   ['general', 'ভ্রমণ বীমা কি প্যাকেজে থাকে?', 'Is travel insurance included?',
     'না। ভ্রমণ বীমা গ্রহণ করা যাত্রীদের নিজ দায়িত্ব, যদি না নির্দিষ্ট প্যাকেজে আলাদাভাবে উল্লেখ থাকে।', 'No. Travel insurance is the traveller\'s own responsibility unless a package states otherwise.'],
 ];
@@ -223,19 +223,19 @@ const pageSeo = [
   ['faq', 'সাধারণ জিজ্ঞাসা', 'FAQ', 'বুকিং, পেমেন্ট, রিফান্ড ও ভিসা নিয়ে প্রশ্নোত্তর।', 'Questions about booking, payment, refunds and visas.'],
   ['plan-trip', 'ট্যুর প্ল্যান করুন', 'Plan your trip', 'আপনার পছন্দমতো কাস্টম ট্যুরের অনুরোধ পাঠান।', 'Request a custom tour.'],
 ];
-pageSeo.forEach(([page_key, tbn, ten, dbn, den]) => insert('page_seo', { page_key, title_bn: tbn, title_en: ten, description_bn: dbn, description_en: den }));
+pageSeo.forEach(([page_key, tbn, ten, dbn, den]) => insert('page_seo', { page_key, title_bn: tbn, title_en: ten, description_bn: dbn, description_en: den, show_intro: page_key === 'contact' ? 0 : 1 }));
 
 // ---------------------------------------------------------------- home sections (order = render order)
 const sections = [
   ['hero', 'দেশ দেখুন, পৃথিবী দেখুন', 'See Bangladesh. Then the world.', 'সাজেকের মেঘ থেকে পদ্মার সূর্যাস্ত, হিমালয় পর্যন্ত। ২০১৭ থেকে ৩,৫০০+ অতিথির ভ্রমণসঙ্গী।', "From Sajek's clouds to sunset on the Padma, and on to the Himalaya. Travel partner to 3,500+ guests since 2017.", null, null, null, 4],
   ['destinations', 'কোথায় যেতে চান?', 'Where to next?', 'আমাদের ট্যুর যেসব গন্তব্যে নিয়মিত যায়।', 'Places our tours go regularly.', 'সব গন্তব্য', 'All destinations', '/destinations', 8],
   ['domestic_tours', 'দেশের ভেতরে', 'Within Bangladesh', 'পাহাড়, চা বাগান, ম্যানগ্রোভ আর নদী। নিয়মিত ছাড়ে এমন প্যাকেজ।', 'Hills, tea gardens, mangroves and rivers. Packages that depart regularly.', 'সব দেশীয় ট্যুর', 'All domestic tours', '/domestic-tours', 6],
-  ['river', 'নদীতে একটা দিন', 'A day on the river', 'পদ্মার বুকে আমাদের নিজস্ব হাউজবোটে খেজুরের রস দিয়ে শুরু, চরে খেলা, সর্ষে ইলিশ দিয়ে দুপুরের খাবার আর সূর্যাস্তে গুড়ের চা।', 'On our own houseboats on the Padma: date-palm juice at check-in, games on the river chars, mustard hilsa for lunch and jaggery tea at sunset.', 'রিভার ক্রুজ দেখুন', 'See the river cruise', '/tours/padma-mawa-river-cruising-day-long', 1],
-  ['international_tours', 'দেশের বাইরে', 'Beyond the border', 'নেপাল, মালয়েশিয়া ও আরও গন্তব্যে গ্রুপ ও কাস্টম ট্যুর।', 'Group and custom tours to Nepal, Malaysia and more.', 'আন্তর্জাতিক ট্যুর', 'International tours', '/international-tours', 6],
   ['events', 'আসন্ন ইভেন্ট', 'Upcoming departures', 'নির্দিষ্ট তারিখের গ্রুপ ট্যুর। নতুন ইভেন্ট প্রকাশ হলে এখানে দেখাবে।', 'Fixed-date group tours. New departures appear here as soon as they are announced.', 'সব ইভেন্ট', 'All events', '/events', 4],
+  ['international_tours', 'দেশের বাইরে', 'Beyond the border', 'নেপাল, মালয়েশিয়া ও আরও গন্তব্যে গ্রুপ ও কাস্টম ট্যুর।', 'Group and custom tours to Nepal, Malaysia and more.', 'আন্তর্জাতিক ট্যুর', 'International tours', '/international-tours', 6],
+  ['river', 'নদীতে একটা দিন', 'A day on the river', 'পদ্মার বুকে আমাদের নিজস্ব হাউজবোটে খেজুরের রস দিয়ে শুরু, চরে খেলা, সর্ষে ইলিশ দিয়ে দুপুরের খাবার আর সূর্যাস্তে গুড়ের চা।', 'On our own houseboats on the Padma: date-palm juice at check-in, games on the river chars, mustard hilsa for lunch and jaggery tea at sunset.', 'রিভার ক্রুজ দেখুন', 'See the river cruise', '/tours/padma-mawa-river-cruising-day-long', 1],
   ['houseboats', 'আমাদের হাউজবোট', 'Our houseboats', 'নিজেদের তৈরি, নিজেদের পরিচালিত।', 'Built and run by us.', 'সব হাউজবোট', 'All houseboats', '/houseboats', 4],
   ['resorts', 'রিসোর্ট', 'Resorts', 'কক্সবাজার ও সাজেকে থাকার জায়গা।', "Stays in Cox's Bazar and Sajek.", 'সব রিসোর্ট', 'All resorts', '/resorts', 4],
-  ['visa', 'ভিসা প্রসেসিং, মতিঝিল থেকে', 'Visa processing from Motijheel', 'কাগজপত্রের তালিকা, প্রসেসিং সময় আর ফি, সব এক জায়গায়।', 'Document checklists, processing times and fees in one place.', 'সব ভিসা সার্ভিস', 'All visa services', '/visa', 8],
+  ['visa', 'আপনার ভিসা প্রসেস করুন', 'Process your visa', 'কাগজপত্রের তালিকা, প্রসেসিং সময় আর ফি, সব এক জায়গায়।', 'Document checklists, processing times and fees in one place.', 'সব ভিসা সার্ভিস', 'All visa services', '/visa', 8],
   ['why_us', 'কেন ভ্রমণচক্র', 'Why VromonChokro', null, null, null, null, null, 4],
   ['reels', 'ভ্রমণের মুহূর্ত', 'Moments from the road', 'আমাদের অতিথিদের তোলা ছবি ও ভিডিও।', 'Photos and videos from our trips.', 'ফেসবুকে আরও দেখুন', 'More on Facebook', 'https://www.facebook.com/vromonchokrobd', 10],
   ['testimonials', 'অতিথিরা যা বলেন', 'What guests say', null, null, null, null, null, 6],
@@ -250,7 +250,7 @@ sections.forEach(([k, hbn, hen, sbn, sen, bbn, ben, burl, max], i) =>
 const menu = [
   ['header', null, 'হোম', 'Home', '/'],
   ['header', null, 'ট্যুর প্যাকেজ', 'Tours', '/tours', [['দেশীয় ট্যুর', 'Domestic tours', '/domestic-tours'], ['আন্তর্জাতিক ট্যুর', 'International tours', '/international-tours'], ['অফবিট ট্যুর', 'Off-beat tours', '/offbeat-tours']]],
-  ['header', null, 'ইভেন্ট', 'Events', '/events'],
+  ['header', null, 'আসন্ন ইভেন্ট', 'Upcoming Events', '/events'],
   ['header', null, 'থাকার জায়গা', 'Stays', '/houseboats', [['হাউজবোট', 'Houseboats', '/houseboats'], ['রিসোর্ট', 'Resorts', '/resorts']]],
   ['header', null, 'ভিসা', 'Visa', '/visa'],
   ['header', null, 'ব্লগ', 'Blog', '/blog'],

@@ -23,7 +23,7 @@ export type HeroConfig = {
 
 export const HERO_DEFAULTS: HeroConfig = {
   mode: 'photos', video: '', poster: '', overlay: 45, speed: 6.5,
-  show_badge: true, show_heading: true, show_sub: true, show_search: true, show_dots: true,
+  show_badge: false, show_heading: true, show_sub: true, show_search: true, show_dots: true,
   badge_bn: '', badge_en: '',
 };
 
@@ -42,7 +42,7 @@ export function heroConfig(raw: unknown): HeroConfig {
     poster: str(r.poster, 500),
     overlay: num(r.overlay, 0, 80, HERO_DEFAULTS.overlay),
     speed: num(r.speed, 3, 15, HERO_DEFAULTS.speed),
-    show_badge: bool(r.show_badge, true),
+    show_badge: bool(r.show_badge, false),
     show_heading: bool(r.show_heading, true),
     show_sub: bool(r.show_sub, true),
     show_search: bool(r.show_search, true),

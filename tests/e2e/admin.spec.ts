@@ -159,17 +159,17 @@ test.describe.serial('content management', () => {
   });
 
   test('settings changes appear on the public site', async ({ page }) => {
-    await page.goto('/erp/settings?tab=announcement');
-    const field = page.locator('#s-announcement-text_bn');
+    await page.goto('/erp/settings?tab=footer');
+    const field = page.locator('#s-footer-copyright_bn');
     const original = await field.inputValue();
     await field.fill('ই২ই ঘোষণা পরীক্ষা');
-    await page.getByRole('button', { name: /Save announcement/ }).click();
+    await page.getByRole('button', { name: /Save footer/ }).click();
     await expect(page.getByText('Settings saved')).toBeVisible();
     await page.goto('/bn');
-    await expect(page.getByText('ই২ই ঘোষণা পরীক্ষা')).toBeVisible();
-    await page.goto('/erp/settings?tab=announcement');
-    await page.locator('#s-announcement-text_bn').fill(original);
-    await page.getByRole('button', { name: /Save announcement/ }).click();
+    await expect(page.locator('footer').getByText('ই২ই ঘোষণা পরীক্ষা')).toBeVisible();
+    await page.goto('/erp/settings?tab=footer');
+    await page.locator('#s-footer-copyright_bn').fill(original);
+    await page.getByRole('button', { name: /Save footer/ }).click();
     await expect(page.getByText('Settings saved')).toBeVisible();
   });
 

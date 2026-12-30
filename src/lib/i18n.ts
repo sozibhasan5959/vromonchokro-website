@@ -78,3 +78,8 @@ export function parseJson<T>(value: unknown, fallback: T): T {
     return fallback;
   }
 }
+
+/** The line under a page title. It can be switched off per page (ERP > Page banners & SEO) and still reach Google as the description. */
+export function pageIntro(seo: Record<string, unknown> | null | undefined, locale: Locale, fallback = '') {
+  return seo && Number(seo.show_intro ?? 1) === 0 ? '' : pick(seo, 'description', locale) || fallback;
+}

@@ -14,6 +14,13 @@ export function middleware(req: NextRequest) {
     url.pathname = `/api/site-verification/${file}`;
     return NextResponse.rewrite(url);
   }
+  // The staff sign-in has no link on the website: vromonchokro.com/admin opens it.
+  if (/^(\/bn)?\/admin\/?$/i.test(pathname)) {
+    const url = req.nextUrl.clone();
+    url.pathname = '/erp';
+    url.search = '';
+    return NextResponse.redirect(url, 307);
+  }
   // ERP pages check which sections are open for the signed-in person (lib/server/auth.ts > requireUser).
   if (pathname === '/erp' || pathname.startsWith('/erp/')) {
     const headers = new Headers(req.headers);

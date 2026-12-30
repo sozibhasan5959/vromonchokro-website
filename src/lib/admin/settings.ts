@@ -72,15 +72,6 @@ export const SETTING_GROUPS: SettingGroup[] = [
     ],
   },
   {
-    key: 'announcement', label: 'Announcement bar', description: 'Thin strip above the header.',
-    fields: [
-      { key: 'enabled', label: 'Show announcement', type: 'checkbox' },
-      { key: 'text_bn', label: 'Text (বাংলা)', type: 'text', half: true },
-      { key: 'text_en', label: 'Text (English)', type: 'text', half: true },
-      { key: 'url', label: 'Link (optional)', type: 'url' },
-    ],
-  },
-  {
     key: 'footer', label: 'Footer', description: 'Footer text. Footer links are edited under Menus.',
     fields: [
       { key: 'about_bn', label: 'About text (বাংলা)', type: 'textarea', half: true },

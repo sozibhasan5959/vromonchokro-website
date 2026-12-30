@@ -9,6 +9,7 @@ import { cn } from '@/lib/cn';
 import { ApiError, useAdmin } from './AdminProvider';
 import { MediaPicker } from './MediaPicker';
 import { parseVideo } from '@/lib/video';
+import { DocsInput } from './DocsInput';
 import { RichText } from './RichText';
 import { btn, inputCls } from './ui';
 
@@ -19,7 +20,7 @@ const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s
 
 function toInput(f: Field, v: any): any {
   if (f.type === 'checkbox') return v === undefined || v === null ? !!f.default : !!Number(v);
-  if (f.type === 'gallery' || f.type === 'repeater') {
+  if (f.type === 'gallery' || f.type === 'repeater' || f.type === 'docs') {
     if (Array.isArray(v)) return v;
     try { const p = JSON.parse(v || '[]'); return Array.isArray(p) ? p : []; } catch { return []; }
   }
@@ -233,6 +234,8 @@ function FieldInput({ f, data, set, errors, lang, relations, onSlugEdit }: {
       input = <VideoInput id={id} value={v} onChange={(p) => set(col, p)} />; break;
     case 'gallery':
       input = <GalleryInput value={v} onChange={(arr) => set(col, arr)} />; break;
+    case 'docs':
+      input = <DocsInput value={v} onChange={(arr) => set(col, arr)} written={'requirements_bn' in data ? { bn: data.requirements_bn || '', en: data.requirements_en || '' } : undefined} />; break;
     case 'repeater':
       input = <RepeaterInput f={f} value={v} onChange={(arr) => set(col, arr)} />; break;
     default:

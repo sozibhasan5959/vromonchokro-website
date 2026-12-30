@@ -29,7 +29,7 @@ export function MemoryCard({ m, t, compact, className }: { m: Row; locale: Local
         <ReelTile video={video} poster={photos[0]?.url} title={m.trip || ''} caption={who} closeLabel={t.close} openLabel={t.openOn} className="rounded-none" />
       ) : photos.length ? (
         <button type="button" data-zoom={photos[0].url} data-zoom-alt={m.trip || m.name} className="group relative block w-full cursor-zoom-in" aria-label={m.trip || m.name}>
-          <Img src={photos[0].url} alt={m.trip || m.name} sizes="(min-width:1024px) 25vw, (min-width:640px) 50vw, 100vw" className={compact ? 'aspect-[4/5]' : 'aspect-[4/5]'} imgClassName="transition-transform duration-700 group-hover:scale-105" />
+          <Img src={photos[0].url} alt={m.trip || m.name} sizes="(min-width:1024px) 25vw, (min-width:640px) 50vw, 100vw" className={'aspect-[4/5]'} imgClassName="transition-transform duration-700 group-hover:scale-105" />
           {photos.length > 1 ? <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-xs font-semibold text-white backdrop-blur"><Images aria-hidden className="size-3.5" />{photos.length}</span> : null}
         </button>
       ) : null}
@@ -49,7 +49,7 @@ export function MemoryCard({ m, t, compact, className }: { m: Row; locale: Local
             {[1, 2, 3, 4, 5].map((n) => <Star key={n} aria-hidden className={cn('size-4', n <= Number(m.rating) ? 'fill-current' : 'text-sand-300')} />)}
           </p>
         ) : null}
-        {m.story && !compact ? <p className="flex gap-2 text-sm leading-relaxed text-ink-700"><Quote aria-hidden className="mt-0.5 size-4 shrink-0 text-ember-500" /><span className="line-clamp-5">{m.story}</span></p> : null}
+        {m.story ? <p className="flex gap-2 text-sm leading-relaxed text-ink-700"><Quote aria-hidden className="mt-0.5 size-4 shrink-0 text-ember-500" /><span className={compact ? 'line-clamp-3' : 'line-clamp-5'}>{m.story}</span></p> : null}
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-forest-950">{m.name}</p>

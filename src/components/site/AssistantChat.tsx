@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 export type AssistantLabels = { open: string; subtitle: string; placeholder: string; send: string; close: string; disclaimer: string; typing: string; error: string; tooMany: string; restart: string };
-type Props = { name: string; greeting: string; suggestions: string[]; locale: 'bn' | 'en'; whatsapp?: string; labels: AssistantLabels; pillClass: string; labelClass: string };
+type Props = { name: string; greeting: string; suggestions: string[]; locale: 'bn' | 'en'; whatsapp?: string; labels: AssistantLabels; open: boolean; onClose: () => void };
 
 const STORE = 'vc-ai-chat';
 const LINK = /(https?:\/\/[^\s)]+|\/(?:bn\/)?(?:booking\/(?:track|[a-f0-9]{32}(?:\/pay)?)|tours|events|visa|resorts|houseboats|destinations|offers|plan-trip|contact|faq|domestic-tours|international-tours|offbeat-tours|book)(?![\w-])(?:\/[\w\-.%]*[\w\-%])*)/g;
@@ -38,8 +38,7 @@ function Rich({ text }: { text: string }) {
   );
 }
 
-export function AssistantChat({ name, greeting, suggestions, locale, whatsapp, labels, pillClass, labelClass }: Props) {
-  const [open, setOpen] = useState(false);
+export function AssistantChat({ name, greeting, suggestions, locale, whatsapp, labels, open, onClose }: Props) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [chat, setChat] = useState('');
   const [text, setText] = useState('');
@@ -53,10 +52,12 @@ export function AssistantChat({ name, greeting, suggestions, locale, whatsapp, l
   }, []);
   useEffect(() => { try { sessionStorage.setItem(STORE, JSON.stringify({ chat, msgs: msgs.slice(-30) })); } catch { /* full */ } }, [chat, msgs]);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }); }, [msgs, busy, open]);
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
   useEffect(() => {
     if (!open) return;
     setTimeout(() => input.current?.focus(), 50);
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
@@ -77,21 +78,14 @@ export function AssistantChat({ name, greeting, suggestions, locale, whatsapp, l
 
   return (
     <>
-      <button type="button" onClick={() => setOpen((o) => !o)} className={pillClass} aria-label={labels.open} aria-expanded={open} aria-controls="vc-ai-panel" data-testid="ai-open">
-        <span className={labelClass}>{labels.open}</span>
-        <span className="relative grid size-10 place-items-center rounded-full bg-gradient-to-br from-forest-700 to-forest-950 text-white">
-          <Sparkles aria-hidden className="size-[1.15rem]" />
-          <span aria-hidden className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-ember-600 ring-2 ring-white" />
-        </span>
-      </button>
       {open ? (
         <section id="vc-ai-panel" role="dialog" aria-label={name} data-testid="ai-panel"
-          className="fixed inset-x-2 bottom-2 z-50 flex h-[min(80vh,600px)] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-20px_rgba(18,21,48,.55)] ring-1 ring-black/5 sm:inset-x-auto sm:bottom-5 sm:right-20 sm:w-[380px]">
+          className="fixed inset-x-2 bottom-2 z-50 flex h-[min(80vh,600px)] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-20px_rgba(18,21,48,.55)] ring-1 ring-black/5 sm:inset-x-auto sm:bottom-5 sm:right-4 sm:w-[380px]">
           <header className="flex items-center gap-3 bg-forest-900 px-4 py-3 text-white">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10"><Sparkles aria-hidden className="size-5" /></span>
             <div className="min-w-0 flex-1"><p className="truncate font-bold leading-tight">{name}</p><p className="text-xs text-white/70">{labels.subtitle}</p></div>
             {msgs.length ? <button type="button" onClick={() => { setMsgs([]); setChat(''); setErr(''); }} className="grid size-8 place-items-center rounded-md hover:bg-white/10" aria-label={labels.restart} title={labels.restart}><RotateCcw aria-hidden className="size-4" /></button> : null}
-            <button type="button" onClick={() => setOpen(false)} className="grid size-8 place-items-center rounded-md hover:bg-white/10" aria-label={labels.close}><X aria-hidden className="size-5" /></button>
+            <button type="button" onClick={onClose} className="grid size-8 place-items-center rounded-md hover:bg-white/10" aria-label={labels.close}><X aria-hidden className="size-5" /></button>
           </header>
           <div ref={list} className="flex-1 space-y-3 overflow-y-auto bg-sand-50 px-3 py-4 text-[0.94rem] leading-relaxed" aria-live="polite">
             <div className="max-w-[88%] rounded-2xl rounded-tl-sm bg-white px-3.5 py-2.5 text-ink-900 ring-1 ring-sand-200"><Rich text={greeting} /></div>

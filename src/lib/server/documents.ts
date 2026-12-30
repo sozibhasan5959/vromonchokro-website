@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { execute, query, queryOne } from '../db';
+import { DOC_GROUP_LABEL, groupOf, isOff, type DocGroup } from '../doc-library';
 import { uploadRoot, sniffType } from './uploads';
 import type { Booking } from './bookings';
 
@@ -11,7 +12,7 @@ import type { Booking } from './bookings';
  * The checklist comes from the booked visa / tour / event ("Documents to collect" in the ERP) plus extra items
  * staff add on the booking. Files live in a private folder, never under /uploads, and are served only to staff.
  */
-export type DocItem = { key: string; label_bn: string; label_en: string; note_bn: string; note_en: string; required: boolean };
+export type DocItem = { key: string; label_bn: string; label_en: string; note_bn: string; note_en: string; required: boolean; /** Who needs it: everyone, job holders, students ... */ group: DocGroup };
 export type DocFile = { id: number; item_key: string; label: string; original_name: string; mime: string; size: number; uploaded_by: 'customer' | 'staff'; created_at: string };
 
 export const DOC_MAX_BYTES = 10 * 1048576;
@@ -34,7 +35,6 @@ function privatePath(rel: string) {
 }
 
 const keyOf = (label: string) => `d${crypto.createHash('sha1').update(label.trim().toLowerCase()).digest('hex').slice(0, 10)}`;
-const no = (v: unknown) => /^(no|না|optional|ঐচ্ছিক|0|false)$/i.test(String(v ?? '').trim());
 
 /** A checklist stored as JSON (the ERP repeater): [{label_bn, label_en, note_bn, note_en, required}] */
 export function parseDocItems(json: unknown, prefix = ''): DocItem[] {
@@ -44,12 +44,13 @@ export function parseDocItems(json: unknown, prefix = ''): DocItem[] {
   const out: DocItem[] = [];
   for (const r of rows as Record<string, unknown>[]) {
     const bn = String(r?.label_bn ?? '').trim().slice(0, 190), en = String(r?.label_en ?? '').trim().slice(0, 190);
-    if (!bn && !en) continue;
-    const key = prefix + keyOf(en || bn);
+    if ((!bn && !en) || isOff(r?.show)) continue;
+    const group = groupOf(r?.for);
+    const key = prefix + keyOf((group === 'all' ? '' : `${group}|`) + (en || bn));
     if (out.some((x) => x.key === key)) continue;
-    out.push({ key, label_bn: bn || en, label_en: en || bn, note_bn: String(r?.note_bn ?? '').trim().slice(0, 300), note_en: String(r?.note_en ?? '').trim().slice(0, 300), required: !no(r?.required) });
+    out.push({ key, label_bn: bn || en, label_en: en || bn, note_bn: String(r?.note_bn ?? '').trim().slice(0, 300), note_en: String(r?.note_en ?? '').trim().slice(0, 300), required: !isOff(r?.required), group });
   }
-  return out.slice(0, 30);
+  return out.slice(0, 40);
 }
 
 const TABLES: Record<string, string> = { tour: 'tours', event: 'events', visa: 'visas' };
@@ -60,7 +61,8 @@ export async function checklistFor(b: Booking): Promise<DocItem[]> {
   let fromItem: DocItem[] = [];
   if (table && (b.item_id || b.item_slug)) {
     const row = await queryOne<{ doc_items: string | null }>(`SELECT doc_items FROM ${table} WHERE ${b.item_id ? 'id' : 'slug'} = ?`, [b.item_id || b.item_slug]).catch(() => null);
-    fromItem = parseDocItems(row?.doc_items);
+    // A paper only some applicants need cannot hold the booking up: it stays optional, and says who it is for.
+    fromItem = parseDocItems(row?.doc_items).map((d) => (d.group === 'all' ? d : { ...d, required: false, label_bn: `${d.label_bn} (${DOC_GROUP_LABEL[d.group].bn})`, label_en: `${d.label_en} (${DOC_GROUP_LABEL[d.group].en})` }));
   }
   const extra = parseDocItems(b.doc_items, 'x');
   return [...fromItem, ...extra.filter((x) => !fromItem.some((y) => y.label_en === x.label_en))];

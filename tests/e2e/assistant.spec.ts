@@ -127,6 +127,7 @@ test.describe.serial('AI assistant with automatic provider switching', () => {
   test('guest asks on the website: limit-hit and broken providers are skipped and rested, the next one answers', async ({ page }) => {
     hits.limit = 0; hits.down = 0; hits.ok = 0;
     await page.goto('/');
+    await page.getByTestId('support-open').click();
     await page.getByTestId('ai-open').click();
     const panel = page.getByTestId('ai-panel');
     await expect(panel).toContainText('Chokro AI');
@@ -149,6 +150,7 @@ test.describe.serial('AI assistant with automatic provider switching', () => {
     expect([hits.limit, hits.down, hits.ok]).toEqual([1, 1, 2]);
     // The conversation survives moving to another page.
     await page.goto('/tours');
+    await page.getByTestId('support-open').click();
     await page.getByTestId('ai-open').click();
     await expect(page.getByTestId('ai-panel').getByTestId('ai-reply')).toHaveCount(2);
   });
@@ -166,6 +168,7 @@ test.describe.serial('AI assistant with automatic provider switching', () => {
     await expect(erpPage.getByRole('link', { name: 'Open AI chats' })).toBeVisible();
 
     await page.goto('/bn');
+    await page.getByTestId('support-open').click();
     await page.getByTestId('ai-open').click();
     const panel = page.getByTestId('ai-panel');
     await panel.getByLabel('আপনার প্রশ্ন লিখুন…').fill('Where is the pickup?');
@@ -178,6 +181,7 @@ test.describe.serial('AI assistant with automatic provider switching', () => {
     const works = await provider('E2E Works');
     await erp({ action: 'provider.toggle', id: works.id, is_enabled: false });
     await page.goto('/');
+    await page.getByTestId('support-open').click();
     await page.getByTestId('ai-open').click();
     const panel = page.getByTestId('ai-panel');
     await panel.getByLabel('Type your question…').fill('Anyone there?');

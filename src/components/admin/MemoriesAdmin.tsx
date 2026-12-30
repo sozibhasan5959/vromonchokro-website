@@ -39,7 +39,7 @@ export function AddMemory() {
   const [media, setMedia] = useState<Media[]>([]);
   const [pick, setPick] = useState<'image' | 'video' | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!open) return <button type="button" className={btn.primary} onClick={() => setOpen(true)}><Plus className="size-4" />Add a memory</button>;
+  if (!open) return <button type="button" className={btn.primary} onClick={() => setOpen(true)}><Plus className="size-4" />Add a memory or review</button>;
   return (
     <form className="mb-6 grid gap-3 rounded-xl border border-ink-100 bg-white p-5 md:grid-cols-2" onSubmit={async (e) => {
       e.preventDefault();
@@ -55,7 +55,7 @@ export function AddMemory() {
       <label className="text-sm font-medium">Guest location<input name="location" className={`${inputCls} mt-1`} /></label>
       <label className="text-sm font-medium">Facebook / Instagram / TikTok / YouTube link<input name="social_url" placeholder="https://www.instagram.com/reel/…" className={`${inputCls} mt-1`} /></label>
       <label className="text-sm font-medium">Star rating<select name="rating" defaultValue="" className={`${inputCls} mt-1`}><option value="">No rating</option>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} stars</option>)}</select></label>
-      <label className="text-sm font-medium md:col-span-2">Story or caption<textarea name="story" rows={2} className={`${inputCls} mt-1`} /></label>
+      <label className="text-sm font-medium md:col-span-2">Review, story or caption<textarea name="story" rows={3} className={`${inputCls} mt-1`} /></label>
       <div className="md:col-span-2">
         <div className="flex flex-wrap gap-2">
           {media.map((m, i) => (

@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Inbox, Mail, Users2, Map, CalendarDays, MapPin, Stamp, Hotel, Ship, Newspaper, Tags, FileText,
-  LayoutTemplate, GalleryHorizontal, MessageSquareQuote, HelpCircle, Images, FolderOpen, Menu as MenuIcon, Settings,
+  LayoutTemplate, PanelsTopLeft, GalleryHorizontal, MessageSquareQuote, HelpCircle, Images, FolderOpen, Menu as MenuIcon, Settings,
   ChevronDown, Search, Rocket, ArrowRightLeft, UserCog, History, DatabaseBackup, KeyRound, LogOut, X, ExternalLink, CalendarCheck, CalendarPlus, Wallet, CreditCard, Type, TicketPercent, Heart, Receipt, Contact, ListChecks, UsersRound, CalendarRange,
   ConciergeBell, Fingerprint, Palette, Clapperboard, ChartColumn, BedDouble, Bot, MessagesSquare, TrendingUp, BellRing, Sparkles, Route, Activity, Eraser, Gauge,
 } from 'lucide-react';
@@ -22,7 +22,7 @@ const ICONS = {
   'hero-slides': GalleryHorizontal, testimonials: MessageSquareQuote, faqs: HelpCircle, gallery: Images, media: FolderOpen, menu: MenuIcon,
   settings: Settings, 'page-seo': Search, seo: Rocket, bookings: CalendarCheck, 'new-booking': CalendarPlus, payments: Wallet, 'payment-settings': CreditCard, assistant: Bot, 'ai-chats': MessagesSquare, 'site-text': Type, redirects: ArrowRightLeft, users: UserCog, logs: History, backup: DatabaseBackup, account: KeyRound,
   offers: TicketPercent, memories: Heart, expenses: Receipt, customers: Contact, services: ConciergeBell, attendance: Fingerprint, customize: Palette, welcome: Clapperboard, reports: ChartColumn, rooms: BedDouble,
-  tasks: ListChecks, team: UsersRound, availability: CalendarRange, sales: TrendingUp, notifications: BellRing, dream: Sparkles, plans: Route, analytics: Activity, cleanup: Eraser, results: Gauge,
+  tasks: ListChecks, team: UsersRound, availability: CalendarRange, sales: TrendingUp, notifications: BellRing, dream: Sparkles, plans: Route, analytics: Activity, cleanup: Eraser, results: Gauge, cms: PanelsTopLeft,
 } as const;
 const FOLDED = ['Travel content', 'Blog & pages', 'Offers & memories', 'Homepage', 'Site'];
 export type IconKey = keyof typeof ICONS;

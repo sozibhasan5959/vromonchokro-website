@@ -34,7 +34,7 @@ test.describe('hero search', () => {
     await page.getByRole('button', { name: 'শিশু +' }).click();
     await page.getByRole('button', { name: 'প্রাপ্তবয়স্ক +' }).click();
     await page.getByRole('button', { name: 'ঠিক আছে' }).click();
-    await expect(dock.locator('#sd-p')).toContainText('৩ প্রাপ্তবয়স্ক · ১ শিশু');
+    await expect(dock.locator('#sd-p')).toContainText('৩ প্রাপ্তবয়স্ক, ১ শিশু');
     await dock.getByRole('button', { name: 'খুঁজুন' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'খোঁজা হচ্ছে' })).toBeVisible();
     await expect(page).toHaveURL(/\/bn\/search\?.*type=houseboat/);

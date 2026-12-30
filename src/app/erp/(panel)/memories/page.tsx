@@ -6,7 +6,7 @@ import { parseVideo } from '@/lib/video';
 import { AddMemory, ExternalPost, MemoryActions } from '@/components/admin/MemoriesAdmin';
 import { Badge, PageTitle, fmtDate } from '@/components/admin/ui';
 
-export const metadata = { title: 'Guest memories' };
+export const metadata = { title: 'Guest memories & reviews' };
 export const dynamic = 'force-dynamic';
 
 const TABS = [['pending', 'Waiting for review'], ['approved', 'On the website'], ['rejected', 'Rejected']] as const;
@@ -20,7 +20,7 @@ export default async function MemoriesAdminPage({ searchParams }: { searchParams
   const n = (k: string) => Number(counts.find((c) => c.status === k)?.n || 0);
   return (
     <>
-      <PageTitle title="Guest memories" sub="Photos, videos and post links guests share on /memories. Nothing shows on the website until you approve it." actions={<><Link href="/memories" target="_blank" className="text-sm font-semibold text-forest-700 hover:underline">View page</Link></>} />
+      <PageTitle title="Guest memories & reviews" sub="Reviews, photos and videos guests send from the website. Nothing shows there until you approve it." actions={<><Link href="/memories" target="_blank" className="text-sm font-semibold text-forest-700 hover:underline">View page</Link></>} />
       <AddMemory />
       {rows === null ? <p className="mt-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-800">Import database/migrations/006_offers_media_memories.sql to turn on guest memories.</p> : null}
       <nav className="my-4 flex flex-wrap gap-2" aria-label="Filter">
@@ -37,7 +37,7 @@ export default async function MemoriesAdminPage({ searchParams }: { searchParams
               <li key={m.id} className="rounded-xl border border-ink-100 bg-white p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-forest-950">{m.name} {m.is_featured ? <span className="ml-1 text-xs text-amber-600">★ featured</span> : null}</p>
+                    <p className="font-semibold text-forest-950">{m.name} {!media.length && !m.social_url ? <span className="ml-1.5 rounded-full bg-river-100 px-2 py-0.5 text-xs font-semibold text-river-800">Review</span> : null}{m.is_featured ? <span className="ml-1 text-xs text-amber-600">★ featured</span> : null}</p>
                     <p className="text-sm text-ink-500">{[m.trip, m.location, m.phone, m.email].filter(Boolean).join(' · ')}</p>
                   </div>
                   <div className="text-right text-xs text-ink-500"><Badge value={m.status} /><br />{fmtDate(m.created_at, true)}{m.source === 'staff' ? ' · added by staff' : ''}{m.reviewer ? <><br />by {m.reviewer}</> : null}</div>

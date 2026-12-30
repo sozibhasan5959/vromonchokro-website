@@ -1,22 +1,21 @@
 import { z } from 'zod';
 import { handle, json } from '@/lib/server/api';
 import { publicFormGuard } from '@/lib/server/public-forms';
-import { queryOne } from '@/lib/db';
-import { lp } from '@/lib/i18n';
+import { readTrackId, track } from '@/lib/server/track';
 
-const schema = z.object({ invoice: z.string().trim().max(30), phone: z.string().trim().max(30), locale: z.enum(['bn', 'en']).default('en') });
+const schema = z.object({ q: z.string().trim().max(40), second: z.string().trim().max(40).optional(), locale: z.enum(['bn', 'en']).default('en') });
 
-/** Invoice number + the phone used at booking -> the customer's booking page. Both must match. */
+/** Any one of: invoice number, trip plan ID, enquiry number, phone. Both a number and the phone open the whole booking. */
 export async function POST(req: Request) {
   return handle(async () => {
-    await publicFormGuard('booking-track', 8);
+    await publicFormGuard('booking-track', 12);
     const p = schema.safeParse(await req.json().catch(() => ({})));
-    if (!p.success) return json({ error: 'formError' }, 422);
-    const digits = p.data.phone.replace(/\D/g, '').slice(-10);
-    const inv = p.data.invoice.toUpperCase().replace(/\s/g, '');
-    if (digits.length < 10 || !/^VC-\d{4}-\d{5}$/.test(inv)) return json({ error: 'notFound' }, 404);
-    const b = await queryOne<{ token: string; phone: string }>('SELECT token, phone FROM bookings WHERE invoice_no = ?', [inv]);
-    if (!b || b.phone.replace(/\D/g, '').slice(-10) !== digits) return json({ error: 'notFound' }, 404);
-    return json({ ok: true, url: lp(p.data.locale, `/booking/${b.token}`) });
+    const id = p.success ? readTrackId(p.data.q) : null;
+    if (!p.success || !id) return json({ error: 'badId' }, 422);
+    const second = p.data.second ? readTrackId(p.data.second) : null;
+    // The second box asks for the other kind of number; the same kind twice proves nothing.
+    if (p.data.second && (!second || (second.kind === 'phone') === (id.kind === 'phone'))) return json({ error: 'badId' }, 422);
+    const r = await track(id, second, p.data.locale);
+    return r ? json({ ok: true, ...r }) : json({ error: 'notFound' }, 404);
   });
 }

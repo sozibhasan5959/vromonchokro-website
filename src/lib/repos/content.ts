@@ -2,6 +2,7 @@ import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { query, queryOne, PUBLISHED } from '../db';
 import { parseJson } from '../i18n';
+import { waNumber } from '../phone';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Row = Record<string, any>;
@@ -16,6 +17,8 @@ export const getSettings = cached(async () => {
   const rows = await query<{ setting_key: string; setting_value: string }>('SELECT setting_key, setting_value FROM settings');
   const out: Record<string, any> = {};
   for (const r of rows) out[r.setting_key] = parseJson(r.setting_value, {});
+  // Typed as +880..., 01... or with spaces: every wa.me link and "+..." label needs the plain number with country code.
+  if (out.business?.whatsapp) out.business = { ...out.business, whatsapp: waNumber(String(out.business.whatsapp)) };
   return out as {
     business: Row; social: Row; seo: Row; stats: { value: string; label_bn: string; label_en: string }[];
     announcement: Row; footer: Row; integrations: Row; invoice?: Row; booking?: Row; media?: Row; appearance?: Row; hero?: Row; customize?: Row; ui_text?: { bn?: Record<string, string>; en?: Record<string, string> };
@@ -113,7 +116,7 @@ export const getEvent = cached(
 export const listVisas = cached(
   async (limit?: number) =>
     query<Row>(
-      `SELECT id, slug, country_bn, country_en, title_bn, title_en, processing_time_bn, processing_time_en, fee, currency, cover_image, is_featured
+      `SELECT id, slug, country_bn, country_en, title_bn, title_en, processing_time_bn, processing_time_en, fee, currency, fee_items, fee_note_bn, fee_note_en, cover_image, is_featured
          FROM visas WHERE ${PUBLISHED} ORDER BY is_featured DESC, sort_order, id${limit ? ` LIMIT ${Math.floor(limit)}` : ''}`,
     ),
   'visas',

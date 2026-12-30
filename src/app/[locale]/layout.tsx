@@ -69,7 +69,6 @@ export default async function SiteLayout({ children, params }: { children: React
   const showOffer = popup && (w.popup_mode === 'auto' || w.popup_mode === 'offer');
   const picks = !showOffer && (w.popup_mode === 'auto' || w.popup_mode === 'picks') ? await popupPicks().catch(() => []) : [];
   const popupUp = showOffer ? { offer: popupOffer(popup, locale, t) } : picks.length ? { picks: popupPackages(picks, locale, t) } : null;
-  const ann = s.announcement?.enabled ? { text: pick(s.announcement, 'text', locale), url: s.announcement.url } : null;
 
   return (
     <html lang={locale === 'bn' ? 'bn-BD' : 'en'} suppressHydrationWarning>
@@ -81,13 +80,11 @@ export default async function SiteLayout({ children, params }: { children: React
           items={toNav(menu.header, locale)}
           phone={b.phone_primary || ''}
           whatsapp={b.whatsapp || ''}
-          email={b.email || ''}
           brand={pick(b, 'name', locale)}
           logo={siteLogo}
-          announcement={ann}
           bookUrl={cz.book_url || '/book'}
           showTrack={cz.show_track}
-          labels={{ menu: t.menu, close: t.close, planTrip: (locale === 'bn' ? cz.book_label_bn : cz.book_label_en) || t.bookATrip, track: (locale === 'bn' ? cz.track_label_bn : cz.track_label_en) || t.myBooking, admin: t.adminPortal, call: t.call, whatsapp: t.whatsapp, language: t.language, languageCode: t.languageCode, skip: t.skip }}
+          labels={{ menu: t.menu, close: t.close, planTrip: (locale === 'bn' ? cz.book_label_bn : cz.book_label_en) || t.bookATrip, track: (locale === 'bn' ? cz.track_label_bn : cz.track_label_en) || t.myBooking, call: t.call, whatsapp: t.whatsapp, language: t.language, languageCode: t.languageCode, skip: t.skip }}
         />
         <main id="main">{children}</main>
         <SeenBeacon />
@@ -96,11 +93,11 @@ export default async function SiteLayout({ children, params }: { children: React
           <OfferPopup {...popupUp} seconds={w.popup_seconds} delay={w.popup_delay} repeat={w.popup_repeat} homeOnly={w.popup_pages === 'home'} labels={popupLabels(t)} />
         ) : null}
         <ContactStack
-          phone={b.phone_primary || ''}
-          whatsapp={b.whatsapp || ''}
-          facebook={s.social?.facebook}
-          labels={{ call: t.fabHotline, messenger: t.fabMessenger, whatsapp: t.fabWhatsapp, online: t.fabOnline }}
-          assistant={aiOn ? {
+          phone={cz.support_call ? b.phone_primary || '' : ''}
+          whatsapp={cz.support_whatsapp ? b.whatsapp || '' : ''}
+          facebook={cz.support_messenger ? s.social?.facebook : undefined}
+          labels={{ support: t.fabSupport, close: t.close, call: t.fabHotline, messenger: t.fabMessenger, whatsapp: t.fabWhatsapp }}
+          assistant={aiOn && cz.support_ai ? {
             name: ai.name, locale, greeting: locale === 'en' ? ai.greeting_en : ai.greeting_bn,
             suggestions: (locale === 'en' ? ai.suggestions_en : ai.suggestions_bn).split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 4),
             labels: { open: t.aiOpen, subtitle: t.aiSubtitle, placeholder: t.aiPlaceholder, send: t.aiSend, close: t.close, disclaimer: t.aiDisclaimer, typing: t.aiTyping, error: t.aiError, tooMany: t.aiTooMany, restart: t.aiRestart },

@@ -4,6 +4,7 @@ import { adminGuard, handle, HttpError, json } from '@/lib/server/api';
 import { can, logActivity } from '@/lib/server/auth';
 import { readJson } from '@/lib/server/admin-resource';
 import { DICTIONARIES } from '@/lib/dictionary';
+import { PART_LINES } from '@/lib/site-parts';
 import { cleanText } from '@/lib/server/sanitize';
 
 /** Save interface-text overrides. Only keys that exist in the dictionary and differ from the default are stored. */
@@ -15,9 +16,9 @@ export function PUT(req: Request) {
     for (const lang of ['bn', 'en'] as const) {
       const src = b[lang];
       if (src && typeof src !== 'object') throw new HttpError(422, 'Invalid data');
-      const base = DICTIONARIES[lang] as Record<string, string>;
+      const base: Record<string, string> = { ...(DICTIONARIES[lang] as Record<string, string>), ...PART_LINES[lang] };
       for (const [k, v] of Object.entries(src || {})) {
-        if (!(k in base) || typeof v !== 'string') continue;
+        if (!Object.hasOwn(base, k) || typeof v !== 'string') continue;
         const clean = cleanText(v, 600);
         if (clean && clean !== base[k]) out[lang][k] = clean;
       }

@@ -4,7 +4,7 @@ import { PageHero } from '@/components/site/misc';
 import { PostCard } from '@/components/site/cards';
 import { getPageSeo, listBlogCategories, listPosts } from '@/lib/repos/content';
 import { ctx, firstParam } from '@/lib/page';
-import { isLocale, lp, pick } from '@/lib/i18n';
+import { isLocale, lp, pick, pageIntro } from '@/lib/i18n';
 import { buildMetadata } from '@/lib/seo';
 import { cn } from '@/lib/cn';
 
@@ -23,7 +23,7 @@ export default async function BlogPage({ params, searchParams }: Props) {
   const title = pick(seo, 'title', locale) || t.blog;
   return (
     <>
-      <PageHero locale={locale} title={title} image={seo?.og_image} intro={pick(seo, 'description', locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
+      <PageHero locale={locale} title={title} image={seo?.og_image} intro={pageIntro(seo, locale)} crumbs={[{ label: t.breadcrumbHome, href: '/' }, { label: title }]} />
       <div className="container-x py-10 md:py-14">
         <nav className="scroll-rail auto-cols-max gap-2" aria-label={t.blog}>
           {[{ slug: undefined, name_bn: t.filterAll, name_en: t.filterAll }, ...cats].map((c) => (

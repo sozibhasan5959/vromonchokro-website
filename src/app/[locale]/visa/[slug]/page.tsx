@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
 import { parseDocItems } from '@/lib/server/documents';
 import { notFound } from 'next/navigation';
-import { Clock, Globe2, Wallet } from 'lucide-react';
+import { Clock, FileCheck2, Globe2, Wallet } from 'lucide-react';
 import { Html, JsonLd, breadcrumbLd } from '@/components/site/misc';
 import { PackageView, PvSection } from '@/components/site/PackageView';
 import { BookingAside } from '@/components/site/BookingAside';
-import { VisaRow } from '@/components/site/cards';
+import { VisaFeeCard, VisaRow } from '@/components/site/cards';
+import { DOC_GROUPS } from '@/lib/doc-library';
 import { getVisa, listVisas } from '@/lib/repos/content';
 import { ctx } from '@/lib/page';
 import { formatMoney, isFallback, isLocale, pick } from '@/lib/i18n';
 import { buildMetadata, siteUrl } from '@/lib/seo';
+
+const GROUP_KEY = { all: 'docForAll', job: 'docForJob', business: 'docForBusiness', student: 'docForStudent', child: 'docForChild', family: 'docForFamily', other: 'docForOther' } as const;
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -49,19 +52,30 @@ export default async function VisaDetail({ params }: Props) {
         ].filter((f) => f.value)}
         aside={<BookingAside locale={locale} t={t} price={v.fee} currency={v.currency} priceLabel={t.visaFee} priceNote={pick(v, 'fee_note', locale)} itemType="visa" itemSlug={v.slug} itemTitle={title} phone={b.phone_primary} whatsapp={b.whatsapp} kind="visa" showTravelDetails={false} />}
       >
-        {req ? (
+        {fee || pick(v, 'fee_note', locale) || v.fee_items ? <div id="fee" className="scroll-mt-28"><PvSection><VisaFeeCard v={v} locale={locale} t={t} /></PvSection></div> : null}
+        {docList.length ? (
           <PvSection title={t.requiredDocs}>
-            {isFallback(v, 'requirements', locale) ? <p className="mb-4 text-sm text-ink-500">{t.translationNote}</p> : null}
-            <Html html={req} />
+            <div className="space-y-6" data-testid="visa-doc-list">
+              {DOC_GROUPS.map((g) => {
+                const items = docList.filter((d) => d.group === g);
+                return items.length ? (
+                  <div key={g}>
+                    {docList.some((d) => d.group !== 'all') ? <h3 className="mb-2 font-bold text-forest-950">{t[GROUP_KEY[g]]}</h3> : null}
+                    <ul className="grid gap-x-8 gap-y-2.5 sm:grid-cols-2">
+                      {items.map((d) => (
+                        <li key={d.key} className="flex gap-3"><FileCheck2 aria-hidden className="mt-0.5 size-5 shrink-0 text-ember-600" /><span className="leading-snug text-ink-900"><span className="font-semibold">{locale === 'en' ? d.label_en : d.label_bn}</span>{d.required ? '' : ` (${t.docOptional})`}{(locale === 'en' ? d.note_en : d.note_bn) ? <span className="block text-sm text-ink-500">{locale === 'en' ? d.note_en : d.note_bn}</span> : null}</span></li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null;
+              })}
+            </div>
           </PvSection>
         ) : null}
-        {docList.length ? (
-          <PvSection title={t.docsBeforeBooking}>
-            <ul className="space-y-2" data-testid="visa-doc-list">
-              {docList.map((d) => (
-                <li key={d.key} className="flex gap-2"><span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-forest-700" /><span><b className="font-semibold text-ink-900">{locale === 'en' ? d.label_en : d.label_bn}</b>{d.required ? '' : ` (${t.docOptional})`}{(locale === 'en' ? d.note_en : d.note_bn) ? <span className="text-ink-500"> · {locale === 'en' ? d.note_en : d.note_bn}</span> : null}</span></li>
-              ))}
-            </ul>
+        {req ? (
+          <PvSection title={docList.length ? t.docMore : t.requiredDocs}>
+            {isFallback(v, 'requirements', locale) ? <p className="mb-4 text-sm text-ink-500">{t.translationNote}</p> : null}
+            <Html html={req} />
           </PvSection>
         ) : null}
         {pick(v, 'content', locale) ? <PvSection><Html html={pick(v, 'content', locale)} /></PvSection> : null}

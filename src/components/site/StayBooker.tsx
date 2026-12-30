@@ -105,7 +105,7 @@ export function StayBooker({ slug, locale, t, holdMinutes, boat }: { slug: strin
   // Open on the date the guest already searched for (search bar or ?date=), so they are not asked twice.
   useEffect(() => {
     const trip = readTrip();
-    if (trip.date) { setCi(trip.date); setCo(addDays(trip.date, 1)); setMonth(trip.date.slice(0, 7)); setCalOpen(false); }
+    if (trip.date) { setCi(trip.date); setCo(trip.end && trip.end > trip.date ? trip.end : addDays(trip.date, 1)); setMonth(trip.date.slice(0, 7)); setCalOpen(false); }
     if (trip.adults) setAdults(trip.adults);
     if (trip.children) setChildren(trip.children);
     void load(trip.date ? trip.date.slice(0, 7) : undefined);

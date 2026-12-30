@@ -44,7 +44,8 @@ export function HeroSlider({ slides, heading, sub, badge, children, video, poste
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
-      className="relative isolate bg-forest-950 pb-16 pt-16 text-center text-white md:pb-24 md:pt-24"
+      // Photo, headline and search box fit in one screen under the header, on a 15" laptop as well as on a large monitor.
+      className="relative isolate flex flex-col justify-center bg-forest-950 pb-10 pt-10 text-center text-white md:pb-12 md:pt-10 lg:min-h-[min(calc(100svh-4rem),46rem)] min-[1920px]:min-h-[min(calc(100svh-4rem),58rem)]"
     >
       {video ? <HeroVideoBg video={video} poster={poster} className="-z-20" /> : null}
       <div className="absolute inset-0 -z-20 overflow-hidden">
@@ -67,18 +68,18 @@ export function HeroSlider({ slides, heading, sub, badge, children, video, poste
 
       <div className="container-x">
         {show.badge && badge ? (
-          <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-sm font-medium text-white backdrop-blur">
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-sm font-medium text-white backdrop-blur">
             <span aria-hidden className="size-1.5 rounded-full bg-ember-500" />
             {badge}
           </p>
         ) : null}
         {/* Hidden headline stays for search engines and screen readers. */}
-        <h1 className={show.heading ? 'mx-auto max-w-4xl text-[2.4rem] font-bold leading-[1.08] text-white drop-shadow-[0_2px_18px_rgb(0_0_0/0.35)] md:text-[4.25rem]' : 'sr-only'}>{heading}</h1>
-        {show.sub && sub ? <p className="mx-auto mt-5 max-w-2xl text-base text-white/90 drop-shadow-[0_1px_10px_rgb(0_0_0/0.3)] md:text-lg">{sub}</p> : null}
+        <h1 className={show.heading ? 'mx-auto max-w-4xl text-[2.4rem] font-bold leading-[1.08] text-white drop-shadow-[0_2px_18px_rgb(0_0_0/0.35)] md:text-[clamp(3rem,4.6vw,5rem)]' : 'sr-only'}>{heading}</h1>
+        {show.sub && sub ? <p className="mx-auto mt-4 max-w-2xl text-base text-white/90 drop-shadow-[0_1px_10px_rgb(0_0_0/0.3)] md:text-lg">{sub}</p> : null}
       </div>
-      {show.search ? <div className="mt-10 md:mt-12">{children}</div> : <div aria-hidden className="h-24 md:h-40" />}
+      {show.search ? <div className="mt-7 md:mt-9">{children}</div> : <div aria-hidden className="h-24 md:h-40" />}
       {show.dots && slides.length > 1 ? (
-        <div className="mt-8 flex justify-center gap-2" aria-label="Slides">
+        <div className="mt-6 flex justify-center gap-2" aria-label="Slides">
           {slides.map((s, n) => (
             <button key={s.id} type="button" onClick={() => setI(n)} aria-current={n === i} aria-label={s.title}
               className={cn('h-1.5 rounded-full transition-all', n === i ? 'w-8 bg-ember-600' : 'w-1.5 bg-sand-300 hover:bg-ink-300')} />

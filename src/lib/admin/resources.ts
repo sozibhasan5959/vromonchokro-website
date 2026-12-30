@@ -3,7 +3,7 @@
 
 export type FieldType =
   | 'text' | 'textarea' | 'richtext' | 'number' | 'money' | 'select' | 'checkbox'
-  | 'datetime' | 'date' | 'image' | 'gallery' | 'slug' | 'lines' | 'repeater' | 'relation' | 'url' | 'video';
+  | 'datetime' | 'date' | 'image' | 'gallery' | 'slug' | 'lines' | 'repeater' | 'docs' | 'relation' | 'url' | 'video';
 
 export type Field = {
   name: string;            // column name; for i18n fields the base name (columns name_bn / name_en)
@@ -49,6 +49,7 @@ const STATUS: Field = {
 };
 const PUBLISH_AT: Field = { name: 'publish_at', label: 'Publish at (for Scheduled)', type: 'datetime', group: 'side', help: 'Bangladesh time. Goes live automatically at this time.' };
 const FEATURED: Field = { name: 'is_featured', label: 'Featured', type: 'checkbox', group: 'side' };
+const DOCS: Field = { name: 'doc_items', label: 'Papers to ask from the customer', type: 'docs', help: 'The customer sees this list on the page, and gets an upload box for each paper on their booking page. Files reach the booking in the ERP.' };
 const SORT: Field = { name: 'sort_order', label: 'Sort order', type: 'number', group: 'side', default: 0, help: 'Lower numbers show first.' };
 const SEO: Field[] = [
   { name: 'seo_title', label: 'SEO title', type: 'text', i18n: true, max: 255, group: 'seo', help: 'Leave empty to use the main title. About 60 characters.' },
@@ -87,7 +88,7 @@ export const RESOURCES: Resource[] = [
       { name: 'packages', label: 'Packages with prices', type: 'repeater', help: 'Standard, Deluxe, 4 star hotel … Each package shows on the tour page as a card with its photos and price, and the guest books that one. Leave empty when the tour has only one price.', subfields: [{ name: 'name_bn', label: 'Package name (বাংলা)' }, { name: 'name_en', label: 'Package name (English)' }, { name: 'price', label: 'Price per person (empty = on request)' }, { name: 'images', label: 'Photos', images: true }, { name: 'note_bn', label: 'Short description (বাংলা)', textarea: true }, { name: 'note_en', label: 'Short description (English)', textarea: true }, { name: 'includes_bn', label: 'What this package has, one per line (বাংলা)', textarea: true }, { name: 'includes_en', label: 'What this package has, one per line (English)', textarea: true }] },
       { name: 'itinerary', label: 'Day-by-day itinerary', type: 'repeater', subfields: [{ name: 'title_bn', label: 'Day title (বাংলা)' }, { name: 'title_en', label: 'Day title (English)' }, { name: 'body_bn', label: 'Plan (বাংলা)', textarea: true }, { name: 'body_en', label: 'Plan (English)', textarea: true }] },
       { name: 'gallery', label: 'Gallery', type: 'gallery' },
-      { name: 'doc_items', label: 'Documents to collect from the customer', type: 'repeater', help: 'Each item becomes an upload box on the customer\'s booking page (passport copy, photo, NID...). Files reach this booking in the ERP. Required: type no for optional items.', subfields: [{ name: 'label_bn', label: 'Document (বাংলা)' }, { name: 'label_en', label: 'Document (English)' }, { name: 'note_bn', label: 'Hint (বাংলা)' }, { name: 'note_en', label: 'Hint (English)' }, { name: 'required', label: 'Required? (yes / no)' }] },
+      DOCS,
       { name: 'category', label: 'Category', type: 'select', group: 'side', required: true, default: 'domestic', options: [{ value: 'domestic', label: 'Domestic' }, { value: 'international', label: 'International' }, { value: 'offbeat', label: 'Offbeat' }] },
       DEST,
       { name: 'cover_image', label: 'Cover image', type: 'image', group: 'side' },
@@ -111,7 +112,7 @@ export const RESOURCES: Resource[] = [
       { name: 'summary', label: 'Short summary', type: 'textarea', i18n: true },
       { name: 'content', label: 'Details', type: 'richtext', i18n: true },
       { name: 'gallery', label: 'Gallery', type: 'gallery' },
-      { name: 'doc_items', label: 'Documents to collect from the customer', type: 'repeater', help: 'Each item becomes an upload box on the customer\'s booking page (passport copy, photo, NID...). Files reach this booking in the ERP. Required: type no for optional items.', subfields: [{ name: 'label_bn', label: 'Document (বাংলা)' }, { name: 'label_en', label: 'Document (English)' }, { name: 'note_bn', label: 'Hint (বাংলা)' }, { name: 'note_en', label: 'Hint (English)' }, { name: 'required', label: 'Required? (yes / no)' }] },
+      DOCS,
       { name: 'start_at', label: 'Starts', type: 'datetime', group: 'side', required: true },
       { name: 'end_at', label: 'Ends', type: 'datetime', group: 'side', help: 'After this time the event moves to Past events automatically.' },
       { name: 'booking_open', label: 'Accept enquiries', type: 'checkbox', group: 'side', default: true },
@@ -152,8 +153,9 @@ export const RESOURCES: Resource[] = [
       { name: 'slug', label: 'URL slug', type: 'slug', required: true },
       { name: 'country', label: 'Country', type: 'text', i18n: true, required: true, max: 100 },
       { name: 'summary', label: 'Short summary', type: 'textarea', i18n: true },
-      { name: 'requirements', label: 'Required documents', type: 'richtext', i18n: true },
-      { name: 'doc_items', label: 'Documents to collect from the customer', type: 'repeater', help: 'Each item becomes an upload box on the customer\'s booking page (passport copy, photo, NID...). Files reach this booking in the ERP. Required: type no for optional items.', subfields: [{ name: 'label_bn', label: 'Document (বাংলা)' }, { name: 'label_en', label: 'Document (English)' }, { name: 'note_bn', label: 'Hint (বাংলা)' }, { name: 'note_en', label: 'Hint (English)' }, { name: 'required', label: 'Required? (yes / no)' }] },
+      { name: 'requirements', label: 'Required documents, written freely (shown under the list below when you use it)', type: 'richtext', i18n: true },
+      DOCS,
+      { name: 'fee_items', label: 'Price details (what the fee covers)', type: 'repeater', help: 'One row per part: Embassy fee, Service charge, Delivery ... The amount can be a number or a word like Free. Guests see it after pressing "See visa fee".', subfields: [{ name: 'label_bn', label: 'What for (বাংলা)' }, { name: 'label_en', label: 'What for (English)' }, { name: 'amount', label: 'Amount' }] },
       { name: 'content', label: 'Details', type: 'richtext', i18n: true },
       { name: 'processing_time', label: 'Processing time', type: 'text', i18n: true, max: 120, group: 'side' },
       { name: 'fee', label: 'Service fee', type: 'money', group: 'side', help: 'Leave empty to show "Contact for fee".' },
@@ -366,7 +368,8 @@ export const RESOURCES: Resource[] = [
     fields: [
       { name: 'page_key', label: 'Page key', type: 'slug', required: true, help: 'home, tours, events, visa, resorts, houseboats, blog, about, contact, faq ...' },
       { name: 'title', label: 'SEO title', type: 'text', i18n: true, max: 255 },
-      { name: 'description', label: 'Meta description', type: 'textarea', i18n: true, max: 500 },
+      { name: 'description', label: 'Description (for Google, and the line under the page title)', type: 'textarea', i18n: true, max: 500 },
+      { name: 'show_intro', label: 'Show the description under the page title', type: 'checkbox', default: true },
       { name: 'og_image', label: 'Banner image (top of the page) and social share image', type: 'image', help: 'Shown behind the page title on listing pages (tours, resorts, houseboats, visa, events, blog, offers, gallery, contact, FAQ ...) and when the page is shared.' },
     ],
   },

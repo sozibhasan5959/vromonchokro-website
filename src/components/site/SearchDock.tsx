@@ -8,14 +8,16 @@ import { BedDouble, CalendarDays, Compass, FileCheck2, MapPin, Minus, Plane, Plu
 import { lp, type Locale } from '@/lib/i18n';
 import { cn } from '@/lib/cn';
 import { saveTrip } from '@/lib/trip-prefill';
+import type { PartText } from '@/lib/site-parts';
 import { LogoWalker } from './LogoWalker';
 
 export type SearchType = 'tour' | 'event' | 'houseboat' | 'resort' | 'visa' | 'air';
 export type SearchOptions = Partial<Record<Exclude<SearchType, 'air'>, string[]>>;
-type Initial = { type?: string; q?: string; from?: string; date?: string; adults?: string; children?: string };
+type Initial = { type?: string; q?: string; from?: string; date?: string; end?: string; adults?: string; children?: string };
 
 type Props = {
   locale: Locale;
+  text: PartText<'search'>;
   options: SearchOptions;
   initial?: Initial;
   floating?: boolean;
@@ -24,46 +26,10 @@ type Props = {
 const TYPES: SearchType[] = ['tour', 'event', 'houseboat', 'resort', 'visa', 'air'];
 const ICONS = { tour: Compass, event: UsersRound, houseboat: Ship, resort: BedDouble, visa: FileCheck2, air: Plane };
 
-const TEXT = {
-  bn: {
-    tabs: { tour: 'ট্যুর প্যাকেজ', event: 'গ্রুপ ট্যুর', houseboat: 'হাউসবোট', resort: 'রিসোর্ট', visa: 'ভিসা প্রসেসিং', air: 'এয়ার টিকেট' },
-    where: { tour: 'গন্তব্য', event: 'কোথায় যাবেন', houseboat: 'হাওর / হাউসবোট', resort: 'এলাকা / রিসোর্ট', visa: 'কোন দেশের ভিসা', air: 'কোথায় যাবেন' },
-    ph: { tour: 'সাজেক, সুন্দরবন, শ্রীমঙ্গল…', event: 'নেপাল, কক্সবাজার, সাজেক…', houseboat: 'টাঙ্গুয়ার হাওর…', resort: 'কক্সবাজার, সাজেক…', visa: 'থাইল্যান্ড, মালয়েশিয়া…', air: 'কক্সবাজার, ব্যাংকক…' },
-    date: { tour: 'যাত্রার তারিখ', event: 'যাত্রার তারিখ', houseboat: 'যাত্রার তারিখ', resort: 'চেক-ইন', visa: 'সম্ভাব্য যাত্রার তারিখ', air: 'যাত্রার তারিখ' },
-    pax: { tour: 'ভ্রমণকারী', event: 'ভ্রমণকারী', houseboat: 'অতিথি', resort: 'অতিথি', visa: 'আবেদনকারী', air: 'যাত্রী' },
-    from: 'কোথা থেকে', fromPh: 'ঢাকা',
-    anyDate: 'যেকোনো দিন',
-    adults: 'প্রাপ্তবয়স্ক', adultsHint: '১২ বছর বা তার বেশি', children: 'শিশু', childrenHint: '২ থেকে ১১ বছর', applicants: 'আবেদনকারী', applicantsHint: 'যতজনের ভিসা লাগবে',
-    done: 'ঠিক আছে', person: 'জন', adultShort: 'প্রাপ্তবয়স্ক', childShort: 'শিশু',
-    search: 'খুঁজুন', airBtn: 'দাম জানতে চাই',
-    airNote: 'এয়ার টিকেট অনলাইনে বিক্রি হয় না। অনুরোধ পাঠালে আমাদের টিম দাম ও সময় জানিয়ে যোগাযোগ করবে।',
-    services: 'সেবা বেছে নিন',
-    overlayTitle: 'আপনার জন্য সেরা অপশন খোঁজা হচ্ছে', overlayAir: 'আপনার টিকেট অনুরোধ সাজানো হচ্ছে',
-    steps: ['গন্তব্য মেলানো হচ্ছে', 'তারিখ আর যাত্রীর তথ্য যোগ হচ্ছে', 'ফলাফল সাজানো হচ্ছে'],
-    stepsAir: ['রুট লেখা হচ্ছে', 'তারিখ আর যাত্রীর তথ্য যোগ হচ্ছে', 'অনুরোধ ফর্ম খোলা হচ্ছে'],
-    trust: ['নিজস্ব ট্যুর হোস্ট', 'মতিঝিলে অফিস', 'WhatsApp-এ সরাসরি কথা'],
-    everywhere: 'সব গন্তব্য', brand: 'ভ্রমণচক্র',
-  },
-  en: {
-    tabs: { tour: 'Tour packages', event: 'Group tours', houseboat: 'Houseboats', resort: 'Resorts', visa: 'Visa processing', air: 'Air tickets' },
-    where: { tour: 'Destination', event: 'Where to', houseboat: 'Haor / houseboat', resort: 'Area / resort', visa: 'Visa for', air: 'Flying to' },
-    ph: { tour: 'Sajek, Sundarbans, Sreemangal…', event: 'Nepal, Cox’s Bazar, Sajek…', houseboat: 'Tanguar Haor…', resort: 'Cox’s Bazar, Sajek…', visa: 'Thailand, Malaysia…', air: 'Cox’s Bazar, Bangkok…' },
-    date: { tour: 'Travel date', event: 'Travel date', houseboat: 'Travel date', resort: 'Check-in', visa: 'Planned travel date', air: 'Travel date' },
-    pax: { tour: 'Travellers', event: 'Travellers', houseboat: 'Guests', resort: 'Guests', visa: 'Applicants', air: 'Passengers' },
-    from: 'Flying from', fromPh: 'Dhaka',
-    anyDate: 'Any date',
-    adults: 'Adults', adultsHint: '12 years and above', children: 'Children', childrenHint: '2 to 11 years', applicants: 'Applicants', applicantsHint: 'People who need a visa',
-    done: 'Done', person: '', adultShort: 'adults', childShort: 'children',
-    search: 'Search', airBtn: 'Request a fare',
-    airNote: 'Air tickets are not sold online. Send a request and our team will call you with fares and timings.',
-    services: 'Choose a service',
-    overlayTitle: 'Finding the best options for you', overlayAir: 'Preparing your ticket request',
-    steps: ['Matching destinations', 'Adding your date and travellers', 'Sorting the results'],
-    stepsAir: ['Writing down your route', 'Adding your date and passengers', 'Opening the request form'],
-    trust: ['Our own tour hosts', 'Office in Motijheel', 'Talk to us on WhatsApp'],
-    everywhere: 'All destinations', brand: 'VromonChokro',
-  },
-} as const;
+/** What was typed in one tab. Every tab keeps its own, so a place picked under Tours never shows up under Visa. */
+type Values = { q: string; from: string; date: string; end: string; adults: number; children: number };
+const EMPTY: Values = { q: '', from: '', date: '', end: '', adults: 2, children: 0 };
+const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
 
 const clampInt = (v: string | undefined, min: number, max: number, dflt: number) => {
   const n = parseInt(v || '', 10);
@@ -75,17 +41,21 @@ const clampInt = (v: string | undefined, min: number, max: number, dflt: number)
  * through to the results page and on to the enquiry form, so the guest never retypes them.
  * Air tickets have no online inventory, so that tab opens a pre-filled enquiry instead.
  */
-export function SearchDock({ locale, options, initial, floating = true }: Props) {
+export function SearchDock({ locale, text: L, options, initial, floating = true }: Props) {
   const router = useRouter();
-  const L = TEXT[locale];
   const uid = useId().replace(/:/g, '');
   const id = 'sd';
-  const [type, setType] = useState<SearchType>(TYPES.includes(initial?.type as SearchType) ? (initial!.type as SearchType) : 'tour');
-  const [q, setQ] = useState(initial?.q || '');
-  const [from, setFrom] = useState(initial?.from || '');
-  const [date, setDate] = useState(initial?.date || '');
-  const [adults, setAdults] = useState(clampInt(initial?.adults, 1, 50, 2));
-  const [children, setChildren] = useState(clampInt(initial?.children, 0, 20, 0));
+  const first: SearchType = TYPES.includes(initial?.type as SearchType) ? (initial!.type as SearchType) : 'tour';
+  const [type, setType] = useState<SearchType>(first);
+  const [all, setAll] = useState<Record<SearchType, Values>>(() => ({
+    tour: EMPTY, event: EMPTY, houseboat: EMPTY, resort: EMPTY, visa: { ...EMPTY, adults: 1 }, air: { ...EMPTY, adults: 1 },
+    ...(initial ? { [first]: { q: initial.q || '', from: initial.from || '', date: initial.date || '', end: initial.end || '', adults: clampInt(initial.adults, 1, 50, first === 'visa' ? 1 : 2), children: clampInt(initial.children, 0, 20, 0) } } : {}),
+  }));
+  const { q, from, date, end, adults, children } = all[type];
+  const set = (v: Partial<Values>) => setAll((a) => ({ ...a, [type]: { ...a[type], ...v } }));
+  // A stay needs at least one night; a tour can come back the same day.
+  const minEnd = date ? (type === 'resort' ? nextDay(date) : date) : '';
+  const setDate = (d: string) => set({ date: d, end: end && d && end < (type === 'resort' ? nextDay(d) : d) ? '' : end });
   const [paxOpen, setPaxOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -108,8 +78,8 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
   const kids = isVisa ? 0 : children;
   const num = (n: number) => (locale === 'bn' ? n.toLocaleString('bn-BD') : String(n));
   const paxText = isVisa
-    ? `${num(adults)} ${L.person}`.trim()
-    : `${num(adults)} ${L.adultShort}${kids ? ` · ${num(kids)} ${L.childShort}` : ''}`;
+    ? `${num(adults)} ${adults === 1 ? L.personOne : L.person}`
+    : `${num(adults)} ${adults === 1 ? L.adultOne : L.adultShort}${kids ? `, ${num(kids)} ${kids === 1 ? L.childOne : L.childShort}` : ''}`;
   const suggestions = type === 'air' ? [] : options[type] || [];
 
   function submit(e: React.FormEvent) {
@@ -117,6 +87,7 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
     const p = new URLSearchParams();
     if (q.trim()) p.set('q', q.trim());
     if (date) p.set('date', date);
+    if (end && !isVisa) p.set('end', end);
     p.set('adults', String(adults));
     if (kids) p.set('children', String(kids));
     p.set('pax', String(adults + kids));
@@ -129,7 +100,8 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
       p.set('type', type);
       url = `${lp(locale, '/search')}?${p.toString()}`;
     }
-    saveTrip({ date: date || undefined, adults, children: kids });
+    // A visa date is when the papers go in, not a travel date: it must not land in a booking form.
+    if (!isVisa) saveTrip({ date: date || undefined, end: end || undefined, adults, children: kids });
     router.prefetch(url);
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     setPaxOpen(false);
@@ -149,10 +121,10 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
       <form
         role="search"
         onSubmit={submit}
-        className={floating ? 'relative z-10 mx-auto w-full max-w-[56rem] px-5' : ''}
+        className={floating ? 'relative z-10 mx-auto w-full max-w-[72rem] px-4 sm:px-5' : ''}
       >
         <div className="rounded-2xl border border-white/60 bg-white text-left text-ink-900 shadow-[0_30px_70px_-30px_rgb(7_31_23/0.6)]">
-          <div role="tablist" aria-label={L.services} className="no-scrollbar mx-3 flex gap-1.5 overflow-x-auto border-b border-sand-200 py-3 md:mx-5 md:py-4">
+          <div role="tablist" aria-label={L.services} className="no-scrollbar mx-3 flex gap-1.5 overflow-x-auto border-b border-sand-200 py-2.5 md:mx-4 lg:justify-center">
             {TYPES.map((k) => {
               const Icon = ICONS[k];
               const on = k === type;
@@ -176,35 +148,44 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
             })}
           </div>
 
-          <div id={`${uid}-panel`} role="tabpanel" className="p-3 md:p-5">
-            <div className={cn('grid gap-2.5 md:gap-3', type === 'air' ? 'md:grid-cols-[1fr_1fr_1fr_1fr_auto]' : 'md:grid-cols-[1.5fr_1fr_1fr_auto]')}>
+          <div id={`${uid}-panel`} role="tabpanel" className="p-3 md:p-4">
+            <div className={cn('grid grid-cols-2 gap-2.5', type === 'air' ? 'lg:grid-cols-[1fr_1fr_1fr_1fr_1fr_auto]' : isVisa ? 'lg:grid-cols-[1.6fr_1fr_1fr_auto]' : 'lg:grid-cols-[1.5fr_1fr_1fr_1.1fr_auto]')}>
               {type === 'air' ? (
                 <label htmlFor={`${id}-from`} className={box}>
                   <Plane aria-hidden className="size-5 shrink-0 -rotate-45 text-forest-700" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className={labelCls}>{L.from}</span>
-                    <input id={`${id}-from`} value={from} onChange={(e) => setFrom(e.target.value)} placeholder={L.fromPh} className="w-full bg-transparent text-base outline-none placeholder:text-ink-300" autoComplete="off" />
+                    <input id={`${id}-from`} value={from} onChange={(e) => set({ from: e.target.value })} placeholder={L.fromPh} className="w-full bg-transparent text-base outline-none placeholder:text-ink-300" autoComplete="off" />
                   </span>
                 </label>
               ) : null}
-              <label htmlFor={`${id}-q`} className={box}>
+              <label htmlFor={`${id}-q`} className={cn(box, type !== 'air' && 'col-span-2 lg:col-span-1')}>
                 <MapPin aria-hidden className="size-5 shrink-0 text-forest-700" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className={labelCls}>{L.where[type]}</span>
-                  <input id={`${id}-q`} list={suggestions.length ? `${id}-list` : undefined} value={q} onChange={(e) => setQ(e.target.value)} placeholder={L.ph[type]} className="w-full bg-transparent text-base outline-none placeholder:text-ink-300" autoComplete="off" />
+                  <input id={`${id}-q`} list={suggestions.length ? `${id}-list` : undefined} value={q} onChange={(e) => set({ q: e.target.value })} placeholder={L.ph[type]} className="w-full bg-transparent text-base outline-none placeholder:text-ink-300" autoComplete="off" />
                   {suggestions.length ? <datalist id={`${id}-list`}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist> : null}
                 </span>
               </label>
               <label htmlFor={`${id}-d`} className={box}>
-                <CalendarDays aria-hidden className="size-5 shrink-0 text-forest-700" />
+                <CalendarDays aria-hidden className="size-5 shrink-0 text-forest-700 max-sm:hidden" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className={labelCls}>{L.date[type]}</span>
                   <DateInput id={`${id}-d`} min={today || undefined} value={date} onChange={setDate} lang={locale} icon={false} aria-describedby={`${id}-d-hint`} className="w-full bg-transparent text-base outline-none placeholder:text-ink-300" />
                   <span id={`${id}-d-hint`} className="sr-only">{L.anyDate}</span>
                 </span>
               </label>
-              <div ref={paxRef} className="relative">
-                <button type="button" id={`${id}-p`} aria-haspopup="dialog" aria-expanded={paxOpen} onClick={() => setPaxOpen((v) => !v)} className={cn(box, 'w-full text-left', paxOpen && 'border-forest-600')}>
+              {type === 'visa' ? null : (
+                <label htmlFor={`${id}-end`} className={box}>
+                  <CalendarDays aria-hidden className="size-5 shrink-0 text-forest-700 max-sm:hidden" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className={labelCls}>{L.end[type]}</span>
+                    <DateInput id={`${id}-end`} min={minEnd || today || undefined} value={end} onChange={(v) => set({ end: v })} lang={locale} icon={false} className="w-full bg-transparent text-base outline-none placeholder:text-ink-300" />
+                  </span>
+                </label>
+              )}
+              <div ref={paxRef} className={cn('relative', !isVisa && 'col-span-2 lg:col-span-1')}>
+                <button type="button" id={`${id}-p`} aria-haspopup="dialog" aria-expanded={paxOpen} onClick={() => setPaxOpen((v) => !v)} className={cn(box, 'h-full w-full text-left', paxOpen && 'border-forest-600')}>
                   <Users aria-hidden className="size-5 shrink-0 text-forest-700" />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className={labelCls}>{L.pax[type]}</span>
@@ -213,18 +194,18 @@ export function SearchDock({ locale, options, initial, floating = true }: Props)
                 </button>
                 {paxOpen ? (
                   <div role="dialog" aria-label={L.pax[type]} className="absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-2.5rem))] rounded-lg border border-sand-200 bg-white p-4 shadow-[0_20px_50px_-20px_rgb(7_31_23/0.45)]">
-                    <Counter label={isVisa ? L.applicants : L.adults} hint={isVisa ? L.applicantsHint : L.adultsHint} value={adults} min={1} max={50} onChange={setAdults} num={num} />
-                    {!isVisa ? <Counter label={L.children} hint={L.childrenHint} value={children} min={0} max={20} onChange={setChildren} num={num} /> : null}
+                    <Counter label={isVisa ? L.applicants : L.adults} hint={isVisa ? L.applicantsHint : L.adultsHint} value={adults} min={1} max={50} onChange={(n) => set({ adults: n })} num={num} />
+                    {!isVisa ? <Counter label={L.children} hint={L.childrenHint} value={children} min={0} max={20} onChange={(n) => set({ children: n })} num={num} /> : null}
                     <button type="button" onClick={() => setPaxOpen(false)} className="mt-3 h-10 w-full rounded-md bg-forest-800 text-sm font-semibold text-white hover:bg-forest-900">{L.done}</button>
                   </div>
                 ) : null}
               </div>
-              <button type="submit" className="flex h-14 items-center justify-center gap-2 rounded-xl bg-ember-600 px-7 font-semibold text-white transition-colors hover:bg-ember-700 md:h-auto">
+              <button type="submit" className="col-span-2 flex h-14 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-ember-600 px-6 font-semibold text-white transition-colors hover:bg-ember-700 lg:col-span-1 lg:h-auto">
                 <Search aria-hidden className="size-5" />
                 {type === 'air' ? L.airBtn : L.search}
               </button>
             </div>
-            {type === 'air' ? <p className="mt-3 text-sm text-ink-500">{L.airNote}</p> : null}
+            {type === 'air' ? <p className="mt-2.5 text-sm text-ink-500">{L.airNote}</p> : null}
           </div>
         </div>
       </form>
@@ -257,7 +238,7 @@ function Counter({ label, hint, value, min, max, onChange, num }: { label: strin
   );
 }
 
-function SearchOverlay({ L, air, chips }: { L: (typeof TEXT)[Locale]; air: boolean; chips: string[] }) {
+function SearchOverlay({ L, air, chips }: { L: PartText<'search'>; air: boolean; chips: string[] }) {
   const steps = air ? L.stepsAir : L.steps;
   const [step, setStep] = useState(0);
   useEffect(() => {

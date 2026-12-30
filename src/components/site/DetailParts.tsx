@@ -25,7 +25,7 @@ export function StatRow({ stats, en }: { stats: Stat[]; en: boolean }) {
 export function SectionNav({ name, items }: { name: string; items: { href: string; label: string }[] }) {
   if (items.length < 2) return null;
   return (
-    <nav aria-label={name} className="sticky top-[4.5rem] z-30 mt-8 border-y border-sand-200 bg-paper/95 backdrop-blur lg:top-20 xl:top-24">
+    <nav aria-label={name} className="sticky top-[3.75rem] z-30 mt-8 border-y border-sand-200 bg-paper/95 backdrop-blur xl:top-16">
       <ul className="container-x flex gap-6 overflow-x-auto text-sm font-semibold text-ink-700">
         {items.map((x) => <li key={x.href}><a href={x.href} className="block whitespace-nowrap border-b-2 border-transparent py-3.5 hover:border-ember-500 hover:text-forest-950">{x.label}</a></li>)}
       </ul>

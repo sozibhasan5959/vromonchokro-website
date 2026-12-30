@@ -20,7 +20,8 @@ export function POST(req: Request) {
       .map((m: any) => ({ type: m.type, url: String(m.url) }));
     const social = String(b.social_url || '').trim();
     if (social && !/^https:\/\/[^\s<>"']{4,490}$/.test(social)) throw new HttpError(422, 'Invalid link', { social_url: 'Paste a full https:// link' });
-    if (!media.length && !social) throw new HttpError(422, 'Add a photo, a video or a post link', { media: 'Required' });
+    // Words alone are a review; without words it needs a photo, a video or a post.
+    if (!media.length && !social && cleanText(b.story, 2000).length < 10) throw new HttpError(422, 'Write the review, or add a photo, a video or a post link', { story: 'Required' });
     const res = await execute(
       "INSERT INTO memories (name, location, trip, story, rating, media_json, social_url, status, is_featured, source, reviewed_by, reviewed_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'approved', ?, 'staff', ?, NOW())",
       [name, cleanText(b.location, 120) || null, cleanText(b.trip, 160) || null, cleanText(b.story, 2000) || null, starRating(b.rating), media.length ? JSON.stringify(media) : null, social || null, b.is_featured ? 1 : 0, user.id],

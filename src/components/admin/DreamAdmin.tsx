@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { DateInput } from '@/components/DateInput';
 import { cn } from '@/lib/cn';
-import { GROUPS, MEALS, REQUEST_STATUS, SOURCES, STAY, TRANSPORT, WISHES, type L2, type Stop } from '@/lib/dream';
+import { AIR, GROUPS, MEALS, REGIONS, REQUEST_STATUS, SOURCES, STAY, TRANSPORT, WISHES, type L2, type Stop } from '@/lib/dream';
 import { useAdmin, ApiError } from './AdminProvider';
 import { btn, inputCls } from './ui';
 
@@ -47,7 +47,7 @@ export function RequestForm({ request }: { request?: Row }) {
   const { api, toast } = useAdmin();
   const router = useRouter();
   const [f, setF] = useState<Row>(() => ({
-    source: 'whatsapp', locale: 'bn', name: '', phone: '', email: '', group_type: '', adults: 2, children: 0, boarding: '', start_date: '', flexible: false, stay_class: '', rooms: '', stay_wish: '', meals: '', budget: '', budget_per: 'person', message: '',
+    source: 'whatsapp', locale: 'bn', name: '', phone: '', email: '', region: 'domestic', air_ticket: '', couples: '', group_type: '', adults: 2, children: 0, boarding: '', start_date: '', flexible: false, stay_class: '', rooms: '', stay_wish: '', meals: '', budget: '', budget_per: 'person', message: '',
     ...Object.fromEntries(Object.entries(request || {}).map(([k, v]) => [k, v ?? ''])), stops: request?.stops?.length ? request.stops : [{ place: '', nights: 2 }], transport: request?.transport || [], wishes: request?.wishes || [],
   }));
   const [busy, setBusy] = useState(false);
@@ -74,11 +74,11 @@ export function RequestForm({ request }: { request?: Row }) {
         <fieldset className="sm:col-span-2 lg:col-span-3"><legend className={lab}>Places and nights</legend>
           <ul className="space-y-2">{f.stops.map((s, i) => <li key={i} className="flex items-center gap-2"><input className={inputCls} aria-label={`Place ${i + 1}`} placeholder="Saint Martin" value={s.place} maxLength={120} onChange={(e) => set('stops', f.stops.map((x, j) => (j === i ? { ...x, place: e.target.value } : x)))} /><input type="number" min={0} max={60} className={cn(inputCls, 'w-20 shrink-0')} aria-label={`Nights in place ${i + 1}`} value={s.nights} onChange={(e) => set('stops', f.stops.map((x, j) => (j === i ? { ...x, nights: Number(e.target.value) } : x)))} /><span className="text-sm text-ink-500">nights</span>{f.stops.length > 1 ? <button type="button" className={btn.ghost} aria-label={`Remove place ${i + 1}`} onClick={() => set('stops', f.stops.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button> : null}</li>)}</ul>
           <button type="button" className={cn(btn.secondary, 'mt-2')} onClick={() => set('stops', [...f.stops, { place: '', nights: 1 }])}><Plus className="size-4" />Add place</button></fieldset>
-        {text('boarding', 'Starts from', { maxLength: 160, placeholder: 'Cumilla, Bishwaroad' })}
+        {select('region', 'Trip', REGIONS)}{f.region === 'international' ? select('air_ticket', 'Air ticket', AIR, 'Not known') : text('boarding', 'Starts from', { maxLength: 160, placeholder: 'Cumilla, Bishwaroad' })}
         <div><label className={lab} htmlFor="r-start">Travel date</label><DateInput id="r-start" className={inputCls} value={f.start_date} onChange={(v) => set('start_date', v)} /></div>
         <label className="flex items-center gap-2 pt-7 text-sm"><input type="checkbox" className="size-4 accent-forest-800" checked={!!f.flexible} onChange={(e) => set('flexible', e.target.checked)} />Date can move a few days</label>
-        {text('adults', 'Adults', { type: 'number', min: 1, max: 500 })}{text('children', 'Children', { type: 'number', min: 0, max: 500 })}{select('group_type', 'Who is travelling', GROUPS, 'Not known')}
-        {ticks('transport', 'Travel by', TRANSPORT)}
+        {select('group_type', 'Who is travelling', GROUPS, 'Not known')}{f.group_type === 'couple' ? text('couples', 'Couples (2 people each)', { type: 'number', min: 1, max: 200, onChange: (e) => setF((x) => ({ ...x, couples: e.target.value, adults: Number(e.target.value) * 2 || x.adults })) }) : text('adults', 'Adults', { type: 'number', min: 1, max: 500 })}{text('children', 'Children', { type: 'number', min: 0, max: 500 })}
+        {f.region === 'international' ? null : ticks('transport', 'Travel by', TRANSPORT)}
         {select('stay_class', 'Kind of stay', STAY, 'Not known')}{text('rooms', 'Rooms', { type: 'number', min: 1, max: 200 })}{text('stay_wish', 'Resort or room they want', { maxLength: 255 })}
         {select('meals', 'Meals', MEALS, 'Not known')}{text('budget', 'Budget ৳', { type: 'number', min: 0 })}{select('budget_per', 'Budget is', { person: 'per person', total: 'in total' })}
         {ticks('wishes', 'They would like', WISHES)}

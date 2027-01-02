@@ -67,7 +67,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
                   <td className="px-4 py-3"><Link href={`/erp/enquiries/${e.id}`} className="font-semibold text-forest-800 hover:underline">{e.reference}</Link><div className="text-xs text-ink-500">{fmtDate(e.created_at, true)}</div></td>
                   <td className="px-3 py-3">{e.name}<div className="text-xs text-ink-500">{e.phone}</div></td>
                   <td className="max-w-[260px] px-3 py-3"><span className="line-clamp-2">{e.item_title || e.destination || '–'}</span><div className="text-xs capitalize text-ink-500">{e.kind}</div></td>
-                  <td className="px-3 py-3 whitespace-nowrap">{dmy(e.travel_date) || '–'}<div className="text-xs text-ink-500">{e.adults} adult{e.adults === 1 ? '' : 's'}{e.children ? `, ${e.children} child` : ''}</div></td>
+                  <td className="px-3 py-3 whitespace-nowrap">{dmy(e.travel_date) || '–'}<div className="text-xs text-ink-500">{e.adults} adult{e.adults === 1 ? '' : 's'}{e.children ? `, ${e.children} child` : ''}{e.infants ? `, ${e.infants} infant` : ''}</div></td>
                   <td className="px-3 py-3 text-ink-700"><AssignSelect id={e.id} assignedTo={e.assigned_to ?? null} users={users} canAssign={canAssign} me={me.id} /></td>
                   <td className="px-4 py-3"><Badge value={e.status} /></td>
                 </tr>

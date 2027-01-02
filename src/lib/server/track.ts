@@ -47,7 +47,7 @@ const planHit = (r: DreamRequest, hide: boolean): TrackHit => ({
   status: `tk_${r.status}`, tone: r.status === 'closed' ? 'off' : ['accepted', 'booked'].includes(r.status) ? 'ok' : 'wait',
 });
 const enquiryHit = (e: Raw, hide: boolean): TrackHit => ({
-  kind: 'enquiry', ref: hide ? maskRef(e.reference) : e.reference, title: e.item_title || e.destination || '', name: maskName(e.name), from: day(e.travel_date), to: null, people: Number(e.adults) + Number(e.children),
+  kind: 'enquiry', ref: hide ? maskRef(e.reference) : e.reference, title: e.item_title || e.destination || '', name: maskName(e.name), from: day(e.travel_date), to: null, people: Number(e.adults) + Number(e.children) + Number(e.infants || 0),
   status: e.status === 'new' ? 'tk_new' : e.status === 'confirmed' ? 'st_confirmed' : e.status === 'cancelled' ? 'st_cancelled' : 'tk_contacted', tone: e.status === 'cancelled' ? 'off' : e.status === 'confirmed' ? 'ok' : 'wait',
 });
 

@@ -36,10 +36,12 @@ export const enquirySchema = z.object({
     .refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), { message: 'required' }),
   adults: z.coerce.number().int().min(1).max(500).default(1),
   children: z.coerce.number().int().min(0).max(500).default(0),
+  infants: z.coerce.number().int().min(0).max(500).default(0),
   message: z.string().trim().max(3000).optional(),
   locale: z.enum(['bn', 'en']).default('bn'),
   ...antiSpam,
 }).superRefine((d, ctx) => {
+  if (d.infants > d.adults) ctx.addIssue({ code: 'custom', path: ['infants'], message: 'infantsMax' });
   // A question from a package page must say what the guest wants to know.
   if (d.kind === 'question' && (d.message || '').length < 5) ctx.addIssue({ code: 'custom', path: ['message'], message: 'required' });
 });

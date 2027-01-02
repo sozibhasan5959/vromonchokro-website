@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     const reference = await insertEnquiry({
       kind: d.kind, item_type: item ? d.item_type : undefined, item_id: item?.id ?? null, item_title: item?.title ?? null,
       name: d.name, phone: d.phone, email: d.email, destination: d.destination, travel_date: d.travel_date,
-      adults: d.adults, children: d.children, message: d.message, locale: d.locale, ip,
+      adults: d.adults, children: d.children, infants: d.infants, message: d.message, locale: d.locale, ip,
     });
     return json({ ok: true, reference });
   });

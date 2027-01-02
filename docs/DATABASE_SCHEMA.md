@@ -40,7 +40,7 @@ The app talks to MySQL with `mysql2/promise` and plain parameterized SQL in smal
 ### Customers
 | Table | Purpose |
 | --- | --- |
-| `enquiries` | Booking/custom/visa/property enquiries. `reference` unique (`VC-YYMMDD-XXXX`), `kind`, `item_type`/`item_id`/`item_title` (snapshot), guest contact, `travel_date`, `adults`, `children`, `message`, `status` new/contacted/follow_up/confirmed/cancelled, `assigned_to`, `locale`, `ip`, `user_agent` |
+| `enquiries` | Booking/custom/visa/property enquiries. `reference` unique (`VC-YYMMDD-XXXX`), `kind`, `item_type`/`item_id`/`item_title` (snapshot), guest contact, `travel_date`, `adults`, `children`, `infants` (air tickets, under 2), `message`, `status` new/contacted/follow_up/confirmed/cancelled, `assigned_to`, `locale`, `ip`, `user_agent` |
 | `enquiry_notes` | Internal notes and status-change history per enquiry |
 | `contact_messages` | Contact form, `is_read` |
 | `newsletter_subscribers` | `email` unique, `status` active/unsubscribed |

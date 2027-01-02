@@ -35,6 +35,7 @@ export default async function PlanTripPage({ params, searchParams }: Props) {
   const count = (v?: string) => v?.replace(/\D/g, '').slice(0, 3);
   const adults = count(firstParam(sp.adults) || firstParam(sp.pax));
   const children = count(firstParam(sp.children));
+  const infants = count(firstParam(sp.infants));
   const asked = firstParam(sp.region);
   const region = asked === 'international' || asked === 'domestic' ? asked : undefined;
   const [places, biz] = air ? [[], null] : await Promise.all([listDestinations({}), tripBusiness(locale)]);
@@ -44,8 +45,8 @@ export default async function PlanTripPage({ params, searchParams }: Props) {
       {air ? (
         <div className="container-x max-w-3xl py-12 md:py-16">
           <div className="rounded-[var(--radius-card)] bg-white p-6 shadow-[var(--shadow-lift)] md:p-10">
-            <EnquiryForm idPrefix="plan" locale={locale} t={t} kind="custom" whatsapp={settings.business?.whatsapp} showDestination
-              defaults={{ destination: route || undefined, date: day, pax: adults, children, message: airMsg }} />
+            <EnquiryForm idPrefix="plan" locale={locale} t={t} kind="custom" whatsapp={settings.business?.whatsapp} showDestination showInfants
+              defaults={{ destination: route || undefined, date: day, pax: adults, children, infants, message: airMsg }} />
           </div>
         </div>
       ) : (

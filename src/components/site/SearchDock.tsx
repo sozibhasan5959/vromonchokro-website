@@ -27,8 +27,8 @@ const TYPES: SearchType[] = ['tour', 'event', 'houseboat', 'resort', 'visa', 'ai
 const ICONS = { tour: Compass, event: UsersRound, houseboat: Ship, resort: BedDouble, visa: FileCheck2, air: Plane };
 
 /** What was typed in one tab. Every tab keeps its own, so a place picked under Tours never shows up under Visa. */
-type Values = { q: string; from: string; date: string; end: string; adults: number; children: number };
-const EMPTY: Values = { q: '', from: '', date: '', end: '', adults: 2, children: 0 };
+type Values = { q: string; from: string; date: string; end: string; adults: number; children: number; infants: number };
+const EMPTY: Values = { q: '', from: '', date: '', end: '', adults: 2, children: 0, infants: 0 };
 const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
 
 const clampInt = (v: string | undefined, min: number, max: number, dflt: number) => {
@@ -49,9 +49,9 @@ export function SearchDock({ locale, text: L, options, initial, floating = true 
   const [type, setType] = useState<SearchType>(first);
   const [all, setAll] = useState<Record<SearchType, Values>>(() => ({
     tour: EMPTY, event: EMPTY, houseboat: EMPTY, resort: EMPTY, visa: { ...EMPTY, adults: 1 }, air: { ...EMPTY, adults: 1 },
-    ...(initial ? { [first]: { q: initial.q || '', from: initial.from || '', date: initial.date || '', end: initial.end || '', adults: clampInt(initial.adults, 1, 50, first === 'visa' ? 1 : 2), children: clampInt(initial.children, 0, 20, 0) } } : {}),
+    ...(initial ? { [first]: { q: initial.q || '', from: initial.from || '', date: initial.date || '', end: initial.end || '', adults: clampInt(initial.adults, 1, 50, first === 'visa' ? 1 : 2), children: clampInt(initial.children, 0, 20, 0), infants: 0 } } : {}),
   }));
-  const { q, from, date, end, adults, children } = all[type];
+  const { q, from, date, end, adults, children, infants } = all[type];
   const set = (v: Partial<Values>) => setAll((a) => ({ ...a, [type]: { ...a[type], ...v } }));
   // A stay needs at least one night; a tour can come back the same day.
   const minEnd = date ? (type === 'resort' ? nextDay(date) : date) : '';
@@ -76,10 +76,12 @@ export function SearchDock({ locale, text: L, options, initial, floating = true 
 
   const isVisa = type === 'visa';
   const kids = isVisa ? 0 : children;
+  // Airline rule: a baby under 2 flies on an adult's lap, so never more babies than adults.
+  const babies = type === 'air' ? Math.min(infants, adults) : 0;
   const num = (n: number) => (locale === 'bn' ? n.toLocaleString('bn-BD') : String(n));
   const paxText = isVisa
     ? `${num(adults)} ${adults === 1 ? L.personOne : L.person}`
-    : `${num(adults)} ${adults === 1 ? L.adultOne : L.adultShort}${kids ? `, ${num(kids)} ${kids === 1 ? L.childOne : L.childShort}` : ''}`;
+    : `${num(adults)} ${adults === 1 ? L.adultOne : L.adultShort}${kids ? `, ${num(kids)} ${kids === 1 ? L.childOne : L.childShort}` : ''}${babies ? `, ${num(babies)} ${babies === 1 ? L.infantOne : L.infantShort}` : ''}`;
   const suggestions = type === 'air' ? [] : options[type] || [];
 
   function submit(e: React.FormEvent) {
@@ -90,6 +92,7 @@ export function SearchDock({ locale, text: L, options, initial, floating = true 
     if (end && !isVisa) p.set('end', end);
     p.set('adults', String(adults));
     if (kids) p.set('children', String(kids));
+    if (babies) p.set('infants', String(babies));
     p.set('pax', String(adults + kids));
     let url: string;
     if (type === 'air') {
@@ -194,8 +197,9 @@ export function SearchDock({ locale, text: L, options, initial, floating = true 
                 </button>
                 {paxOpen ? (
                   <div role="dialog" aria-label={L.pax[type]} className="absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-2.5rem))] rounded-lg border border-sand-200 bg-white p-4 shadow-[0_20px_50px_-20px_rgb(7_31_23/0.45)]">
-                    <Counter label={isVisa ? L.applicants : L.adults} hint={isVisa ? L.applicantsHint : L.adultsHint} value={adults} min={1} max={50} onChange={(n) => set({ adults: n })} num={num} />
+                    <Counter label={isVisa ? L.applicants : L.adults} hint={isVisa ? L.applicantsHint : L.adultsHint} value={adults} min={1} max={50} onChange={(n) => set({ adults: n, infants: Math.min(infants, n) })} num={num} />
                     {!isVisa ? <Counter label={L.children} hint={L.childrenHint} value={children} min={0} max={20} onChange={(n) => set({ children: n })} num={num} /> : null}
+                    {type === 'air' ? <Counter label={L.infants} hint={L.infantsHint} value={babies} min={0} max={adults} onChange={(n) => set({ infants: n })} num={num} /> : null}
                     <button type="button" onClick={() => setPaxOpen(false)} className="mt-3 h-10 w-full rounded-md bg-forest-800 text-sm font-semibold text-white hover:bg-forest-900">{L.done}</button>
                   </div>
                 ) : null}

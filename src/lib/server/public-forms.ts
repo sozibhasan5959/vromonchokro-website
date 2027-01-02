@@ -43,17 +43,17 @@ export async function resolveItem(type?: string, slug?: string): Promise<{ id: n
 
 export async function insertEnquiry(data: {
   kind: string; item_type?: string; item_id?: number | null; item_title?: string | null; name: string; phone: string; email?: string;
-  destination?: string; travel_date?: string; adults: number; children: number; message?: string; locale: string; ip: string;
+  destination?: string; travel_date?: string; adults: number; children: number; infants?: number; message?: string; locale: string; ip: string;
 }): Promise<string> {
   const ua = await userAgent();
   for (let attempt = 0; attempt < 5; attempt++) {
     const ref = newReference();
     try {
       await execute(
-        `INSERT INTO enquiries (reference, kind, item_type, item_id, item_title, name, phone, email, destination, travel_date, adults, children, message, locale, ip, user_agent)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO enquiries (reference, kind, item_type, item_id, item_title, name, phone, email, destination, travel_date, adults, children, infants, message, locale, ip, user_agent)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [ref, data.kind, data.item_type ?? null, data.item_id ?? null, data.item_title ?? null, cleanText(data.name, 120), data.phone,
-          data.email ?? null, data.destination ? cleanText(data.destination, 160) : null, data.travel_date || null, data.adults, data.children,
+          data.email ?? null, data.destination ? cleanText(data.destination, 160) : null, data.travel_date || null, data.adults, data.children, data.infants || 0,
           data.message ? cleanText(data.message, 3000) : null, data.locale, data.ip, ua],
       );
       await autoAssign(ref).catch((e) => console.error('autoAssign', (e as Error).message));

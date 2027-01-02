@@ -10,7 +10,7 @@ import type { Locale } from '@/lib/i18n';
 
 type Props = {
   locale: Locale;
-  t: Pick<Dict, 'name' | 'mobile' | 'mobileWa' | 'emailOptional' | 'travelDate' | 'adults' | 'children' | 'messageOptional' | 'sendEnquiry' | 'submitting' | 'enquirySent' | 'enquiryRef' | 'enquiryNext' | 'enquiryNote' | 'formError' | 'serverError' | 'tooMany' | 'required' | 'invalidPhone' | 'invalidEmail' | 'enquireWhatsapp' | 'destination'>;
+  t: Pick<Dict, 'name' | 'mobile' | 'mobileWa' | 'emailOptional' | 'travelDate' | 'adults' | 'children' | 'infants' | 'messageOptional' | 'sendEnquiry' | 'submitting' | 'enquirySent' | 'enquiryRef' | 'enquiryNext' | 'enquiryNote' | 'formError' | 'serverError' | 'tooMany' | 'required' | 'invalidPhone' | 'invalidEmail' | 'enquireWhatsapp' | 'destination'>;
   kind?: 'booking' | 'custom' | 'visa' | 'property' | 'general';
   itemType?: 'tour' | 'event' | 'visa' | 'resort' | 'houseboat' | 'destination';
   itemSlug?: string;
@@ -18,11 +18,13 @@ type Props = {
   whatsapp: string;
   showDestination?: boolean;
   showTravelDetails?: boolean;
-  defaults?: { date?: string; pax?: string; children?: string; destination?: string; message?: string };
+  /** Air tickets: babies under 2 have their own fare. */
+  showInfants?: boolean;
+  defaults?: { date?: string; pax?: string; children?: string; infants?: string; destination?: string; message?: string };
   idPrefix?: string;
 };
 
-export function EnquiryForm({ idPrefix = 'enq', locale, t, kind = 'booking', itemType, itemSlug, itemTitle, whatsapp, showDestination, showTravelDetails = true, defaults }: Props) {
+export function EnquiryForm({ idPrefix = 'enq', locale, t, kind = 'booking', itemType, itemSlug, itemTitle, whatsapp, showDestination, showTravelDetails = true, showInfants, defaults }: Props) {
   const id = idPrefix;
   const { state, submit } = useFormSubmit('/api/public/enquiry');
   const err = (k: string) => {
@@ -82,8 +84,8 @@ export function EnquiryForm({ idPrefix = 'enq', locale, t, kind = 'booking', ite
         </Field>
       ) : null}
       {showTravelDetails ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-[1.4fr_1fr_1fr]">
-          <Field label={t.travelDate} htmlFor={`${id}-date`} error={err('travel_date')} className="col-span-2 sm:col-span-1">
+        <div className={`grid grid-cols-2 gap-4 ${showInfants ? 'sm:grid-cols-3' : 'sm:grid-cols-[1.4fr_1fr_1fr]'}`}>
+          <Field label={t.travelDate} htmlFor={`${id}-date`} error={err('travel_date')} className={showInfants ? 'col-span-2 sm:col-span-3' : 'col-span-2 sm:col-span-1'}>
             <DateInput id={`${id}-date`} name="travel_date" min={today} defaultValue={defaults?.date} lang={locale} className={inputCls(err('travel_date'))} />
           </Field>
           <Field label={t.adults} htmlFor={`${id}-adults`} error={err('adults')}>
@@ -92,6 +94,11 @@ export function EnquiryForm({ idPrefix = 'enq', locale, t, kind = 'booking', ite
           <Field label={t.children} htmlFor={`${id}-children`} error={err('children')}>
             <input id={`${id}-children`} name="children" type="number" min={0} max={500} defaultValue={defaults?.children || 0} className={inputCls(err('children'))} />
           </Field>
+          {showInfants ? (
+            <Field label={t.infants} htmlFor={`${id}-infants`} error={err('infants')} className="col-span-2 sm:col-span-1">
+              <input id={`${id}-infants`} name="infants" type="number" min={0} max={50} defaultValue={defaults?.infants || 0} className={inputCls(err('infants'))} aria-invalid={!!err('infants')} />
+            </Field>
+          ) : null}
         </div>
       ) : null}
       <Field label={t.messageOptional} htmlFor={`${id}-msg`} error={err('message')}>

@@ -42,7 +42,7 @@ export default async function EnquiryPage({ params }: { params: Promise<{ id: st
     ['Package / item', itemLink ? <Link key="i" href={itemLink} className="text-forest-800 underline">{e.item_title}</Link> : e.item_title || '–'],
     ['Destination', e.destination || '–'],
     ['Travel date', dmy(e.travel_date) || 'Flexible / not given'],
-    ['Travellers', `${e.adults} adult${e.adults === 1 ? '' : 's'}${e.children ? `, ${e.children} child${e.children === 1 ? '' : 'ren'}` : ''}`],
+    ['Travellers', `${e.adults} adult${e.adults === 1 ? '' : 's'}${e.children ? `, ${e.children} child${e.children === 1 ? '' : 'ren'}` : ''}${e.infants ? `, ${e.infants} infant${e.infants === 1 ? '' : 's'} (under 2)` : ''}`],
     ['Submitted', fmtDate(e.created_at, true)],
     ['Language / source', `${e.locale === 'en' ? 'English' : 'বাংলা'} · ${e.source || 'website'}`],
   ];

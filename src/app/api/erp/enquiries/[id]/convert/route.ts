@@ -18,11 +18,12 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
     const item = slug ? await resolveBookable(`${e.item_type}:${slug}`, e.locale) : null;
     const b = await createBooking({
       item, destination: item ? undefined : e.destination || e.item_title || 'Custom trip', name: e.name, phone: e.phone, email: e.email || undefined,
-      check_in: e.travel_date || undefined, adults: e.adults, children: e.children, customer_note: e.message || undefined, locale: e.locale,
+      check_in: e.travel_date || undefined, adults: e.adults, children: e.children + (e.infants || 0), customer_note: e.message || undefined, locale: e.locale,
       source: 'enquiry', enquiry_id: id, created_by: user.id, received_by: e.assigned_to || user.id,
     });
     if (e.assigned_to) await execute('UPDATE bookings SET assigned_to = ? WHERE id = ?', [e.assigned_to, b.id]);
-    await addBookingNote(b.id, user.id, `Created from enquiry ${e.reference}`);
+    if (e.infants) await execute('UPDATE bookings SET infants = ? WHERE id = ?', [e.infants, b.id]);
+    await addBookingNote(b.id, user.id, `Created from enquiry ${e.reference}${e.infants ? `. Children include ${e.infants} infant${e.infants === 1 ? '' : 's'} under 2` : ''}`);
     await execute('INSERT INTO enquiry_notes (enquiry_id, user_id, note) VALUES (?, ?, ?)', [id, user.id, `Converted to booking ${b.invoice_no}`]);
     await logActivity(user.id, 'convert', 'enquiry', String(id), { booking: b.id });
     return json({ id: b.id, invoice_no: b.invoice_no }, 201);

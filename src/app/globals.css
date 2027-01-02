@@ -246,3 +246,6 @@
 @keyframes baIn { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes baRing { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(9deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); } }
 @media (prefers-reduced-motion: reduce) { [data-testid="booking-alert"], [data-testid="booking-alert"] * { animation: none !important; } }
+
+/* Phones: the Support button would sit on top of the traveller counters, so it steps aside while they are open. */
+@media (max-width: 1023px) { body:has([data-pax-open]) [data-testid='support'] { visibility: hidden; } }

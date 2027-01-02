@@ -196,7 +196,7 @@ export function SearchDock({ locale, text: L, options, initial, floating = true 
                   </span>
                 </button>
                 {paxOpen ? (
-                  <div role="dialog" aria-label={L.pax[type]} className="absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-2.5rem))] rounded-lg border border-sand-200 bg-white p-4 shadow-[0_20px_50px_-20px_rgb(7_31_23/0.45)]">
+                  <div role="dialog" data-pax-open aria-label={L.pax[type]} className="absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-2.5rem))] rounded-lg border border-sand-200 bg-white p-4 shadow-[0_20px_50px_-20px_rgb(7_31_23/0.45)]">
                     <Counter label={isVisa ? L.applicants : L.adults} hint={isVisa ? L.applicantsHint : L.adultsHint} value={adults} min={1} max={50} onChange={(n) => set({ adults: n, infants: Math.min(infants, n) })} num={num} />
                     {!isVisa ? <Counter label={L.children} hint={L.childrenHint} value={children} min={0} max={20} onChange={(n) => set({ children: n })} num={num} /> : null}
                     {type === 'air' ? <Counter label={L.infants} hint={L.infantsHint} value={babies} min={0} max={adults} onChange={(n) => set({ infants: n })} num={num} /> : null}

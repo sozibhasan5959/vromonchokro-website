@@ -108,4 +108,18 @@ test.describe('hero search', () => {
     await c.query('DELETE FROM enquiries WHERE id = ?', [rows[0].id]);
     await c.end(); await admin.context().close();
   });
+
+  test('on a phone the Support button does not cover the traveller counters', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/bn');
+    const dock = page.getByRole('search');
+    await dock.getByRole('tab', { name: 'এয়ার টিকেট' }).click();
+    await expect(page.getByTestId('support')).toBeVisible();
+    await dock.locator('#sd-p').click();
+    await expect(page.getByTestId('support')).toBeHidden();
+    await dock.getByRole('button', { name: 'ইনফ্যান্ট +' }).click();
+    await expect(dock.locator('#sd-p')).toContainText('১ ইনফ্যান্ট');
+    await dock.getByRole('button', { name: 'ঠিক আছে' }).click();
+    await expect(page.getByTestId('support')).toBeVisible();
+  });
 });
